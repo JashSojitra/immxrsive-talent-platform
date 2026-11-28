@@ -7,7 +7,7 @@ on:
   push:
     branches: [feat/immxrsive-ux-overhaul]
   pull_request:
-    branches: [main, feat/updates-and-stories, fix/homepage-hang]
+    branches: [main, feat/updates-and-stories, fix/homepage-hang, feat/project-assign-and-screenshots]
   workflow_dispatch:
 
 permissions:

@@ -30,7 +30,7 @@ const emptyVolumes = padStoryVolumes([]);
 const emptyPapers: NewsPaper[] = [];
 export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }: { volumes?: StoryVolume[]; papers?: NewsPaper[] }) {
   const router = useRouter();
-  const places = staticPlaces.map(place => place.id === "stories" ? { ...place, stories: volumes.map(v => v.href ? { kind: "student" as const, name: v.name, role: v.role, initials: v.name.split(" ").map(w => w[0]).slice(0, 2).join(""), photo: v.photoUrl ?? undefined, preview: v.excerpt, href: v.href } : { kind: "coming-soon" as const }) } : place.id === "newsstand" ? { ...place, papers } : place);
+  const places = staticPlaces.map(place => place.id === "stories" ? { ...place, stories: volumes.map(v => v.href ? { kind: "student" as const, name: v.name, role: v.role, initials: v.name.split(" ").map(w => w[0]).slice(0, 2).join(""), photo: v.photoUrl ?? undefined, preview: v.excerpt, href: v.href, profileHref: v.profileHref ?? undefined } : { kind: "coming-soon" as const }) } : place.id === "newsstand" ? { ...place, papers } : place);
   const labelEls = useRef(new Map<PlaceId, HTMLElement>());
   const worldElRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);

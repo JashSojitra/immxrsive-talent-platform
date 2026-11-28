@@ -1,7 +1,9 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { getRuntimeDatabase } from "@/db/runtime";
-import { mediaAssets } from "@/db/schema";
+import { adminIdentity } from "@/admin/service";
+import { publicArticleVisibility } from "@/updates/story-visibility";
+import { articles, mediaAssets, studentProfiles } from "@/db/schema";
 import { adminProjectDetails, projectScreenshots, projects } from "@/db/schema";
 import { getAuthenticatedRequestUser } from "@/auth/server";
 import { authorizeScreenshots } from "@/projects/screenshots";
@@ -23,8 +25,23 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       try { await db.transaction(tx => authorizeScreenshots(tx, link.projectId, actor.id, false)); } catch { return new Response(null, { status: 404, headers: { "Cache-Control": "private, no-store" } }); }
     }
   }
+  let storyPhotoPublic = false;
+  if (m.kind === "featured_person") {
+    const db = getRuntimeDatabase();
+    const [story] = await db.select({ id: articles.id }).from(articles)
+      .leftJoin(studentProfiles, eq(studentProfiles.id, articles.studentProfileId))
+      .where(and(eq(articles.featuredPersonMediaId, id), eq(articles.category, "student_success"),
+        publicArticleVisibility, or(isNull(studentProfiles.id), eq(studentProfiles.publicationStatus, "unpublished")))).limit(1);
+    storyPhotoPublic = Boolean(story);
+    if (!storyPhotoPublic) {
+      const actor = await getAuthenticatedRequestUser(request);
+      if (!actor) return new Response(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+      try { await adminIdentity(db, actor.id); }
+      catch { return new Response(null, { status: 404, headers: { "Cache-Control": "private, no-store" } }); }
+    }
+  }
   const etag = `"${m.sha256}"`;
-  const headers = { "Content-Type": m.mime, ETag: etag, "Cache-Control": m.kind === "project_screenshot" ? screenshotPublic ? "public, max-age=0, must-revalidate" : "private, no-store" : "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" };
+  const headers = { "Content-Type": m.mime, ETag: etag, "Cache-Control": (m.kind === "project_screenshot" || m.kind === "featured_person") ? (screenshotPublic || storyPhotoPublic) ? "public, max-age=0, must-revalidate" : "private, no-store" : "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" };
   if (request.headers.get("if-none-match")?.split(",").map(v => v.trim().replace(/^W\//, "")).includes(etag)) return new Response(null, { status: 304, headers });
   return new Response(new Uint8Array(m.bytes), { headers: { ...headers, "Content-Length": String(m.byteSize) } });
 }

@@ -4,7 +4,7 @@ import type { Database } from "@/db/client";
 import { countPublishedTalent } from "@/db/queries/talent";
 import { publicCompanies } from "@/partners/service";
 import { listPublicProjects } from "@/projects/public-directory";
-import { articleStudent, publicArticles } from "@/updates/service";
+import { publicArticles } from "@/updates/service";
 
 async function loadSection<T>(
   db: Database,
@@ -45,15 +45,7 @@ export async function loadHomepage(db: Database, deadlineMs = 5000, statementMs 
     section("projects", listPublicProjects, []),
     section("portfolios", countPublishedTalent, 0),
     section("partners", publicCompanies, []),
-    section("stories", async connection => {
-      const stories = await publicArticles(connection, "student_success", 6);
-      const enriched = [];
-      for (const story of stories) {
-        const student = story.studentProfileId ? await articleStudent(connection, story.studentProfileId) : null;
-        enriched.push({ ...story, student });
-      }
-      return enriched;
-    }, []),
+    section("stories", connection => publicArticles(connection, "student_success", 6), []),
     section("updates", connection => publicArticles(connection, "updates", 4), []),
   ]);
   return { projects, portfolios, partners, homeStories, updates };

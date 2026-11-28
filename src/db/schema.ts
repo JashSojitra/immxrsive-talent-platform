@@ -29,6 +29,7 @@ export const availabilityValueEnum = pgEnum("availability_value", [
 export const inquirySourceTypeEnum = pgEnum("inquiry_source_type", [
   "student",
   "project",
+  "story",
 ]);
 export const studentAffiliationStatusEnum = pgEnum(
   "student_affiliation_status",
@@ -340,6 +341,7 @@ export const inquiries = pgTable(
     projectId: text("project_id").references(() => projects.id, {
       onDelete: "restrict",
     }),
+    sourceArticleId: uuid("source_article_id").references(() => articles.id, { onDelete: "restrict" }),
     sourceId: text("source_id").notNull(),
     sourceName: text("source_name").notNull(),
     sourceUrl: text("source_url").notNull(),
@@ -355,13 +357,15 @@ export const inquiries = pgTable(
     check(
       "inquiries_source_fk_matches_type",
       sql`(
-        (${table.sourceType} = 'student' AND ${table.projectId} IS NULL AND (
+        (${table.sourceType} = 'student' AND ${table.sourceArticleId} IS NULL AND ${table.projectId} IS NULL AND (
           (${table.studentId} IS NOT NULL AND ${table.studentProfileId} IS NULL AND ${table.sourceId} = ${table.studentId})
           OR
           (${table.studentId} IS NULL AND ${table.studentProfileId} IS NOT NULL AND ${table.sourceId} = ${table.studentProfileId}::text)
         ))
         OR
-        (${table.sourceType} = 'project' AND ${table.projectId} IS NOT NULL AND ${table.studentId} IS NULL AND ${table.studentProfileId} IS NULL AND ${table.sourceId} = ${table.projectId})
+        (${table.sourceType} = 'project' AND ${table.sourceArticleId} IS NULL AND ${table.projectId} IS NOT NULL AND ${table.studentId} IS NULL AND ${table.studentProfileId} IS NULL AND ${table.sourceId} = ${table.projectId})
+        OR
+        (${table.sourceType}::text = 'story' AND ${table.sourceArticleId} IS NOT NULL AND ${table.projectId} IS NULL AND ${table.studentId} IS NULL AND ${table.studentProfileId} IS NULL AND ${table.sourceId} = ${table.sourceArticleId}::text)
       )`,
     ),
     index("inquiries_created_at_idx").on(table.createdAt),
@@ -530,7 +534,7 @@ export const affiliationVerificationRateLimits = pgTable(
 );
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
-export const mediaKindEnum = pgEnum("media_kind", ["avatar", "article_cover", "article_inline", "project_screenshot"]);
+export const mediaKindEnum = pgEnum("media_kind", ["avatar", "article_cover", "article_inline", "project_screenshot", "featured_person"]);
 export const mediaAssets = pgTable("media_assets", {
   id: uuid("id").defaultRandom().primaryKey(),
   ownerUserId: text("owner_user_id").notNull().references(() => authUsers.id, { onDelete: "restrict" }),
@@ -589,6 +593,13 @@ export const articles = pgTable("articles", {
   title: text("title").notNull(), excerpt: text("excerpt").default("").notNull(), bodyMarkdown: text("body_markdown").default("").notNull(),
   coverMediaId: uuid("cover_media_id").references(() => mediaAssets.id, { onDelete: "restrict" }), coverAlt: text("cover_alt").default("").notNull(),
   studentProfileId: uuid("student_profile_id").references(() => studentProfiles.id, { onDelete: "restrict" }),
+  featuredPersonName: text("featured_person_name").default("").notNull(),
+  featuredPersonRole: text("featured_person_role").default("").notNull(),
+  featuredPersonMediaId: uuid("featured_person_media_id").references(() => mediaAssets.id, { onDelete: "restrict" }),
+  featuredPersonEmail: text("featured_person_email"),
+  consentSource: text("consent_source").default("").notNull(),
+  consentRecordedBy: text("consent_recorded_by").references(() => authUsers.id, { onDelete: "restrict" }),
+  consentRecordedAt: timestamp("consent_recorded_at", { withTimezone: true }),
   eventName: text("event_name").default("").notNull(), eventDate: date("event_date"), eventLocation: text("event_location").default("").notNull(),
   tags: text("tags").array().default([]).notNull(), authorDisplayName: text("author_display_name").notNull(),
   studentApprovedAt: timestamp("student_approved_at", { withTimezone: true }), approvalRequestedAt: timestamp("approval_requested_at", { withTimezone: true }),
@@ -599,10 +610,14 @@ export const articles = pgTable("articles", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, t => [
-  check("articles_success_profile_check", sql`${t.category} <> 'student_success' OR ${t.studentProfileId} IS NOT NULL`),
+  check("articles_success_subject_check", sql`${t.category} <> 'student_success' OR ${t.studentProfileId} IS NOT NULL OR (length(trim(${t.featuredPersonName})) > 0 AND length(trim(${t.consentSource})) > 0)`),
+  check("articles_featured_person_lengths", sql`length(${t.featuredPersonName}) <= 120 AND length(${t.featuredPersonRole}) <= 140 AND length(${t.consentSource}) <= 300`),
+  check("articles_featured_email_normalized", sql`${t.featuredPersonEmail} IS NULL OR ${t.featuredPersonEmail} = lower(trim(${t.featuredPersonEmail}))`),
+  check("articles_offline_consent_check", sql`(${t.consentRecordedAt} IS NULL AND ${t.consentRecordedBy} IS NULL) OR (${t.consentRecordedAt} IS NOT NULL AND ${t.consentRecordedBy} IS NOT NULL AND length(trim(${t.featuredPersonName})) > 0 AND length(trim(${t.consentSource})) > 0)`),
   check("articles_excerpt_check", sql`length(${t.excerpt}) <= 200`),
   check("articles_cover_alt_check", sql`${t.coverMediaId} IS NULL OR length(trim(${t.coverAlt})) > 0`),
-  check("articles_success_approval_check", sql`${t.status} <> 'published' OR ${t.category} <> 'student_success' OR ${t.studentApprovedAt} IS NOT NULL`),
+  check("articles_success_approval_check", sql`${t.status} <> 'published' OR ${t.category} <> 'student_success' OR (${t.studentProfileId} IS NOT NULL AND ${t.studentApprovedAt} IS NOT NULL) OR ${t.consentRecordedAt} IS NOT NULL`),
+  index("articles_featured_email_idx").on(t.featuredPersonEmail),
   index("articles_public_idx").on(t.status, t.category, t.publishedAt),
 ]).enableRLS();
 

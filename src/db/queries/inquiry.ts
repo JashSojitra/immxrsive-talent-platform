@@ -2,7 +2,9 @@ import { z } from "zod";
 import { and, eq, isNotNull } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
-import { authUsers, partnerCompanies, partnerInquiries, inquiries, projects, studentAffiliations, studentProfiles, students } from "@/db/schema";
+import { publicArticleVisibility } from "@/updates/story-visibility";
+import { redactPublicContact } from "@/lib/public-contact";
+import { articles, authUsers, partnerCompanies, partnerInquiries, inquiries, projects, studentAffiliations, studentProfiles, students } from "@/db/schema";
 import type { InquiryRequest } from "@/validation/inquiry";
 
 export interface InquiryConfirmation {
@@ -24,7 +26,8 @@ export async function createContextualInquiry(
     }
     const source = input.sourceType === "student"
       ? await resolveStudentSource(tx, input.sourceId)
-      : await resolveProjectSource(tx, input.sourceId);
+      : input.sourceType === "story" ? await resolveStorySource(tx, input.sourceId)
+        : await resolveProjectSource(tx, input.sourceId);
 
     if (!source) return null;
 
@@ -33,11 +36,12 @@ export async function createContextualInquiry(
       .values({
         sourceType: input.sourceType,
         sourceId: source.id,
-        sourceName: source.name,
+        sourceName: redactPublicContact(source.name),
         sourceUrl: source.url,
         studentId: source.studentId,
         studentProfileId: source.studentProfileId,
         projectId: source.projectId,
+        sourceArticleId: input.sourceType === "story" ? source.id : null,
         companyName: input.companyName,
         contactName: input.contactName,
         contactEmail: input.contactEmail,
@@ -98,4 +102,13 @@ async function resolveProjectSource(db: InquiryTransaction, sourceId: string) {
     ...project, url: `/projects/${project.id}`,
     studentId: null, studentProfileId: null, projectId: project.id,
   } : null;
+}
+
+async function resolveStorySource(db: InquiryTransaction, id: string) {
+  if (!z.uuid().safeParse(id).success) return null;
+  const [story] = await db.select({ id: articles.id, name: articles.title, slug: articles.slug })
+    .from(articles).leftJoin(studentProfiles, eq(studentProfiles.id, articles.studentProfileId))
+    .where(and(eq(articles.id, id), eq(articles.category, "student_success"), publicArticleVisibility))
+    .for("share", { of: articles });
+  return story ? { id: story.id, name: story.name, url: `/updates/${story.slug}`, studentId: null, studentProfileId: null, projectId: null } : null;
 }

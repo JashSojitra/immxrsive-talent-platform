@@ -422,7 +422,7 @@ export function ProfileEditor({
 
       <EditorSection index="06" title="Professional presence" description="Add secure HTTPS links that support your work and identity.">
         <div className={styles.fieldGrid}>
-          <Field label="LinkedIn URL" field="linkedinUrl" errors={errors}>
+          <Field label="LinkedIn URL (staff only)" field="linkedinUrl" errors={errors}>
             <input
               id="linkedinUrl"
               type="url"
@@ -561,7 +561,7 @@ export function ProfileEditor({
             title="Show availability" detail="Allows availability to appear publicly and participate in directory availability filters." />
           <VisibilityChoice checked={values.showProfessionalLinks}
             onChange={(showProfessionalLinks) => setValues({ ...values, showProfessionalLinks })}
-            title="Show professional links" detail="Includes maintained GitHub, LinkedIn, portfolio, and external links." />
+            title="Show professional links" detail="Shows your GitHub and portfolio links. Partners reach you through ImmXrsive. LinkedIn stays private to staff." />
           <VisibilityChoice checked={values.showPublicLocation}
             onChange={(showPublicLocation) => setValues({ ...values, showPublicLocation })}
             title="Show location" detail="Includes your maintained public location text." />

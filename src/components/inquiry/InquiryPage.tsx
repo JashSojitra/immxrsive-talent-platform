@@ -4,7 +4,7 @@ import { InquiryForm } from "./InquiryForm";
 import styles from "./inquiry.module.css";
 
 export interface InquirySourceView {
-  type: "student" | "project" | "partner";
+  type: "student" | "project" | "partner" | "story";
   id: string;
   name: string;
   detail: string;
@@ -19,7 +19,7 @@ export function InquiryPage({ source }: { source: InquirySourceView }) {
       <div className={styles.spatialBackdrop} aria-hidden="true"><span /><span /><span /></div>
       <header className={styles.siteHeader}>
         <nav aria-label="Breadcrumb">
-          <Link href={source.sourceUrl}>{isStudent ? "Profile" : source.type === "partner" ? "Partner" : "Project"}</Link>
+          <Link href={source.sourceUrl}>{isStudent ? "Profile" : source.type === "partner" ? "Partner" : source.type === "story" ? "Story" : "Project"}</Link>
           <span aria-current="page">Inquiry</span>
         </nav>
       </header>

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
-import { adminCreditEmails, adminEvents, adminProjectDetails, authUsers, projectRepositories, projects, studentProfiles, studioEvents, studioRoles } from "@/db/schema";
+import { adminCreditEmails, adminEvents, adminProjectDetails, authUsers, projectRepositories, projects, studentProfileLinks, studentProfiles, studioEvents, studioRoles } from "@/db/schema";
 import { reconcileProjectCredits } from "./credit-links";
 import { resolvedEmailCredits } from "./credit-queries";
 import { approvedInstitutionalDomains } from "@/verification/config";
@@ -207,7 +207,9 @@ export async function adminProfileLookup(db: Database, actor: string, raw: unkno
   return db.transaction(async tx => {
     await lockStaff(tx, actor, true);
     const match = UUID.test(q) ? eq(studentProfiles.id, q.toLowerCase()) : ilike(authUsers.name, `%${escapeLike(q)}%`);
-    return tx.select({ id: studentProfiles.id, name: authUsers.name, headline: studentProfiles.headline, program: studentProfiles.program }).from(studentProfiles)
+    return tx.select({ id: studentProfiles.id, name: authUsers.name, headline: studentProfiles.headline, program: studentProfiles.program,
+      linkedinUrl: sql<string | null>`(SELECT ${studentProfileLinks.url} FROM ${studentProfileLinks} WHERE ${studentProfileLinks.profileId} = ${studentProfiles.id} AND ${studentProfileLinks.linkType} = 'linkedin' ORDER BY ${studentProfileLinks.displayOrder} LIMIT 1)`,
+    }).from(studentProfiles)
       .innerJoin(authUsers, eq(authUsers.id, studentProfiles.ownerUserId))
       .where(match)
       .orderBy(asc(authUsers.name), asc(studentProfiles.id)).limit(20);

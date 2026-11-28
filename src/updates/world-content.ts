@@ -1,5 +1,5 @@
 import type { PublicArticle } from "./service";
-export type StoryVolume = { name: string; role: string; photoUrl: string | null; excerpt: string; href: string | null };
+export type StoryVolume = { name: string; role: string; photoUrl: string | null; excerpt: string; href: string | null; profileHref?: string | null };
 export type NewsPaper = { title: string; date: string; excerpt: string; href: string };
 export const comingSoonVolume: StoryVolume = { name: "Coming Soon", role: "Student story", photoUrl: null, excerpt: "A student story is being prepared.", href: null };
 export function padStoryVolumes(volumes: StoryVolume[]): StoryVolume[] { return Array.from({ length: 7 }, (_, index) => volumes[index] ?? { ...comingSoonVolume }); }
@@ -9,5 +9,5 @@ export function newsstandPapers(posts: PublicArticle[]): NewsPaper[] {
 export function storyPosts<T extends PublicArticle>(posts: T[]) { return posts.filter(p => p.category === "student_success").slice(0, 6); }
 export function safeStoryMessage(origin: string, expected: string, data: unknown): string | null {
   if (origin !== expected || !data || typeof data !== "object" || !("type" in data) || data.type !== "immxrsive:open-story" || !("href" in data) || typeof data.href !== "string") return null;
-  return /^\/updates\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(data.href) ? data.href : null;
+  return /^(?:\/updates\/[a-z0-9]+(?:-[a-z0-9]+)*|\/students\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.test(data.href) ? data.href : null;
 }
