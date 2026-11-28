@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { safeEvidenceUrl } from "./evidence-url";
+import { DISPLAY_MODES, safeEvidenceUrl } from "./evidence-url";
 import { PROJECT_MEDIA_KINDS } from "@/db/schema";
 import { githubRepository } from "./repository-url";
 
@@ -32,6 +32,8 @@ export const projectDraftSchema = z.object({
     kind: z.enum(PROJECT_MEDIA_KINDS), url: publicProjectUrl, label: z.string().trim().min(1).max(120),
     altText: z.string().trim().max(500).default(""),
   }).strict()).max(20).default([]),
+  // How visitors meet the demo. Omitted by older clients: the saved mode is kept.
+  displayMode: z.enum(DISPLAY_MODES).optional(),
 }).strict().superRefine((draft, context) => {
   const keys = draft.repositories.map(({ url }) => repositoryKey(url));
   if (new Set(keys).size !== keys.length) context.addIssue({ code: "custom", path: ["repositories"], message: "Remove repeated repository URLs." });

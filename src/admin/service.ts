@@ -14,6 +14,7 @@ import { lockRepositoryKeys, queryProjectDuplicates, similarProjectName } from "
 import { accessCommandSchema, adminCommandSchema, adminContentSchema, canManage, projectShowcaseCommandSchema, publicationIssues, type AdminContent } from "./policy";
 import type { Role } from "@/studio/policy";
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+import { reconcileDemoTrust } from "@/projects/demo-trust";
 export function fail(code: string, status = 409, message = code.replaceAll("_", " ")): never { throw new ProjectError(code, status, message); }
 export async function lockStaff(tx: Tx, actor: string, write = false): Promise<Role> {
   const [grant] = await tx.select().from(studioRoles).where(eq(studioRoles.userId, actor)).for("share");
@@ -181,6 +182,7 @@ export async function adminCommand(db: Database, actor: string, id: string, raw:
     const [detail] = await tx.update(adminProjectDetails).set({ lifecycle, content, repositoryKey: key }).where(eq(adminProjectDetails.projectId, id)).returning();
     if (input) await saveCreditEmails(tx, id, actor, input);
     await validateCreditLinks(tx, id, content);
+    await reconcileDemoTrust(tx, id, actor);
     await tx.insert(adminEvents).values({ projectId: id, actorUserId: actor, action: command.action, note: command.note, snapshot: { project, detail } });
     return { project, detail, creditStatuses: (await adminCreditState(tx, id, content)).statuses };
   });

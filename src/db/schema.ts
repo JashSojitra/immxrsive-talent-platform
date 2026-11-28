@@ -882,3 +882,29 @@ export const partnerInquiries = pgTable("partner_inquiries", {
  content: jsonb("content").$type<{companyName:string;contactName:string;contactEmail:string;description:string}>().notNull(),
  createdAt: timestamp("created_at", {withTimezone:true}).defaultNow().notNull(),
 }).enableRLS();
+
+// Demo presentation. The display mode is maintainer-chosen; trust is staff-only and is
+// pinned to the exact URL it was granted for, so a changed demo URL is never trusted.
+export const projectDemoSettings = pgTable("project_demo_settings", {
+  projectId: text("project_id").primaryKey().references(() => projects.id, { onDelete: "cascade" }),
+  displayMode: text("display_mode", { enum: ["embed", "external", "video", "static"] }),
+  trustedUrl: text("trusted_url"),
+  trustedBy: text("trusted_by").references(() => authUsers.id, { onDelete: "restrict" }),
+  trustedAt: timestamp("trusted_at", { withTimezone: true }),
+}, t => [
+  check("project_demo_display_mode_check", sql`${t.displayMode} IS NULL OR ${t.displayMode} IN ('embed','external','video','static')`),
+  check("project_demo_trust_complete", sql`(${t.trustedUrl} IS NULL AND ${t.trustedBy} IS NULL AND ${t.trustedAt} IS NULL) OR (${t.trustedUrl} LIKE 'https://%' AND ${t.trustedBy} IS NOT NULL AND ${t.trustedAt} IS NOT NULL)`),
+]).enableRLS();
+export const projectDemoTrustEvents = pgTable("project_demo_trust_events", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  projectId: text("project_id").notNull().references(() => projects.id, { onDelete: "restrict" }),
+  actorUserId: text("actor_user_id").notNull().references(() => authUsers.id, { onDelete: "restrict" }),
+  action: text("action", { enum: ["granted", "revoked", "auto_reset"] }).notNull(),
+  demoUrl: text("demo_url").notNull(),
+  note: text("note").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  index("project_demo_trust_history_idx").on(t.projectId, t.createdAt),
+  check("project_demo_trust_action_check", sql`${t.action} IN ('granted','revoked','auto_reset')`),
+  check("project_demo_trust_note_check", sql`length(${t.note}) <= 2000`),
+]).enableRLS();
