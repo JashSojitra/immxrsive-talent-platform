@@ -18,6 +18,8 @@ const url = text(2048).refine(v => !v || Boolean(safeAdminUrl(v)), "Use a public
 const repository = text(2048).refine(v => { try { return !v || Boolean(githubRepository(v)); } catch { return false; } }, "Use a public GitHub repository page.").transform(v => v ? githubRepository(v).key : "");
 const date = text(10).refine(v => !v || /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v, "Use a valid YYYY-MM-DD date from year 0001 onwards.");
 export const creditSchema = z.object({ name: text(160).min(1), role: text(160).min(1), statement: text(2000), profileId: z.union([z.uuid(), z.literal("")]).transform(v => v.toLowerCase()), institutionalEmail: z.union([z.string().trim().email().max(254).transform(v => v.toLowerCase()), z.literal("")]).optional() }).strict().refine(c => !c.institutionalEmail || !c.profileId, { message: "Use an Algoma email or a profile ID, not both.", path: ["institutionalEmail"] });
+const showcaseFields = { featured: z.boolean(), displayOrder: z.number().int().min(0).max(100000) };
+export const projectShowcaseCommandSchema = z.object({ ...showcaseFields, previous: z.object(showcaseFields).strict(), version: z.number().int().positive() }).strict();
 export const adminContentSchema = z.object({
   title: text(160).min(1), summary: text(600), description: text(12000), domain: text(100).min(1),
   projectStatus: z.enum(["in_progress", "completed", "on_hold"]), startDate: date, endDate: date,
@@ -26,7 +28,7 @@ export const adminContentSchema = z.object({
   originalRepository: repository, adaptedRepository: url,
   demoMode: z.enum(demoModes), liveUrl: url, videoUrl: url, videoDescription: text(2000),
   fallbackUrl: url, fallbackText: text(4000), deviceInfo: text(2000), instructions: text(4000),
-  credits: z.array(creditSchema).max(30), institution: text(300), featured: z.boolean(), displayOrder: z.number().int().min(0).max(100000),
+  credits: z.array(creditSchema).max(30), institution: text(300), ...showcaseFields,
 }).strict().superRefine((v, ctx) => {
   const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
   if (v.startDate && v.endDate && v.startDate > v.endDate) issue("endDate", "End date must follow start date.");

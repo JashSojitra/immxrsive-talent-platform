@@ -17,7 +17,7 @@ test("homepage hero exposes one accessible headline, real published counts and e
   const telemetry = main.locator("dl");
   await expect(telemetry.getByText("Published projects")).toBeVisible();
   await expect(telemetry.locator("dd").first()).toHaveText(/^\d{2,}$/);
-  await expect(main.locator("ol").getByRole("link", { name: /Campus Service Request Platform/ })).toHaveAttribute("href", "/projects/P02");
+  await expect(main.getByText("Featured projects are taking shape.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(test.info().project.name === "mobile-390" ? 390 : 1_280);
 });
 
@@ -49,11 +49,11 @@ test("smooth scrolling is limited to the homepage and the project index stays ke
   test.skip(test.info().project.name === "mobile-390", "Lenis is disabled for coarse pointers.");
   await page.goto("/");
   await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains("lenis"))).toBe(true);
-  const firstProject = page.getByRole("main").locator("ol").first().getByRole("link").first();
-  await firstProject.focus();
-  await expect(firstProject).toBeFocused();
+  const directory = page.getByRole("link", { name: "Explore all published projects." });
+  await directory.focus();
+  await expect(directory).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/projects\/P\d+$/);
+  await expect(page).toHaveURL(/\/projects$/);
   expect(await page.evaluate(() => document.documentElement.classList.contains("lenis"))).toBe(false);
 });
 

@@ -52,7 +52,7 @@ test.each([12, 13])("upgrade from journal prefix %i preserves populated historic
     async function historicalRows() {
       const snapshots: Record<string, unknown> = {};
       for (const { tablename } of tables) {
-        const [row] = await db.execute(sql`SELECT coalesce(jsonb_agg(to_jsonb(t) - 'management_mode' - 'avatar_media_id' ORDER BY (to_jsonb(t) - 'management_mode' - 'avatar_media_id')::text),'[]'::jsonb) AS rows FROM public.${sql.identifier(String(tablename))} t`);
+        const [row] = await db.execute(sql`SELECT coalesce(jsonb_agg(to_jsonb(t) - ARRAY['management_mode','avatar_media_id','showcase_featured','showcase_display_order'] ORDER BY (to_jsonb(t) - ARRAY['management_mode','avatar_media_id','showcase_featured','showcase_display_order'])::text),'[]'::jsonb) AS rows FROM public.${sql.identifier(String(tablename))} t`);
         snapshots[String(tablename)] = row.rows;
       }
       return snapshots;
@@ -68,6 +68,7 @@ test.each([12, 13])("upgrade from journal prefix %i preserves populated historic
       { id: "existing-private", management_mode: "STUDENT_MANAGED" },
       { id: "existing-student", management_mode: "STUDENT_MANAGED" },
     ]);
+    expect(await db.execute(sql`SELECT id FROM projects WHERE showcase_featured OR showcase_display_order <> 0`)).toHaveLength(0);
     expect(await db.execute(sql`SELECT * FROM admin_project_details`)).toHaveLength(0);
     // Reapplication uses the ledger and preserves all existing records too.
     await migrate(db, { migrationsFolder: "drizzle" });
