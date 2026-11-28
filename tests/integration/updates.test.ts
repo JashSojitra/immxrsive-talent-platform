@@ -55,6 +55,7 @@ test("offline consent publishes, stays private, then links on verification and s
     consentSource: "Email, Nov 10 2026", featuredPersonEmail: address.toUpperCase(),
   };
   await expect(saveArticle(db, actor, { action: "published", content: { ...content, consentSource: "" } })).rejects.toBeTruthy();
+  await expect(saveArticle(db, actor, { action: "published", content: { ...content, consentSource: address } })).rejects.toThrow("Record the source of the student's consent.");
   await expect(saveArticle(db, actor, { action: "published", content: { ...content, featuredPersonEmail: "other@example.test" } })).rejects.toMatchObject({ status: 422 });
   const saved = await saveArticle(db, actor, { action: "published", content });
   const [stored] = await db.select().from(articles).where(eq(articles.id, saved.id));
