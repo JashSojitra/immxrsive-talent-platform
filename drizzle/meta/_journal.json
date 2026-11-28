@@ -127,6 +127,13 @@
       "when": 1795899994395,
       "tag": "20261128210634_stories_without_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795906246167,
+      "tag": "20261128225046_project_demo_embeds",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,24 @@
+.guide { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 48px; padding-bottom: 72px; }
+.eyebrow { font-size: .7rem; }
+.contents { position: sticky; top: 96px; align-self: start; }
+.contents ol { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 4px; }
+.contents a { display: block; padding: 8px 0; color: var(--muted); text-decoration: none; font-size: .85rem; line-height: 1.4; }
+.contents a:hover { color: var(--bone); }
+.body { min-width: 0; max-width: 760px; }
+.body section { padding: 32px 0; border-top: 1px solid var(--line); scroll-margin-top: 96px; }
+.body h2 { margin: 0 0 18px; font-size: clamp(1.5rem, 2.8vw, 2.1rem); font-weight: 500; letter-spacing: -.03em; }
+.body h3 { margin: 28px 0 10px; font-size: 1.15rem; font-weight: 500; }
+.body p, .body li, .body dd { color: var(--muted); line-height: 1.75; font-size: .95rem; overflow-wrap: anywhere; }
+.body strong, .body em, .body dt { color: var(--bone); }
+.body ol, .body ul { padding-left: 1.3rem; display: grid; gap: 8px; }
+.body a { color: var(--electric); text-underline-offset: 4px; }
+.body code { font-family: var(--font-mono, ui-monospace, monospace); font-size: .85em; padding: 1px 5px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); color: var(--bone); }
+.terms { display: grid; gap: 14px; margin: 18px 0; }
+.terms > div { padding: 16px 18px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.terms dt { font-weight: 600; margin-bottom: 6px; }
+.terms dd { margin: 0; }
+.tip { padding: 14px 18px; border-left: 3px solid var(--electric); background: var(--surface); }
+.code { overflow-x: auto; padding: 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: .8rem; line-height: 1.6; }
+.code code { padding: 0; border: 0; background: none; }
+.body :is(a):focus-visible, .contents a:focus-visible { outline: 2px solid var(--electric); outline-offset: 4px; }
+@media (max-width: 860px) { .guide { grid-template-columns: minmax(0, 1fr); gap: 8px; } .contents { position: static; } }
