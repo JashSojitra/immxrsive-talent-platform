@@ -207,12 +207,13 @@ export async function adminProfileLookup(db: Database, actor: string, raw: unkno
   return db.transaction(async tx => {
     await lockStaff(tx, actor, true);
     const match = UUID.test(q) ? eq(studentProfiles.id, q.toLowerCase()) : ilike(authUsers.name, `%${escapeLike(q)}%`);
-    return tx.select({ id: studentProfiles.id, name: authUsers.name, headline: studentProfiles.headline, program: studentProfiles.program,
+    const results = await tx.select({ id: studentProfiles.id, name: authUsers.name, headline: studentProfiles.headline, program: studentProfiles.program,
       linkedinUrl: sql<string | null>`(SELECT ${studentProfileLinks.url} FROM ${studentProfileLinks} WHERE ${studentProfileLinks.profileId} = ${studentProfiles.id} AND ${studentProfileLinks.linkType} = 'linkedin' ORDER BY ${studentProfileLinks.displayOrder} LIMIT 1)`,
     }).from(studentProfiles)
       .innerJoin(authUsers, eq(authUsers.id, studentProfiles.ownerUserId))
       .where(match)
       .orderBy(asc(authUsers.name), asc(studentProfiles.id)).limit(20);
+    return results.map(({ linkedinUrl, ...profile }) => ({ ...profile, ...(linkedinUrl ? { linkedinUrl } : {}) }));
   });
 }
 export async function accessList(db: Database, actor: string) {
