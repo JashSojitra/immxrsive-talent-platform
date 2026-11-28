@@ -1,3 +1,4 @@
+import { withoutPublicContacts } from "@/lib/public-contact";
 import {
   and,
   asc,
@@ -75,7 +76,7 @@ export async function getFilterMetadata(db: Database): Promise<FilterMetadata> {
   ]);
 
   return {
-    skills: skillRows,
+    skills: withoutPublicContacts(skillRows),
     availability: availabilityRows.map(({ value }) => ({
       value,
       label: labelForValue(value),
@@ -97,7 +98,7 @@ export async function queryTalentDirectory(
   ]);
   const items = [...legacyItems, ...selfServiceItems].toSorted((a, b) =>
     a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.id.localeCompare(b.id));
-  return responseEnvelope(items, query);
+  return withoutPublicContacts(responseEnvelope(items, query));
 }
 
 async function queryLegacyTalentDirectory(db: Database, query: TalentQuery) {

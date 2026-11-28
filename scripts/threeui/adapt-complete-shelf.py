@@ -382,7 +382,7 @@ rep('    async function initialize() {', r"""    async function loadPublishedSto
         volumes.slice(0, 7).forEach((volume, index) => {
           if (!volume || typeof volume.name !== "string" || typeof volume.role !== "string" || typeof volume.excerpt !== "string" || !/^\/updates\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(volume.href || "")) return;
           const book = BOOKS[index];
-          Object.assign(book, { title: volume.name, discipline: volume.role, note: volume.excerpt, deck: volume.excerpt, format: volume.role, theme: "Published student story", initials: volume.name.split(" ").map(word => word[0]).slice(0, 2).join(""), href: volume.href, photo: /^\/media\/[0-9a-f-]{36}$/i.test(volume.photoUrl || "") ? volume.photoUrl : null });
+          Object.assign(book, { title: volume.name, discipline: volume.role, note: volume.excerpt, deck: volume.excerpt, format: volume.role, theme: "Published student story", initials: volume.name.split(" ").map(word => word[0]).slice(0, 2).join(""), href: volume.href, profileHref: /^\/students\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(volume.profileHref || "") ? volume.profileHref : null, photo: /^\/media\/[0-9a-f-]{36}$/i.test(volume.photoUrl || "") ? volume.photoUrl : null });
         });
         const grid = document.querySelector(".fallback__grid");
         [...grid.children].forEach((card, index) => {
@@ -400,6 +400,11 @@ rep('    async function initialize() {', r"""    async function loadPublishedSto
             const link = document.createElement("a"); link.textContent = "Read the full story"; link.href = book.href;
             link.addEventListener("click", event => { if (window.parent !== window) { event.preventDefault(); window.parent.postMessage({ type: "immxrsive:open-story", href: book.href }, window.location.origin); } });
             card.append(link);
+            if (book.profileHref) {
+              const profile = document.createElement("a"); profile.textContent = "View student portfolio"; profile.href = book.profileHref;
+              profile.addEventListener("click", event => { if (window.parent !== window) { event.preventDefault(); window.parent.postMessage({ type: "immxrsive:open-story", href: book.profileHref }, window.location.origin); } });
+              card.append(profile);
+            }
           }
         });
       } catch { /* Offline and missing API retain the built-in Coming Soon set. */ }
@@ -414,8 +419,15 @@ rep('</style>', '''/* Published story covers. */
     .fallback-book--published a { display: block; color: inherit; margin-top: 1rem; text-underline-offset: .2em; }
     .fallback-book--published a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
   </style>''')
-rep('      <dl class="meta-list">', '      <button id="read-full-story" type="button" hidden>Read the full story</button>\n      <dl class="meta-list">')
+rep('      <dl class="meta-list">', '      <button id="read-full-story" type="button" hidden>Read the full story</button>\n      <button id="view-student-profile" type="button" hidden>View student portfolio</button>\n      <dl class="meta-list">')
 rep('      detailDeck.textContent = book.deck;', """      detailDeck.textContent = book.deck;
+      const profile = document.getElementById("view-student-profile");
+      profile.hidden = !book.profileHref;
+      profile.onclick = () => {
+        if (!book.profileHref) return;
+        if (window.parent === window) window.location.assign(book.profileHref);
+        else window.parent.postMessage({ type: "immxrsive:open-story", href: book.profileHref }, window.location.origin);
+      };
       const fullStory = document.getElementById("read-full-story");
       fullStory.hidden = !book.href;
       fullStory.onclick = () => {

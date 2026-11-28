@@ -1,5 +1,6 @@
 import { queryAdminPublicProject } from "@/admin/public";
 import { queryProjectScreenshots } from "@/projects/screenshot-queries";
+import { withoutPublicContacts } from "@/lib/public-contact";
 import { and, asc, eq } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
@@ -47,7 +48,7 @@ export async function queryPublicProject(
   db: Database,
   projectId: string,
 ): Promise<PublicProjectDetail | null> {
-  return queryProjectPresentation(db, projectId, true);
+  return withoutPublicContacts(await queryProjectPresentation(db, projectId, true));
 }
 
 // Internal projection for guarded maintainer preview. Public callers always use

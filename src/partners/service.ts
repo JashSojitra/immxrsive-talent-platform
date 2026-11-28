@@ -1,4 +1,5 @@
 import "server-only";
+import { withoutPublicContacts } from "@/lib/public-contact";
 import { and, eq, inArray, desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
@@ -122,7 +123,7 @@ export async function maintainerRequests(db: Database, actor: string, projectId:
  if(!p || p.maintainerUserId !== actor || p.managementMode !== "STUDENT_MANAGED") fail("FORBIDDEN",403);
  return {requests:await db.select().from(requests).where(eq(requests.projectId,projectId)), companies:await publicCompanies(db)};
 }
-export async function publicCompanies(db: Pick<Database, "select">) { return db.select({id:companies.id,content:companies.content}).from(companies).where(eq(companies.status,"published")); }
+export async function publicCompanies(db: Pick<Database, "select">) { return withoutPublicContacts(await db.select({id:companies.id,content:companies.content}).from(companies).where(eq(companies.status,"published"))); }
 export async function publicPartner(db: Database, companyId: string) {
  if(!id.safeParse(companyId).success) return null;
  const [company] = await db.select({id:companies.id,content:companies.content}).from(companies).where(and(eq(companies.id,companyId),eq(companies.status,"published"))); if(!company) return null;
@@ -141,7 +142,7 @@ export async function publicPartner(db: Database, companyId: string) {
  const approvedLinks = await db.select({projectId:partners.projectId}).from(partners).where(eq(partners.companyId,companyId));
  const verifiedProjects = (await Promise.all([...new Set(approvedLinks.map(link => link.projectId))].map(projectId => queryPublicProject(db,projectId))))
   .filter(p => p !== null).map(p => ({id:p.id,title:p.title}));
- return {...company,collaborations:visible,verifiedProjects};
+ return withoutPublicContacts({...company,collaborations:visible,verifiedProjects});
 }
 export async function publicProjectPartners(db: Database, projectId: string) {
  if(!await queryPublicProject(db,projectId)) return {official:false,companies:[],collaborationCompanies:[]};
@@ -152,5 +153,5 @@ export async function publicProjectPartners(db: Database, projectId: string) {
   .innerJoin(collaborations,eq(collaborations.id,edges.collaborationId))
   .innerJoin(companies,eq(companies.id,collaborations.companyId))
   .where(and(eq(edges.projectId,projectId),eq(companies.status,"published"),sql`${collaborations.content}->>'visibility' = 'public'`));
- return {official:!!verified.length,companies:linked,collaborationCompanies};
+ return withoutPublicContacts({official:!!verified.length,companies:linked,collaborationCompanies});
 }

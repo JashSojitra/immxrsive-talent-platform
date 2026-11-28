@@ -17,3 +17,11 @@ Students can add, replace or remove their photo above the profile editor after s
 ## Operator notes
 
 Apply the committed Drizzle migration through the normal reviewed deployment process before deploying application code. This feature stores image bytes in PostgreSQL and uses no additional storage service. `SITE_URL` controls canonical links, RSS and sitemap URLs; it defaults to the production Vercel URL. Do not point automated tests or development migrations at production.
+
+## Featuring a student who isn't on the platform
+
+Choose **Student stories**, then **Student not on the platform yet**. Enter the student's name and one-line role. Upload a photo the student has agreed to share, and record the source of their consent (for example, “Email, Nov 10 2026”). Staff can publish after documenting consent. The system records who saved it and when. Keep contact information out of the story itself.
+
+The optional private Algoma address is used only to match a verified account. It is cleared after linking. The story shows the linked student's name, role, photo and portfolio link once their profile is public. Until then, it shows the staff-entered identity. The original consent remains valid for a story already published. If a draft links before publication, or staff materially edit a linked story, request profile approval before publishing. The student can request removal under **Stories about you**.
+
+Use **Ask ImmXrsive to connect you** to reach staff from the article. The request carries the published student or story as its context.

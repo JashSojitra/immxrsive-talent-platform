@@ -1,4 +1,5 @@
 import "server-only";
+import { linkVerifiedStories } from "@/updates/story-links";
 import { linkVerifiedCredits } from "@/admin/credit-links";
 
 import { randomUUID } from "node:crypto";
@@ -249,6 +250,7 @@ export async function confirmAffiliationVerification(input: {
         updatedAt: now,
       });
       await linkVerifiedCredits(transaction, input.userId);
+      await linkVerifiedStories(transaction, input.userId);
       await transaction
         .update(affiliationVerificationChallenges)
         .set({ consumedAt: now })

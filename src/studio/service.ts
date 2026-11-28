@@ -1,4 +1,5 @@
 import "server-only";
+import { withoutPublicContacts } from "@/lib/public-contact";
 import { and, desc, eq } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { projects, studioEvents, studioRoles, studioSubmissions } from "@/db/schema";
@@ -78,7 +79,7 @@ export async function studioCommand(db: Database, actor: string, projectId: stri
 }
 // Public output includes only owner-approved showcase text and outbound links; no consent records.
 export async function publicShowcases(db: Database) {
-  return db.select({ projectId: studioSubmissions.projectId, title: studioSubmissions.title, summary: studioSubmissions.summary, mediaUrl: studioSubmissions.mediaUrl, demoUrl: studioSubmissions.demoUrl })
+  return withoutPublicContacts(await db.select({ projectId: studioSubmissions.projectId, title: studioSubmissions.title, summary: studioSubmissions.summary, mediaUrl: studioSubmissions.mediaUrl, demoUrl: studioSubmissions.demoUrl })
     .from(studioSubmissions).innerJoin(projects, eq(projects.id, studioSubmissions.projectId))
-    .where(and(eq(studioSubmissions.published, true), eq(studioSubmissions.state, "approved"), eq(projects.publicationStatus, "published"), eq(projects.maintainerUserId, studioSubmissions.acceptedBy), eq(projects.version, studioSubmissions.acceptedProjectVersion), eq(studioSubmissions.contentVersion, studioSubmissions.acceptedVersion)));
+    .where(and(eq(studioSubmissions.published, true), eq(studioSubmissions.state, "approved"), eq(projects.publicationStatus, "published"), eq(projects.maintainerUserId, studioSubmissions.acceptedBy), eq(projects.version, studioSubmissions.acceptedProjectVersion), eq(studioSubmissions.contentVersion, studioSubmissions.acceptedVersion))));
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, eq, notInArray } from "drizzle-orm";
+import { linkVerifiedStories } from "@/updates/story-links";
 import { resolvedEmailCredits } from "./credit-queries";
 import type { Database } from "@/db/client";
 import { adminCreditEmails, adminCreditLinks, adminProjectDetails, projects, studentAffiliations, studentProfiles } from "@/db/schema";
@@ -31,7 +32,10 @@ export async function linkVerifiedCredits(tx: Tx, userId: string) {
   for (const { projectId } of rows) await reconcileProjectCredits(tx, projectId);
 }
 export async function syncSignedInCredits(db: Database, userId: string) {
-  await db.transaction(tx => linkVerifiedCredits(tx, userId));
+  await db.transaction(async tx => {
+    await linkVerifiedCredits(tx, userId);
+    await linkVerifiedStories(tx, userId);
+  });
 }
 export function creditSessionHooks(database: () => Database) {
   return { session: { create: { after: async (session: { userId: string }) => { await syncSignedInCredits(database(), session.userId); } } } };

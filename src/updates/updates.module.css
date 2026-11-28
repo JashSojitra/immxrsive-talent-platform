@@ -34,3 +34,7 @@
 @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } .page { padding-top: 4rem; } }
 
 .avatarFallback { display: grid; place-items: center; font-size: 2rem; background: #582c8344; }
+
+.storySubject { display: flex; gap: .65rem; align-items: center; }
+.storySubject img { border-radius: 50%; object-fit: cover; }
+.storySubject small { display: block; color: var(--muted); }

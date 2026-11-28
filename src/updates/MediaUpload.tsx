@@ -2,7 +2,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import styles from "./updates.module.css";
-export function MediaUpload({ kind, onUpload }: { kind: "avatar" | "article_cover" | "article_inline"; onUpload: (id: string) => void | Promise<void> }) {
+export function MediaUpload({ kind, onUpload }: { kind: "avatar" | "article_cover" | "article_inline" | "featured_person"; onUpload: (id: string) => void | Promise<void> }) {
+  const square = kind === "avatar" || kind === "featured_person";
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState("");
   const [position, setPosition] = useState("centre");
@@ -27,11 +28,11 @@ export function MediaUpload({ kind, onUpload }: { kind: "avatar" | "article_cove
       await onUpload(data.id); selectFile(null); setMessage("Image saved.");
     } catch (e) { setMessage(e instanceof Error ? e.message : "Upload failed."); } finally { setBusy(false); }
   }
-  return <fieldset disabled={busy}><legend>{kind === "avatar" ? "Profile photo" : kind === "article_cover" ? "Cover image" : "Insert image"}</legend>
+  return <fieldset disabled={busy}><legend>{kind === "featured_person" ? "Student story photo" : kind === "avatar" ? "Profile photo" : kind === "article_cover" ? "Cover image" : "Insert image"}</legend>
     <label>Choose JPG, PNG or WebP (up to 8 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const next = e.target.files?.[0] ?? null; if (next && next.size > 8 * 1024 * 1024) { setMessage("Use an image up to 8 MB."); selectFile(null); } else { selectFile(next); setMessage(""); } }} /></label>
-    {kind === "avatar" && file && <label>Crop position<select value={position} onChange={e => setPosition(e.target.value)}>{["centre", "north", "south", "east", "west"].map(p => <option key={p}>{p}</option>)}</select></label>}
+    {square && file && <label>Crop position<select value={position} onChange={e => setPosition(e.target.value)}>{["centre", "north", "south", "east", "west"].map(p => <option key={p}>{p}</option>)}</select></label>}
     
-    {url && <img src={url} alt="Upload preview" className={kind === "avatar" ? styles.avatar : undefined} style={kind === "avatar" ? { objectPosition: { centre: "center", north: "top", south: "bottom", east: "right", west: "left" }[position] } : { maxWidth: "100%", maxHeight: 240 }} />}
+    {url && <img src={url} alt="Upload preview" className={square ? styles.avatar : undefined} style={square ? { objectPosition: { centre: "center", north: "top", south: "bottom", east: "right", west: "left" }[position] } : { maxWidth: "100%", maxHeight: 240 }} />}
     <div className={styles.actions}><button type="button" disabled={!file} onClick={upload}>{busy ? "Uploading…" : kind === "article_inline" ? "Upload and insert image" : "Upload image"}</button></div><p role="status">{message}</p>
   </fieldset>;
 }
