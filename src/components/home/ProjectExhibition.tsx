@@ -5,8 +5,8 @@ import { StickyCard_003 } from "@/components/v1/skiper34";
 import styles from "@/components/v1/skiper.module.css";
 import { isReviewRecord } from "./featured-content";
 export type ExhibitionProject = { id: string; title: string; domain: string; description: string; technologies?: string[]; media: { url: string; alt: string }[] };
-export function ProjectExhibition({ projects }: { projects: ExhibitionProject[] }) {
-  projects = projects.filter(project => !isReviewRecord(project.title));
+export function ProjectExhibition({ projects, curated = false }: { projects: ExhibitionProject[]; curated?: boolean }) {
+  if (!curated) projects = projects.filter(project => !isReviewRecord(project.title));
   if (!projects.length) return null;
   const images = projects.flatMap(project => project.media.map(media => ({ ...media, id: project.id, title: project.title })));
   return <section className={styles.exhibition} aria-labelledby="exhibition-title">

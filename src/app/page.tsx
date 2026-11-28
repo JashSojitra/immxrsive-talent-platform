@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { loadHomepage } from "@/components/home/load-homepage";
 import { UpdatesHighlights } from "@/components/home/UpdatesHighlights";
+import { featuredProjects, listPublicProjects } from "@/projects/public-directory";
 import { Connection } from "@/components/home/Connection";
 import { HomeHero } from "@/components/home/HomeHero";
 import { Manifesto } from "@/components/home/Manifesto";
@@ -20,8 +21,7 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const { projects, portfolios, partners, homeStories, updates } = await loadHomepage(getRuntimeDatabase());
   // Only published, public fields cross into client components.
-  const editorialProjects = projects.filter(project => !isReviewRecord(project.title));
-  const featured = editorialProjects.slice(0, 6).map(({ id, title, description, domain, status, managementMode, technologies }) => ({ id, title, description, domain, status, managementMode, technologies }));
+  const featured = featuredProjects(projects).slice(0, 6).map(({ id, title, description, domain, status, managementMode, technologies }) => ({ id, title, description, domain, status, managementMode, technologies }));
   const partnerNames = partners.filter(company => !isReviewRecord(company.content.name)).map(company => ({ id: company.id, name: company.content.name }));
   return <MotionRoot>
     <SmoothScroll />

@@ -11,7 +11,7 @@ import { normalizeInstitutionalEmail } from "@/verification/validation";
 import { queryProjectScreenshots } from "@/projects/screenshot-queries";
 import { ProjectError } from "@/projects/service";
 import { lockRepositoryKeys, queryProjectDuplicates, similarProjectName } from "@/projects/duplicates";
-import { accessCommandSchema, adminCommandSchema, adminContentSchema, canManage, publicationIssues, type AdminContent } from "./policy";
+import { accessCommandSchema, adminCommandSchema, adminContentSchema, canManage, projectShowcaseCommandSchema, publicationIssues, type AdminContent } from "./policy";
 import type { Role } from "@/studio/policy";
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export function fail(code: string, status = 409, message = code.replaceAll("_", " ")): never { throw new ProjectError(code, status, message); }
@@ -23,12 +23,61 @@ export async function lockStaff(tx: Tx, actor: string, write = false): Promise<R
 export async function adminIdentity(db: Database, actor: string) {
   return db.transaction(async tx => ({ role: await lockStaff(tx, actor), userId: actor }));
 }
-export async function adminList(db: Database, actor: string) {
+export async function adminList(db: Database, actor: string, allProjects = false) {
   return db.transaction(async tx => {
     const role = await lockStaff(tx, actor);
-    const rows = await tx.select({ id: projects.id, title: projects.title, domain: projects.domain, version: projects.version, updatedAt: projects.updatedAt, lifecycle: adminProjectDetails.lifecycle, repository: adminProjectDetails.repositoryKey })
-      .from(adminProjectDetails).innerJoin(projects, eq(projects.id, adminProjectDetails.projectId)).orderBy(desc(projects.updatedAt));
-    return { role, projects: rows };
+    const rows = await tx.select({
+      id: projects.id, title: projects.title, domain: projects.domain, version: projects.version,
+      updatedAt: projects.updatedAt, managementMode: projects.managementMode, publicationStatus: projects.publicationStatus,
+      lifecycle: adminProjectDetails.lifecycle, repository: adminProjectDetails.repositoryKey,
+      content: adminProjectDetails.content, featured: projects.showcaseFeatured, displayOrder: projects.showcaseDisplayOrder,
+    }).from(projects).leftJoin(adminProjectDetails, eq(projects.id, adminProjectDetails.projectId))
+      .where(allProjects && canManage(role) ? undefined : eq(projects.managementMode, "ADMIN_MANAGED"))
+      .orderBy(desc(projects.updatedAt), asc(projects.id));
+    return { role, projects: rows.map(({ content, publicationStatus, ...row }) => ({
+      ...row,
+      lifecycle: row.lifecycle ?? publicationStatus,
+      featured: row.managementMode === "ADMIN_MANAGED" ? content?.featured === true : row.featured,
+      displayOrder: row.managementMode === "ADMIN_MANAGED" ? content?.displayOrder ?? 0 : row.displayOrder,
+    })) };
+  });
+}
+export async function setProjectShowcase(db: Database, actor: string, id: string, raw: unknown) {
+  const { version, featured, displayOrder, previous: expected } = projectShowcaseCommandSchema.parse(raw);
+  return db.transaction(async tx => {
+    const [project] = await tx.select().from(projects).where(eq(projects.id, id)).for("update");
+    await lockStaff(tx, actor, true);
+    if (!project) fail("NOT_FOUND", 404);
+    const conflict = () => fail("EDIT_CONFLICT", 409, "The project changed. Reload before editing its showcase settings.");
+    if (project.version !== version) conflict();
+    const managed = project.managementMode === "ADMIN_MANAGED";
+    const [detail] = managed
+      ? await tx.select().from(adminProjectDetails).where(eq(adminProjectDetails.projectId, id)).for("update")
+      : [];
+    if (managed && !detail) fail("NOT_FOUND", 404);
+    const previous = detail
+      ? { featured: detail.content.featured, displayOrder: detail.content.displayOrder }
+      : { featured: project.showcaseFeatured, displayOrder: project.showcaseDisplayOrder };
+    if (previous.featured !== expected.featured || previous.displayOrder !== expected.displayOrder) conflict();
+    if (previous.featured === featured && previous.displayOrder === displayOrder) {
+      return { featured, displayOrder, version, updatedAt: project.updatedAt };
+    }
+    if (detail) {
+      await tx.update(adminProjectDetails).set({ content: { ...detail.content, featured, displayOrder } })
+        .where(eq(adminProjectDetails.projectId, id));
+    }
+    const updatedAt = managed ? new Date() : project.updatedAt;
+    const nextVersion = managed ? version + 1 : version;
+    // Curation must not invalidate the student's accepted Studio evidence or team workflows.
+    await tx.update(projects).set(managed
+      ? { version: nextVersion, updatedAt }
+      : { showcaseFeatured: featured, showcaseDisplayOrder: displayOrder },
+    ).where(eq(projects.id, id));
+    await tx.insert(adminEvents).values({
+      projectId: managed ? id : null, actorUserId: actor, action: "showcase_curation", note: "",
+      snapshot: { projectId: id, previous, featured, displayOrder },
+    });
+    return { featured, displayOrder, version: nextVersion, updatedAt };
   });
 }
 export async function adminDetail(db: Database, actor: string, id: string) {
