@@ -31,8 +31,17 @@ test("staff publishes an event, public discovery works, and a story needs studen
     await page.getByRole("button",{name:"Request student approval"}).click();await expect(page.getByRole("status").first()).toContainText("in_review");
     await expect(page).toHaveURL(/\/admin\/updates\/[a-f0-9-]{36}$/);
     const storyId=page.url().split("/").pop()!;const [story]=await c.db.select().from(s.articles).where(eq(s.articles.id,storyId));expect(story.studentApprovedAt).toBeNull();expect(story.status).toBe("in_review");
-    await page.goto("/student/dashboard");await page.getByText(story.title,{exact:true}).click();await expect(page.getByText("A test-only story requiring approval.",{exact:true})).toBeVisible();await page.getByRole("button",{name:"Approve",exact:true}).click();await expect(page.getByText("No stories are waiting for your approval.")).toBeVisible();
+    await page.goto("/student/dashboard");
+    await page.getByText(story.title,{exact:true}).click();
+    await expect(page.getByText("A test-only story requiring approval.",{exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Approve",exact:true}).click();
+    await expect(page.getByText(story.title,{exact:true})).toHaveCount(0);
     await page.goto(`/admin/updates/${story.id}`);await page.getByRole("button",{name:"Publish",exact:true}).click();await expect(page.getByRole("status").first()).toContainText("published");
+    await page.goto("/student/dashboard");
+    await expect(page.getByRole("heading",{name:"Stories about you"})).toBeVisible();
+    await page.getByText(story.title,{exact:true}).click();
+    await expect(page.getByRole("link",{name:"Read the published story"})).toHaveAttribute("href", `/updates/${story.slug}`);
+    await expect(page.getByRole("button",{name:"Ask staff to take this down"})).toBeVisible();
     await page.goto(`/updates/${story.slug}`);await expect(page.getByRole("link",{name:"View portfolio",exact:true})).toHaveAttribute("href",`/students/${profile.id}`);await page.getByRole("link",{name:"View portfolio",exact:true}).click();await expect(page.getByRole("link",{name:`Featured story: ${story.title}`})).toHaveAttribute("href",`/updates/${story.slug}`);
     await page.goto("/");await expect(page.getByRole("list",{name:"Student stories"}).getByRole("link",{name:"Read the story"})).toBeVisible();await page.screenshot({path:`test-results/home-published-${info.project.name}.png`,fullPage:true});
   } finally {if(fixtureUserId) await c.db.update(s.studentProfiles).set({publicationStatus:"unpublished"}).where(eq(s.studentProfiles.ownerUserId,fixtureUserId));await c.client.end();}
