@@ -85,7 +85,9 @@ test("later sign-in stores missing links idempotently through the real session h
 test("mixed team credits link independently and staff can assign private unverified profiles", async () => {
   const user = randomUUID(); await db.insert(s.authUsers).values({ id: user, name: "Private profile fixture", email: `${user}@example.test` });
   const [profile] = await db.insert(s.studentProfiles).values({ ownerUserId: user }).returning();
-  expect(await adminProfileLookup(db, staff, "Private profile fixture")).toEqual([{ id: profile.id, name: "Private profile fixture", headline: "", program: "", linkedinUrl: null }]);
+  const linkedinUrl = "https://www.linkedin.com/in/fixture-private-student";
+  await db.insert(s.studentProfileLinks).values({ profileId: profile.id, linkType: "linkedin", label: "LinkedIn", url: linkedinUrl, displayOrder: 0 });
+  expect(await adminProfileLookup(db, staff, "Private profile fixture")).toEqual([{ id: profile.id, name: "Private profile fixture", headline: "", program: "", linkedinUrl }]);
   const created = await adminCreate(db, staff, { ...narrative, credits: [{ name: "Private team member", role: "Artist", statement: "", profileId: profile.id }, { name: "Future team member", role: "Researcher", statement: "", profileId: "", institutionalEmail: `unjoined-${randomUUID()}@algomau.ca` }] });
   await adminCommand(db, staff, created.project.id, { action: "publish", version: 1 });
   expect((await queryPublicProject(db, created.project.id))?.contributors.map(c => c.profileUrl)).toEqual(["", ""]);
