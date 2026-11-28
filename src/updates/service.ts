@@ -50,7 +50,7 @@ export async function saveArticle(db: Database, actor: string, raw: unknown) {
     const status = c.action === "request_approval" ? "in_review" : c.action;
     if (c.action === "request_approval" && (content.category !== "student_success" || !content.studentProfileId)) fail("INVALID_APPROVAL_REQUEST", 422);
     if (status === "published") {
-      const issues = publishIssues(c.content, Boolean(approved), profile?.publicationStatus === "published", offline || preservedConsent);
+      const issues = publishIssues(content, Boolean(approved), profile?.publicationStatus === "published", offline || preservedConsent);
       if (issues.length) fail("PUBLICATION_VALIDATION", 422, issues.join(" "));
     }
     const now = new Date();

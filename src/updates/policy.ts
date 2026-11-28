@@ -22,7 +22,7 @@ export const articleInput = z.object({
   if (v.coverMediaId && !v.coverAlt) ctx.addIssue({ code: "custom", path: ["coverAlt"], message: "Describe the cover image." });
   if (v.category === "student_success" && !v.studentProfileId) {
     if (!redactPublicContact(v.featuredPersonName).trim()) ctx.addIssue({ code: "custom", path: ["featuredPersonName"], message: "Enter the student's name." });
-    if (!v.consentSource) ctx.addIssue({ code: "custom", path: ["consentSource"], message: "Record the source of the student's consent." });
+    if (!redactPublicContact(v.consentSource).trim()) ctx.addIssue({ code: "custom", path: ["consentSource"], message: "Record the source of the student's consent." });
   }
 });
 export type ArticleInput = z.infer<typeof articleInput>;
