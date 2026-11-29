@@ -36,7 +36,7 @@ test("GitHub suggestions remain editable and duplicate view/join leads through i
     await expect(page.getByRole("main")).toHaveAttribute("data-motion",/ready|reduced|fallback/);
     await page.screenshot({path:testInfo.outputPath("github-suggestions.png"),fullPage:true});
     page.once("dialog", d => d.accept()); await page.getByRole("button",{name:"Apply reviewed suggestions"}).click();
-    await expect(page.getByLabel("Project title",{exact:true})).toHaveValue("Imported Learning Studio"); await expect(page.getByLabel("Project technologies")).toHaveValue("TypeScript, CSS");
+    await expect(page.getByLabel("Project title",{exact:true})).toHaveValue("Imported Learning Studio"); await expect(page.getByRole("list", { name: "Selected project technologies" })).toContainText("TypeScript"); await expect(page.getByRole("list", { name: "Selected project technologies" })).toContainText("CSS");
     await page.getByRole("button",{name:"Create project",exact:true}).focus(); await page.keyboard.press("Enter");
     await expect(page.getByRole("heading",{name:"Review possible existing projects."})).toBeVisible();
     await expect(page.getByRole("link",{name:"View Project: Existing Shared Studio"})).toHaveAttribute("href",`/projects/${id}`);

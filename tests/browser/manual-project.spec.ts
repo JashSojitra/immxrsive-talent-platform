@@ -44,7 +44,10 @@ test("verified student manually creates, previews, resolves conflicts and publis
     await page.getByRole("combobox", { name: "Project status", exact: true }).selectOption("completed");
     await page.getByLabel("Project date (optional)").fill("2026-10-31");
     await page.getByLabel("Your contributor role").selectOption("xr-developer");
-    await page.getByLabel("Project technologies").fill("Unity, Blender");
+    await page.getByRole("combobox", { name: "Project technologies", exact: true }).fill("Unity");
+    await page.getByRole("combobox", { name: "Project technologies", exact: true }).press("Enter");
+    await page.getByRole("combobox", { name: "Project technologies", exact: true }).fill("Blender");
+    await page.getByRole("combobox", { name: "Project technologies", exact: true }).press("Enter");
     for (let i = 1; i <= 2; i++) { await page.getByRole("button", { name: "Add repository", exact: true }).click(); await page.getByLabel(`Repository ${i} URL`).fill(`https://github.com/example-org/studio-${i}`); }
     await page.getByRole("button", { name: "Add public link", exact: true }).click();
     await page.getByLabel("Public link 1 label").fill("Project site"); await page.getByLabel("Public link 1 URL").fill("https://example.com/studio");
