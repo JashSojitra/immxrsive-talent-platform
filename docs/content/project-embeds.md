@@ -4,7 +4,7 @@ Students can add a GitHub repository, a live demo URL and a display mode themsel
 whether the demo can be shown inside ImmXrsive, and publish without staff help. Staff can do
 the same on staff-managed projects and can enable a fuller player for reviewed demos.
 
-## Production prerequisite (not yet applied)
+## Production migration
 
 Migration `20261128225046_project_demo_embeds.sql` adds two private tables with RLS enabled and all
 anon/authenticated privileges revoked:
@@ -16,11 +16,8 @@ anon/authenticated privileges revoked:
   `auto_reset`) with actor, URL, reason and time. The project foreign key is
   `ON DELETE RESTRICT`, so history cannot vanish with a project.
 
-The migration is schema-only and inserts no rows. It has **not** been applied to production;
-that needs owner approval and the usual backup/verify procedure
-([bootstrap](../production-admin-bootstrap-2026-11-17.md)). PRs #25 and #26 add their own
-migrations; after they merge, this branch is rebased and its migration regenerated after
-theirs so the journal stays linear.
+The migration adds schema only. It follows the showcase and story migrations from PRs #25 and #26.
+Production has all three. See the [migration evidence](../production-project-demo-embeds-migration-2026-11-28.md).
 
 ## What changed
 
