@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { redactPublicContact } from "@/lib/public-contact";
 import { TalentDirectory } from "@/components/talent/TalentDirectory";
 
 export const metadata: Metadata = {
@@ -13,7 +14,7 @@ export default async function TalentPage({ searchParams }: { searchParams: Searc
   const values = await searchParams;
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) {
-    for (const item of Array.isArray(value) ? value : value ? [value] : []) query.append(key, item);
+    for (const item of Array.isArray(value) ? value : value ? [value] : []) query.append(redactPublicContact(key), redactPublicContact(item));
   }
   return <TalentDirectory initialSearch={query.toString()} />;
 }

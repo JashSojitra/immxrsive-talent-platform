@@ -27,9 +27,8 @@ async function importAndFill() {
   await userEvent.click(screen.getByRole("button", { name: "Apply reviewed suggestions" }));
   expect(screen.getByLabelText("Project title")).toHaveValue("My reviewed platform");
   fireEvent.change(screen.getByLabelText("Domain / type"), { target: { value: "Web" } });
-  await userEvent.click(screen.getByRole("button", { name: "Add media link" }));
-  fireEvent.change(screen.getByLabelText("Media 1 label"), { target: { value: "Platform demo" } });
-  fireEvent.change(screen.getByLabelText("Media 1 URL"), { target: { value: playable } });
+  // The live demo has its own field; it becomes the project's single playable media row.
+  fireEvent.change(screen.getByLabelText("Live demo URL (optional)"), { target: { value: playable } });
 }
 
 test("exact reported import, duplicate review and acknowledged save preserve playable and edited suggestions", async () => {
@@ -44,7 +43,7 @@ test("exact reported import, duplicate review and acknowledged save preserve pla
   expect(screen.getByRole("button", { name: /Request to Join:/ })).toBeEnabled();
   const checked = JSON.parse(vi.mocked(fetch).mock.calls[1][1]!.body as string).draft;
   expect(checked).toMatchObject({ title: "My reviewed platform", repositories: [{ url: suggestions.repositoryUrl }],
-    media: [{ kind: "playable", label: "Platform demo", url: playable }] });
+    media: [{ kind: "playable", label: "Live demo", url: playable }], displayMode: "embed" });
   const saved: ProjectEditorData = { project: { id: "synthetic-created-project", version: 1, publicationStatus: "unpublished" }, draft: checked };
   vi.mocked(fetch).mockResolvedValueOnce(reply(saved, 201));
   await userEvent.click(screen.getByRole("button", { name: "Continue with a distinct project" }));
@@ -52,7 +51,7 @@ test("exact reported import, duplicate review and acknowledged save preserve pla
   expect(vi.mocked(fetch).mock.calls[2][0]).toBe("/api/v1/student/projects");
   expect(JSON.parse(vi.mocked(fetch).mock.calls[2][1]!.body as string)).toEqual({ draft: checked,
     creatorRoleId: "xr-developer", duplicateAcknowledgement: duplicates.acknowledgement });
-  expect(screen.getByLabelText("Media 1 URL")).toHaveValue(playable);
+  expect(screen.getByLabelText("Live demo URL (optional)")).toHaveValue(playable);
 });
 
 test("a server race warning and failed acknowledged save keep the exact draft retryable", async () => {
@@ -67,7 +66,7 @@ test("a server race warning and failed acknowledged save keep the exact draft re
   await screen.findByText(/Try again\./);
   expect(screen.getByLabelText("Project title")).toHaveValue("My reviewed platform");
   expect(screen.getByLabelText("Repository 1 URL")).toHaveValue(suggestions.repositoryUrl);
-  expect(screen.getByLabelText("Media 1 URL")).toHaveValue(playable);
+  expect(screen.getByLabelText("Live demo URL (optional)")).toHaveValue(playable);
   expect(navigation.replace).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Continue with a distinct project" })).toBeEnabled();
 });

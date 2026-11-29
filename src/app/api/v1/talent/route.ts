@@ -29,7 +29,7 @@ export async function GET(request: Request) {
       );
     }
 
-    console.error("Unable to load the public talent directory.", error);
+    console.error("Unable to load the public talent directory.");
     return apiErrorResponse(
       500,
       "INTERNAL_ERROR",

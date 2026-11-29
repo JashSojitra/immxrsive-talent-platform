@@ -13,6 +13,7 @@ export function AdminNavigation({ role }: { role: string }) {
     { href: "/admin/projects", label: "Project library" },
     ...(["xr_admin", "platform_super_admin"].includes(role) ? [{ href: "/admin/projects/new", label: "Create project" }] : []),
     { href: "/admin/reviews", label: "Technical reviews" },
+    { href: "/admin/demo-trust", label: "Demo player access" },
     { href: "/admin/activity", label: "Activity & audit" },
     { href: "/admin/settings", label: "Settings" },
     ...(role === "platform_super_admin" ? [{ href: "/admin/settings/access", label: "Staff access" }] : []),

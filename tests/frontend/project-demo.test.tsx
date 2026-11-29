@@ -11,10 +11,12 @@ const assets = [
 ];
 afterEach(() => vi.useRealTimers());
 describe("visitor-initiated isolated project experience", () => {
-  test("unreviewed providers offer external access without executing a frame", () => {
-    const { container } = render(<ProjectDemo title="Project" assets={[{type:"playable",label:"External demo",url:"https://example.com/experience"}]} />);
-    fireEvent.click(screen.getByRole("button", { name: /Play Demo/ })); expect(container.querySelector("iframe")).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("external launch"); expect(screen.getByRole("link", { name:/Open Externally/ })).toHaveAttribute("href","https://example.com/experience");
+  test("any public HTTPS host, such as a Vercel deployment, loads in the standard sandbox", () => {
+    render(<ProjectDemo title="Project" assets={[{type:"playable",label:"External demo",url:"https://canon-dna.vercel.app/"}]} />);
+    fireEvent.click(screen.getByRole("button", { name: /Play Demo/ }));
+    const frame = screen.getByTitle("Project playable demo");
+    expect(frame).toHaveAttribute("sandbox", "allow-scripts"); expect(frame.getAttribute("allow")).toContain("fullscreen 'none'");
+    expect(screen.getByRole("link", { name:/Open Externally/ })).toHaveAttribute("href","https://canon-dna.vercel.app/");
   });
   test("no interactive frame or video loads until requested, with separate evidence actions", () => {
     const { container } = render(<ProjectDemo title="Project" assets={assets} />);

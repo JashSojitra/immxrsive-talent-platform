@@ -28,6 +28,7 @@ export function PlaceContent({ place, headingId, headingLevel = 2 }: { place: Pl
               <div>
                 <p className={styles.cardName}>{story.name}</p>
                 <p className={styles.cardMeta}>{story.role}</p>
+                {story.profileHref && <Link className={styles.cardLink} href={story.profileHref}>View student portfolio</Link>}
                 {story.href && <a className={styles.cardLink} href={story.href} rel="noopener noreferrer">Read the full story<span aria-hidden="true"> ↗</span></a>}
               </div>
             </li>

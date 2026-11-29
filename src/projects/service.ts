@@ -9,6 +9,10 @@ import {
 } from "@/db/schema";
 import { lockRepositoryKeys, queryProjectDuplicates, type DuplicateResult } from "./duplicates";
 import { contributionSchema, projectDraftSchema, repositoryKey, type ProjectDraft } from "./validation";
+import { saveStudentDemo } from "./demo-trust";
+import { isDemoTrusted } from "./demo-presentation";
+import { defaultDisplayMode } from "./evidence-url";
+import { projectDemoSettings } from "@/db/schema";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Context = { db: Database; actorUserId: string };
@@ -49,7 +53,7 @@ async function membership(tx: Transaction, id: string) {
   if (!m) fail("NOT_FOUND", 404, "Membership unavailable.");
   return m;
 }
-async function replaceSharedChildren(tx: Transaction, projectId: string, draft: ProjectDraft) {
+async function replaceSharedChildren(tx: Transaction, projectId: string, draft: ProjectDraft, actorUserId: string) {
   await tx.delete(projectRepositories).where(eq(projectRepositories.projectId, projectId));
   await tx.delete(projectLinks).where(eq(projectLinks.projectId, projectId));
   await tx.delete(projectMedia).where(eq(projectMedia.projectId, projectId));
@@ -58,6 +62,7 @@ async function replaceSharedChildren(tx: Transaction, projectId: string, draft: 
   if (draft.links.length) await tx.insert(projectLinks).values(draft.links.map((r, displayOrder) => ({ ...r, projectId, displayOrder })));
   if (draft.media.length) await tx.insert(projectMedia).values(draft.media.map((r, displayOrder) => ({ ...r, projectId, displayOrder })));
   if (draft.technologies.length) await tx.insert(projectTechnologies).values(draft.technologies.map((technologyName, displayOrder) => ({ projectId, technologyName, displayOrder })));
+  await saveStudentDemo(tx, projectId, actorUserId, draft.displayMode);
 }
 async function bump(tx: Transaction, id: string) {
   const [p] = await tx.update(projects).set({ version: sql`${projects.version} + 1`, updatedAt: new Date() }).where(eq(projects.id, id)).returning();
@@ -76,7 +81,7 @@ export async function createProject(input: Context & { draft: unknown; creatorRo
     const [p] = await tx.insert(projects).values({ id: randomUUID(), title: draft.title, description: draft.description, domain: draft.domain, projectDate: draft.projectDate, projectStatus: draft.projectStatus, origin: "student", maintainerUserId: input.actorUserId, publicationStatus: "unpublished" }).returning();
     const [m] = await tx.insert(projectMemberships).values({ projectId: p.id, profileId: profile.id, proposedRoleId: input.creatorRoleId, invitedByUserId: input.actorUserId, state: "accepted", acceptedAt: new Date(), respondedAt: new Date() }).returning();
     await tx.insert(projectContributions).values({ membershipId: m.id, roleId: input.creatorRoleId });
-    await replaceSharedChildren(tx, p.id, draft); return p;
+    await replaceSharedChildren(tx, p.id, draft, input.actorUserId); return p;
   });
 }
 export async function updateProject(input: Context & { projectId: string; version: number; draft: unknown }) {
@@ -87,7 +92,7 @@ export async function updateProject(input: Context & { projectId: string; versio
     await lockRepositoryKeys(tx, draft.repositories.map(r => repositoryKey(r.url)));
     if (p.publicationStatus === "published" && !draft.description) fail("PUBLICATION_VALIDATION", 422, "Add a description before publishing.");
     await tx.update(projects).set({ title: draft.title, description: draft.description, domain: draft.domain, projectStatus: draft.projectStatus, projectDate: draft.projectDate }).where(eq(projects.id, p.id));
-    await replaceSharedChildren(tx, p.id, draft); return bump(tx, p.id);
+    await replaceSharedChildren(tx, p.id, draft, input.actorUserId); return bump(tx, p.id);
   });
 }
 export async function setProjectPublication(input: Context & { projectId: string; version: number; published: boolean }) {
@@ -212,7 +217,10 @@ export async function getProjectEditorData(input: Context & { projectId: string 
   const workspace = await getProjectWorkspace(input);
   maintainer(workspace.project, input.actorUserId);
   const { project, repositories, links, media, technologies } = workspace;
+  const [demo] = await input.db.select({ displayMode: projectDemoSettings.displayMode }).from(projectDemoSettings).where(eq(projectDemoSettings.projectId, project.id)).limit(1);
+  const playable = media.find(m => m.kind === "playable")?.url;
   return {
+    demoTrusted: playable ? await isDemoTrusted(input.db, project.id, playable) : false,
     project: { id: project.id, version: project.version, publicationStatus: project.publicationStatus },
     draft: {
       title: project.title, description: project.description, domain: project.domain,
@@ -220,6 +228,7 @@ export async function getProjectEditorData(input: Context & { projectId: string 
       technologies: technologies.map(({ name }) => name),
       repositories: repositories.map(({ url }) => ({ url })), links: links.map(({ label, url }) => ({ label, url })),
       media: media.map(({ kind, label, url, altText }) => ({ kind, label, url, altText })),
+      displayMode: demo?.displayMode ?? defaultDisplayMode(media),
     },
   };
 }

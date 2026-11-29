@@ -5,7 +5,8 @@
 .intro { max-width: 720px; color: var(--muted); line-height: 1.8; }
 .actions { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 28px 0; }
 .section button,.actions > a { min-height: 48px; padding: 14px 20px; border: 1px solid var(--line); background: transparent; color: var(--bone); font: inherit; text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
-.section .primary { background: var(--signal); border-color: var(--signal); color: var(--ink); font-weight: 650; }
+.section .primary,.actions > a.primaryLink { background: var(--signal); border-color: var(--signal); color: var(--ink); font-weight: 650; }
+.frame:fullscreen { height: 100%; }
 .section button:disabled { opacity: .5; cursor: default; }
 .section :is(a,button,iframe,video):focus-visible,.fallback:focus { outline: 2px solid var(--electric); outline-offset: 5px; }
 .playerShell { padding: clamp(18px,3vw,36px); margin: 36px 0; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; }

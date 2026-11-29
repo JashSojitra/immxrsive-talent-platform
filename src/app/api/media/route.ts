@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   try {
     const actor = await requireAuthenticatedRequestUser(request);
     if (request.headers.get("origin") !== (applicationOrigin ?? new URL(request.url).origin) || request.headers.get("sec-fetch-site") === "cross-site") fail("INVALID_ORIGIN", 403);
-    const kind = z.enum(["avatar", "article_cover", "article_inline", "project_screenshot"]).parse(request.headers.get("x-media-kind"));
+    const kind = z.enum(["avatar", "article_cover", "article_inline", "project_screenshot", "featured_person"]).parse(request.headers.get("x-media-kind"));
     const projectId = kind === "project_screenshot" ? z.string().trim().min(1).max(200).parse(request.headers.get("x-project-id")) : null;
     const screenshotText = kind === "project_screenshot" ? screenshotTextSchema.parse({ altText: screenshotHeader(request, "x-alt-text"), caption: screenshotHeader(request, "x-caption") }) : null;
     const position = z.enum(["centre", "north", "south", "east", "west"]).parse(request.headers.get("x-crop-position") || "centre");

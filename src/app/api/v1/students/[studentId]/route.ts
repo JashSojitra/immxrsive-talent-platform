@@ -20,8 +20,8 @@ export async function GET(_request: Request, { params }: RouteContext) {
     return Response.json(profile, {
       headers: { "Cache-Control": "no-store" },
     });
-  } catch (error) {
-    console.error("Unable to load the public student profile.", error);
+  } catch {
+    console.error("Unable to load the public student profile.");
     return apiErrorResponse(
       500,
       "INTERNAL_ERROR",

@@ -16,8 +16,8 @@ export async function GET(_request: Request, { params }: RouteContext) {
     return Response.json(project, {
       headers: { "Cache-Control": "no-store" },
     });
-  } catch (error) {
-    console.error("Unable to load the public project.", error);
+  } catch {
+    console.error("Unable to load the public project.");
     return apiErrorResponse(
       500,
       "INTERNAL_ERROR",

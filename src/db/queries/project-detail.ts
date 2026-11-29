@@ -1,5 +1,7 @@
 import { queryAdminPublicProject } from "@/admin/public";
 import { queryProjectScreenshots } from "@/projects/screenshot-queries";
+import { withoutPublicContacts } from "@/lib/public-contact";
+import { queryDemoPresentation, type DemoPresentation } from "@/projects/demo-presentation";
 import { and, asc, eq } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
@@ -41,13 +43,15 @@ export interface PublicProjectDetail {
   projectStatus?: string;
   managementMode?: "ADMIN_MANAGED";
   adminPresentation?: import("@/admin/public").PublicAdminPresentation;
+  /** How the demo is presented and whether staff enabled the full player for its URL. */
+  demo?: DemoPresentation;
 }
 
 export async function queryPublicProject(
   db: Database,
   projectId: string,
 ): Promise<PublicProjectDetail | null> {
-  return queryProjectPresentation(db, projectId, true);
+  return withoutPublicContacts(await queryProjectPresentation(db, projectId, true));
 }
 
 // Internal projection for guarded maintainer preview. Public callers always use
@@ -68,7 +72,11 @@ export async function queryProjectPresentation(db: Database, projectId: string, 
     .limit(1);
 
   if (!project) return null;
-  if (project.origin === "admin") return queryAdminPublicProject(db, projectId);
+  if (project.origin === "admin") {
+    const admin = await queryAdminPublicProject(db, projectId);
+    const liveUrl = admin?.adminPresentation?.liveUrl;
+    return admin && { ...admin, demo: await queryDemoPresentation(db, projectId, liveUrl ? [{ type: "playable", url: liveUrl }] : []) };
+  }
 
   const [technologyRows, contributorRows, assetRows, accountRows, structuredAssets, screenshots] = await Promise.all([
     db
@@ -120,5 +128,6 @@ export async function queryProjectPresentation(db: Database, projectId: string, 
     })), ...accountRows.map(({ statement, ...contributor }) => ({ ...contributor, profileUrl: `/students/${contributor.studentId}`, ...(statement ? { statement } : {}) }))],
     assets: [...assetRows, ...publicAssets(structuredAssets, projectId)],
     screenshots,
+    demo: await queryDemoPresentation(db, projectId, [...assetRows, ...publicAssets(structuredAssets, projectId)]),
   };
 }
