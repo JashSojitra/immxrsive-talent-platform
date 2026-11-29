@@ -55,7 +55,7 @@ describe("public student profile", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Avery Chen" })).toBeInTheDocument();
     expect(screen.getByText(profile.headline)).toBeInTheDocument();
     expect(screen.getAllByText("Computer Science").length).toBeGreaterThan(0);
-    expect(screen.getByLabelText("Avery Chen's standardized skills")).toHaveTextContent(/Unity.*C#.*OpenXR/);
+    expect(screen.getByLabelText("Avery Chen's skills")).toHaveTextContent(/Unity.*C#.*OpenXR/);
     expect(screen.getAllByText("Internship / Contract").length).toBeGreaterThan(0);
   });
 
