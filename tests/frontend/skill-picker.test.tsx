@@ -18,5 +18,5 @@ test("keyboard alias selection, custom skills, deduplication and chip removal", 
 });
 test("caps selection and keeps removal available", async () => {
   const user = userEvent.setup(); render(<Picker max={1} />); const input = screen.getByRole("combobox");
-  await user.type(input, "Python{Enter}"); expect(input).toBeDisabled(); await user.click(screen.getByRole("button", { name: "Remove Python" })); expect(input).toBeEnabled();
+  await user.type(input, "Python{Enter}"); expect(input).toHaveProperty("readOnly", true); await user.keyboard("{Backspace}"); expect(input).toHaveProperty("readOnly", false); expect(screen.queryByRole("button", { name: "Remove Python" })).not.toBeInTheDocument();
 });
