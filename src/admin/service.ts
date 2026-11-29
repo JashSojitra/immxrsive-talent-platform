@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
-import { adminCreditEmails, adminEvents, adminProjectDetails, authUsers, projectRepositories, projects, studentProfiles, studioEvents, studioRoles } from "@/db/schema";
+import { adminCreditEmails, adminEvents, adminProjectDetails, authUsers, projectRepositories, projects, studentProfileLinks, studentProfiles, studioEvents, studioRoles } from "@/db/schema";
 import { reconcileProjectCredits } from "./credit-links";
 import { resolvedEmailCredits } from "./credit-queries";
 import { approvedInstitutionalDomains } from "@/verification/config";
@@ -14,6 +14,7 @@ import { lockRepositoryKeys, queryProjectDuplicates, similarProjectName } from "
 import { accessCommandSchema, adminCommandSchema, adminContentSchema, canManage, projectShowcaseCommandSchema, publicationIssues, type AdminContent } from "./policy";
 import type { Role } from "@/studio/policy";
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+import { reconcileDemoTrust } from "@/projects/demo-trust";
 export function fail(code: string, status = 409, message = code.replaceAll("_", " ")): never { throw new ProjectError(code, status, message); }
 export async function lockStaff(tx: Tx, actor: string, write = false): Promise<Role> {
   const [grant] = await tx.select().from(studioRoles).where(eq(studioRoles.userId, actor)).for("share");
@@ -181,6 +182,7 @@ export async function adminCommand(db: Database, actor: string, id: string, raw:
     const [detail] = await tx.update(adminProjectDetails).set({ lifecycle, content, repositoryKey: key }).where(eq(adminProjectDetails.projectId, id)).returning();
     if (input) await saveCreditEmails(tx, id, actor, input);
     await validateCreditLinks(tx, id, content);
+    await reconcileDemoTrust(tx, id, actor);
     await tx.insert(adminEvents).values({ projectId: id, actorUserId: actor, action: command.action, note: command.note, snapshot: { project, detail } });
     return { project, detail, creditStatuses: (await adminCreditState(tx, id, content)).statuses };
   });
@@ -207,10 +209,13 @@ export async function adminProfileLookup(db: Database, actor: string, raw: unkno
   return db.transaction(async tx => {
     await lockStaff(tx, actor, true);
     const match = UUID.test(q) ? eq(studentProfiles.id, q.toLowerCase()) : ilike(authUsers.name, `%${escapeLike(q)}%`);
-    return tx.select({ id: studentProfiles.id, name: authUsers.name, headline: studentProfiles.headline, program: studentProfiles.program }).from(studentProfiles)
+    const results = await tx.select({ id: studentProfiles.id, name: authUsers.name, headline: studentProfiles.headline, program: studentProfiles.program,
+      linkedinUrl: sql<string | null>`(SELECT ${studentProfileLinks.url} FROM ${studentProfileLinks} WHERE ${studentProfileLinks.profileId} = ${studentProfiles.id} AND ${studentProfileLinks.linkType} = 'linkedin' ORDER BY ${studentProfileLinks.displayOrder} LIMIT 1)`,
+    }).from(studentProfiles)
       .innerJoin(authUsers, eq(authUsers.id, studentProfiles.ownerUserId))
       .where(match)
       .orderBy(asc(authUsers.name), asc(studentProfiles.id)).limit(20);
+    return results.map(({ linkedinUrl, ...profile }) => ({ ...profile, ...(linkedinUrl ? { linkedinUrl } : {}) }));
   });
 }
 export async function accessList(db: Database, actor: string) {

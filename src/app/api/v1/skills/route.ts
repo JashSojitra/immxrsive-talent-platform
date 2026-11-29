@@ -9,8 +9,8 @@ export async function GET() {
     return Response.json(metadata, {
       headers: { "Cache-Control": "no-store" },
     });
-  } catch (error) {
-    console.error("Unable to load filter metadata.", error);
+  } catch {
+    console.error("Unable to load filter metadata.");
     return apiErrorResponse(
       500,
       "INTERNAL_ERROR",

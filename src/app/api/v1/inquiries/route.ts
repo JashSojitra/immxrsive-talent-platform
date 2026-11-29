@@ -51,8 +51,8 @@ export async function POST(request: Request) {
       status: 201,
       headers: { "Cache-Control": "no-store" },
     });
-  } catch (error) {
-    console.error("Unable to submit the employer inquiry.", error);
+  } catch {
+    console.error("Unable to submit the employer inquiry.");
     return apiErrorResponse(
       500,
       "INTERNAL_ERROR",

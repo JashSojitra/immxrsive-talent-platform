@@ -1,3 +1,4 @@
+import { withoutPublicContacts, publicContactSafeUrl } from "@/lib/public-contact";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { queryFeaturedProjectRows, queryStructuredProjectAssets, publicAssets } from "@/projects/public-evidence";
 import { queryCuratedCredits } from "@/admin/public";
@@ -95,7 +96,7 @@ export async function querySelfServiceProfileProjection(
     ids.length ? db.select({ projectId: projectTechnologies.projectId, name: projectTechnologies.technologyName }).from(projectTechnologies).where(inArray(projectTechnologies.projectId, ids)).orderBy(projectTechnologies.displayOrder) : Promise.resolve([]),
     queryCuratedCredits(db, profile.id),
   ]);
-  return {
+  return withoutPublicContacts({
     id: profile.id,
     name: profile.name,
     avatarMediaId: profile.avatarMediaId,
@@ -115,14 +116,14 @@ export async function querySelfServiceProfileProjection(
     ...(profile.showAvailability
       ? { availability: availabilityRows.map(({ value }) => value) }
       : {}),
-    ...(profile.showProfessionalLinks ? { links: linkRows } : {}),
+    ...(profile.showProfessionalLinks ? { links: linkRows.filter(link => link.type !== "linkedin" && publicContactSafeUrl(link.url)) } : {}),
     ...(profile.showEducation
       ? { education: educationRows.map(({ description }) => description) }
       : {}),
     ...(profile.showExperience
       ? { experience: experienceRows.map(({ description }) => description) }
       : {}),
-  };
+  });
 }
 
 export function hiddenProfileFields(profile: PrivateStudentProfile) {

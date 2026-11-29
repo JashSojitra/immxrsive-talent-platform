@@ -1,3 +1,4 @@
+import { withoutPublicContacts, publicContactSafeUrl } from "@/lib/public-contact";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
@@ -152,17 +153,17 @@ export async function queryPublicStudentProfile(
     url,
   }));
 
-  return {
+  return withoutPublicContacts({
     ...student,
     availability: availabilityRows.map(({ value }) => value),
     skills: skillRows.map(({ name }) => name),
-    links: linkRows,
+    links: linkRows.filter(link => link.type !== "linkedin" && publicContactSafeUrl(link.url)),
     projects: projectRows.map((project) => ({
       ...project,
       technologies: technologiesByProject.get(project.id) ?? [],
       links: linksByProject.get(project.id) ?? [],
     })),
-  };
+  });
 }
 
 function groupByProject<T extends { projectId: string }, V>(
