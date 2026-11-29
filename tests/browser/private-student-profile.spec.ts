@@ -77,7 +77,8 @@ test("verified student creates and returns to a private profile draft", async ({
       .fill("Sault Ste. Marie, ON");
     await page.getByLabel("Program").fill("Computer Science");
     await page.getByLabel("Student status").selectOption("current");
-    await page.getByRole("checkbox", { name: "Unity" }).check();
+    await page.getByRole("combobox", { name: "Skills", exact: true }).fill("Unity");
+    await page.getByRole("combobox", { name: "Skills", exact: true }).press("Enter");
     await page.getByRole("checkbox", { name: "Internship" }).check();
     const create = page.getByRole("button", { name: "Create private draft" });
     await create.focus();

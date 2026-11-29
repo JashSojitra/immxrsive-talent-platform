@@ -18,7 +18,7 @@ describe("manual project editor", () => {
     render(<ProjectEditor initialData={null} roles={roles} />);
     fireEvent.change(screen.getByLabelText("Project title"), { target: { value: "New work" } });
     fireEvent.change(screen.getByLabelText("Domain / type"), { target: { value: "Art" } });
-    fireEvent.change(screen.getByLabelText("Project technologies"), { target: { value: "Unity, Blender" } });
+    await userEvent.type(screen.getByRole("combobox", { name: "Project technologies" }), "Unity{Enter}Blender{Enter}");
     fireEvent.submit(screen.getByRole("form", { name: "Project editor" }));
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith(`/student/projects/${saved.project.id}/edit`));
     const init = vi.mocked(fetch).mock.calls[1][1]!;

@@ -134,6 +134,13 @@
       "when": 1795906246167,
       "tag": "20261128225046_project_demo_embeds",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795977562915,
+      "tag": "0019_profile_skills_background",
+      "breakpoints": true
     }
   ]
 }

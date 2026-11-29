@@ -89,3 +89,6 @@ html:has(dialog[open]) { overflow: hidden; }
   /* Motion-driven elements render their resting state (SSR and client markup stay identical). */
   [data-motion-static] { opacity: 1 !important; transform: none !important; clip-path: none !important; filter: none !important; }
 }
+
+.ui-avatar { display: block; aspect-ratio: 1 / 1; height: auto; flex: none; border-radius: 50%; object-fit: cover; }
+img.ui-avatar { max-width: 100%; }

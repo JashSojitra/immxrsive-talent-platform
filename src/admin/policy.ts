@@ -1,3 +1,4 @@
+import { canonicalSkill } from "@/skills/vocabulary";
 import { z } from "zod";
 import { safeEvidenceUrl } from "@/projects/evidence-url";
 import { githubRepository } from "@/projects/repository-url";
@@ -23,7 +24,7 @@ export const projectShowcaseCommandSchema = z.object({ ...showcaseFields, previo
 export const adminContentSchema = z.object({
   title: text(160).min(1), summary: text(600), description: text(12000), domain: text(100).min(1),
   projectStatus: z.enum(["in_progress", "completed", "on_hold"]), startDate: date, endDate: date,
-  technologies: z.array(text(80).min(1)).max(30), tools: z.array(text(80).min(1)).max(30),
+  technologies: z.array(text(80).min(1).transform(canonicalSkill)).max(30), tools: z.array(text(80).min(1)).max(30),
   thumbnail: url, thumbnailAlt: text(300), gallery: z.array(z.object({ url, alt: text(300).min(1) }).strict()).max(12),
   originalRepository: repository, adaptedRepository: url,
   demoMode: z.enum(demoModes), liveUrl: url, videoUrl: url, videoDescription: text(2000),

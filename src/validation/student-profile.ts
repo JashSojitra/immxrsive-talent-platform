@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validSkillName } from "@/skills/vocabulary";
 
 export const MAX_PROFILE_BODY_BYTES = 32 * 1024;
 export const MAX_PROFILE_SKILLS = 20;
@@ -9,7 +10,13 @@ export const PRESENTATION_PRESETS = ["spatial", "editorial", "minimal"] as const
 export const HERO_MEDIA_OPTIONS = ["default", "aurora", "contours", "prism"] as const;
 export const PORTFOLIO_SECTIONS = ["about", "skills", "background", "links"] as const;
 
-const maintainedEntrySchema = z.string().trim().min(1).max(500);
+const month = z.string().regex(/^(?:[0-9]{4}-(?:0[1-9]|1[0-2]))?$/, "Use month/year.");
+const maintainedEntrySchema = z.union([z.string().min(1).max(500), z.object({
+  title: z.string().trim().max(140), organisation: z.string().trim().max(140),
+  location: z.string().trim().max(100), start: month,
+  end: z.union([month, z.literal("Present")]), description: z.string().max(4000),
+}).strict().refine(e => Boolean(e.title || e.description), "Add a title or description.")
+  .refine(e => !e.start || !e.end || e.end === "Present" || e.end >= e.start, "End must follow start.")]);
 
 const httpsUrlSchema = z.string().trim().max(2_048).superRefine((value, context) => {
   if (!value) return;
@@ -63,7 +70,7 @@ export const studentProfileDraftSchema = z.object({
     .refine((value) => new Set(value).size === PORTFOLIO_SECTIONS.length,
       "Include every portfolio section exactly once.")
     .default([...PORTFOLIO_SECTIONS]),
-  skillIds: z.array(z.string().trim().min(1)).max(MAX_PROFILE_SKILLS)
+  skillIds: z.array(z.string().trim().min(1).max(120).refine(v => !v.startsWith("custom:") || validSkillName(v.slice(7)), "Use up to 40 letters, numbers or basic symbols.")).max(MAX_PROFILE_SKILLS)
     .transform(uniqueValues),
   availability: z.array(z.enum(["internship", "full-time", "contract"]))
     .max(3)
@@ -111,7 +118,7 @@ export function publicProfileValidationDetails(profile: Pick<StudentProfileDraft
   if (!profile.biography) details.push(required("biography", "Add a biography before publishing."));
   if (!profile.program) details.push(required("program", "Add your program before publishing."));
   if (!profile.studentStatus) details.push(required("studentStatus", "Choose current student or alumni status before publishing."));
-  if (profile.skillIds.length === 0) details.push(required("skillIds", "Choose at least one standardized skill before publishing."));
+  if (profile.skillIds.length === 0) details.push(required("skillIds", "Choose at least one skill before publishing."));
   return details;
 }
 

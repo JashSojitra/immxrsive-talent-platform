@@ -21,6 +21,7 @@ export type FocusLayout = "side" | "bottom";
 export type WorldEvents = {
   onNear?: (id: PlaceId | null) => void;
   onArrive?: (id: PlaceId | null) => void;
+  onStory?: (href: string) => void;
   onInteract?: (id: PlaceId) => void;
   onMode?: (mode: WorldMode) => void;
   /** Any direct user control (keys, joystick, click). Used to stop the guided tour. */
@@ -83,7 +84,7 @@ function tangentTowards(n: THREE.Vector3, target: THREE.Vector3, out = new THREE
   return out.normalize();
 }
 
-export function createWorld(canvas: HTMLCanvasElement, options: { reducedMotion: boolean; fixedQuality?: boolean; papers?: import("@/updates/world-content").NewsPaper[] }, events: WorldEvents): WorldHandle {
+export function createWorld(canvas: HTMLCanvasElement, options: { reducedMotion: boolean; fixedQuality?: boolean; papers?: import("@/updates/world-content").NewsPaper[]; volumes?: import("@/updates/world-content").StoryVolume[] }, events: WorldEvents): WorldHandle {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", alpha: false });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -117,7 +118,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: { reducedMotion:
   scene.add(planet, buildWater(), buildAtmosphere());
   const { group: paths, arcs } = buildPaths();
   scene.add(paths, buildScatter(arcs));
-  const buildings = buildBuildings(options.papers);
+  const buildings = buildBuildings(options.papers, options.volumes);
   for (const building of buildings) scene.add(building.group, ...building.extras);
   const buildingById = new Map<PlaceId, Building>(buildings.map(b => [b.id, b]));
   const sky = buildSky();
@@ -436,6 +437,8 @@ export function createWorld(canvas: HTMLCanvasElement, options: { reducedMotion:
     raycaster.setFromCamera(pointer, camera);
     events.onUserInput?.();
     const hits = raycaster.intersectObjects(buildings.map(b => b.group), true);
+    const storyHref = hits[0]?.object.userData.storyHref;
+    if (typeof storyHref === "string") { events.onStory?.(storyHref); return; }
     const placeId = hits[0]?.object.userData.placeId as PlaceId | undefined;
     if (placeId) {
       if (placeId === near && mode === "explore" && !autopilot) events.onInteract?.(placeId);

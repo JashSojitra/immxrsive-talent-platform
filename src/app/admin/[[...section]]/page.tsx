@@ -1,3 +1,5 @@
+import { AdminSkills } from "@/admin/SkillManager";
+import { adminSkills } from "@/admin/skills";
 import { approvedInstitutionalDomains } from "@/verification/config";
 import { staffArticles } from "@/updates/service";
 import { ArticleEditor } from "@/updates/Editor";
@@ -32,6 +34,7 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
   try { identity = await adminIdentity(db, user.id); }
   catch (e) { if (!(e instanceof ProjectError) || e.status !== 403) throw e; return <AdminShell title="Administrator access required" role="no staff role"><p>Your signed-in account has no administrator access. Ask a platform super administrator to grant an appropriate role using your internal account ID.</p><p>Internal account ID: <code>{user.id}</code></p><Link href="/student/dashboard">Return to your account</Link></AdminShell>; }
   const shell = (title: string, children: React.ReactNode) => <AdminShell title={title} role={identity.role}>{children}</AdminShell>;
+  if (section.join("/") === "skills") return shell("Skills", <AdminSkills initial={await adminSkills(db, user.id)} editable={canManage(identity.role)} />);
   if (section.join("/") === "partners") return shell("Partnerships & review tasks", <PartnerStaff data={await staffQueue(db,user.id)} />);
   if (section[0] === "updates") {
     const rows = await staffArticles(db, user.id);
