@@ -1,3 +1,4 @@
+import { getTechnologyVocabulary } from "@/skills/service";
 import { AdminSkills } from "@/admin/SkillManager";
 import { adminSkills } from "@/admin/skills";
 import { approvedInstitutionalDomains } from "@/verification/config";
@@ -50,12 +51,12 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
   }
   if (section[0] === "projects") {
     if (section.length === 1) { const data = await adminList(db, user.id, true); const filter = (await searchParams).status; return shell("Project library", <><p>Choose featured projects and their display order. Students continue to manage their own project content.</p>{canManage(identity.role) && <Link href="/admin/projects/new">Create / import project</Link>}<AdminProjectList rows={data.projects} canCurate={canManage(data.role)} initialStatus={["draft", "published", "unpublished", "archived"].includes(filter ?? "") ? filter : "all"} /></>); }
-    if (section[1] === "new" && section.length === 2) return shell("Create a project", canManage(identity.role) ? <AdminEditor approvedDomains={[...approvedInstitutionalDomains()]} role={identity.role} /> : <p>Your curator role can review existing projects. Creation requires XR admin or platform super admin access.</p>);
+    if (section[1] === "new" && section.length === 2) return shell("Create a project", canManage(identity.role) ? <AdminEditor vocabulary={await getTechnologyVocabulary(db)} approvedDomains={[...approvedInstitutionalDomains()]} role={identity.role} /> : <p>Your curator role can review existing projects. Creation requires XR admin or platform super admin access.</p>);
     if (section.length > 3 || section[2] && !["edit", "preview", "demo"].includes(section[2])) notFound();
     let detail;
     try { detail = await adminDetail(db, user.id, section[1]); } catch (e) { if (e instanceof ProjectError && e.status === 404) notFound(); throw e; }
     if (section[2] === "preview") return <ProjectDetailView project={{ ...projectPresentation(detail.project.id, detail.detail.content), screenshots: detail.screenshots }} preview />;
-    return shell(detail.project.title, <><AdminEditor approvedDomains={[...approvedInstitutionalDomains()]} creditStatuses={detail.creditStatuses} initial={detail.detail.content} record={{ id: detail.project.id, version: detail.project.version, lifecycle: detail.detail.lifecycle }} role={detail.role} focusDemo={section[2] === "demo"} /><h2>Project activity</h2><EventList events={detail.events} /></>);
+    return shell(detail.project.title, <><AdminEditor vocabulary={await getTechnologyVocabulary(db)} approvedDomains={[...approvedInstitutionalDomains()]} creditStatuses={detail.creditStatuses} initial={detail.detail.content} record={{ id: detail.project.id, version: detail.project.version, lifecycle: detail.detail.lifecycle }} role={detail.role} focusDemo={section[2] === "demo"} /><h2>Project activity</h2><EventList events={detail.events} /></>);
   }
   if (section.join("/") === "activity") return shell("Activity ledger", <><p>The latest 100 staff actions, with reasons and saved revisions for traceability.</p><EventList events={await adminActivity(db, user.id)} /></>);
   if (section.join("/") === "reviews") {

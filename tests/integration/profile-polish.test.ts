@@ -1,3 +1,4 @@
+import { getTechnologyVocabulary } from "@/skills/service";
 import "./setup";
 import { randomUUID } from "node:crypto";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
@@ -48,6 +49,7 @@ test("custom skills persist, dedupe, appear in discovery, and staff manage them 
   expect((await c.db.select().from(s.adminProjectDetails).where(eq(s.adminProjectDetails.projectId, managed.project.id)))[0].content.technologies).toEqual(["Python"]);
   const [second] = await c.db.insert(s.skills).values({ id: "custom-promotion", name: "Promotion fixture", normalizedName: "promotionfixture", isStandard: false, displayOrder: 99999 }).returning();
   rows = await changeSkill(c.db, actor, { action: "promote", id: second.id }); expect(rows.find(r => r.id === second.id)?.isStandard).toBe(true);
+  expect(await getTechnologyVocabulary(c.db)).toContainEqual({ id: "Promotion fixture", name: "Promotion fixture" });
   expect((await c.db.select().from(s.adminEvents).where(eq(s.adminEvents.actorUserId, actor))).map(e => e.action).filter(a => a.startsWith("skill_"))).toEqual(["skill_rename", "skill_merge", "skill_promote"]);
 });
 test("structured background rejects reversed dates without changing legacy strings", () => {
