@@ -779,10 +779,10 @@
 .curatedCredits .projectCard { min-height: 0; }
 
 /* Keep labels in a full-width row, clear of the status and portrait. */
-.page .hero { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.page[data-preset] .hero { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .page .heroIndex { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 24px; min-width: 0; }
 .page .heroIndex strong, .page .heroIndex > span { overflow-wrap: normal; word-break: normal; white-space: nowrap; }
-.page .backgroundSection { grid-template-columns: minmax(0, 1fr); }
+.page[data-preset] .backgroundSection { grid-template-columns: minmax(0, 1fr); }
 .backgroundColumns > div > ul { list-style: none; padding: 0; }
 .backgroundEntry { border-top: 1px solid var(--line); padding-top: 16px; }
 .backgroundEntry p { margin: 0 0 10px; white-space: pre-wrap; }
