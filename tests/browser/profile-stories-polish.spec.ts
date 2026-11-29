@@ -33,11 +33,13 @@ test("profile geometry, circular avatars, skill entry and published story frames
     await c.db.insert(s.studentProfileExperience).values({ profileId: profile.id, title: "XR Developer", organisation: "Immersive Design Lab", location: "Toronto, ON", start: "2025-05", end: "2026-08", description: "- Built accessible training prototypes\n\u2022 Tested interactions with students", displayOrder: 0 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const width = info.project.name === "desktop" ? 1440 : 390;
+    for (const preset of ["spatial", "editorial", "minimal"]) {
+    await c.db.update(s.studentProfiles).set({ presentationPreset: preset }).where(eq(s.studentProfiles.id, profile.id));
     for (const w of info.project.name === "desktop" ? [1280, 1440, 1920] : [390]) {
       await page.setViewportSize({ width: w, height: w === 390 ? 844 : 1000 });
       await page.goto(`/students/${profile.id}`); await page.evaluate(() => document.fonts.ready);
       await expect(page.getByRole("heading", { name: "Morgan Chen", exact: true })).toBeVisible();
-      await expect(page.locator('section[aria-labelledby="student-name"]')).toHaveScreenshot(`profile-header-${w}.png`, { animations: "disabled", maxDiffPixelRatio: 0.02 });
+      if (preset === "spatial") await expect(page.locator('section[aria-labelledby="student-name"]')).toHaveScreenshot(`profile-header-${w}.png`, { animations: "disabled", maxDiffPixelRatio: 0.02 });
       const geometry = await page.locator('[data-profile-index]').evaluate(element => {
         const label = element.querySelector("strong")!; const bounds = label.getBoundingClientRect(); const line = Number.parseFloat(getComputedStyle(label).lineHeight);
         const lead = document.querySelector('[data-profile-lead]')!.getBoundingClientRect();
@@ -47,8 +49,10 @@ test("profile geometry, circular avatars, skill entry and published story frames
       const avatar = page.locator('img.ui-avatar').first(); const box = await avatar.boundingBox(); expect(box).not.toBeNull(); expect(Math.abs(box!.width - box!.height)).toBeLessThan(1);
       await expect(avatar).toHaveCSS("object-fit", "cover"); await expect(avatar).toHaveCSS("border-radius", "50%");
       await expect(page.getByText("Built accessible training prototypes", { exact: true })).toBeAttached();
-      if (w === width) await page.screenshot({ path: `${shots}/profile-${w}.png`, fullPage: true });
+      if (w === width && preset === "spatial") await page.screenshot({ path: `${shots}/profile-${w}.png`, fullPage: true });
     }
+    }
+    await c.db.update(s.studentProfiles).set({ presentationPreset: "spatial" }).where(eq(s.studentProfiles.id, profile.id));
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await page.goto("/student/profile/edit");
     const skills = page.getByRole("combobox", { name: "Skills", exact: true });
