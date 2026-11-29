@@ -66,6 +66,7 @@ export const skills = pgTable(
     id: text("id").primaryKey(),
     name: text("name").notNull(),
     normalizedName: text("normalized_name").notNull(),
+    isStandard: boolean("is_standard").default(true).notNull(),
     displayOrder: integer("display_order").notNull(),
   },
   (table) => [
@@ -690,6 +691,11 @@ export const studentProfileEducation = pgTable(
       .notNull()
       .references(() => studentProfiles.id, { onDelete: "cascade" }),
     description: text("description").notNull(),
+    title: text("title").default("").notNull(),
+    organisation: text("organisation").default("").notNull(),
+    location: text("location").default("").notNull(),
+    start: text("start_month").default("").notNull(),
+    end: text("end_month").default("").notNull(),
     displayOrder: integer("display_order").notNull(),
   },
   (table) => [
@@ -709,6 +715,11 @@ export const studentProfileExperience = pgTable(
       .notNull()
       .references(() => studentProfiles.id, { onDelete: "cascade" }),
     description: text("description").notNull(),
+    title: text("title").default("").notNull(),
+    organisation: text("organisation").default("").notNull(),
+    location: text("location").default("").notNull(),
+    start: text("start_month").default("").notNull(),
+    end: text("end_month").default("").notNull(),
     displayOrder: integer("display_order").notNull(),
   },
   (table) => [

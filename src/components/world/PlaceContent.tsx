@@ -23,7 +23,7 @@ export function PlaceContent({ place, headingId, headingLevel = 2 }: { place: Pl
       {place.stories && (
         <ul className={styles.cardGrid} aria-label="Student stories">
           {place.stories.map((story, index) => story.kind === "student" ? (
-            <li key={story.name} className={styles.storyCard}>
+            <li key={story.href ?? `${story.name}-${index}`} className={styles.storyCard}>
               <div className={styles.avatar} aria-hidden="true">{story.photo ? <Image src={story.photo} alt="" width={64} height={64} /> : story.initials}</div>
               <div>
                 <p className={styles.cardName}>{story.name}</p>

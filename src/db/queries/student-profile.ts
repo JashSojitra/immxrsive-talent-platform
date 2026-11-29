@@ -1,3 +1,4 @@
+import type { BackgroundEntry } from "@/profile/background";
 import { withoutPublicContacts, publicContactSafeUrl } from "@/lib/public-contact";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
@@ -45,8 +46,8 @@ export interface PublicStudentProfile {
   availability?: Array<"internship" | "full-time" | "contract">;
   skills: string[];
   links?: PublicLink[];
-  education?: string[];
-  experience?: string[];
+  education?: BackgroundEntry[];
+  experience?: BackgroundEntry[];
   presentationPreset?: "spatial" | "editorial" | "minimal";
   heroMedia?: "default" | "aurora" | "contours" | "prism";
   sectionOrder?: Array<"about" | "skills" | "background" | "links">;

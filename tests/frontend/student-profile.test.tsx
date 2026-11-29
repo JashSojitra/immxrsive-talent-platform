@@ -203,3 +203,12 @@ describe("staff-curated credits", () => {
     expect(screen.queryByRole("region", { name: "Credited in curated projects" })).not.toBeInTheDocument();
   });
 });
+
+it("renders structured background titles, dates and description bullets with legacy text intact", () => {
+  render(<StudentProfileView profile={{ ...profile, education: ["Original legacy education."], experience: [{ title: "XR Developer", organisation: "Fixture Lab", location: "Toronto", start: "2025-09", end: "Present", description: "Introductory line.\n- Built prototypes\n\u2022 Tested accessibility" }] }} />);
+  expect(screen.getByText("XR Developer", { selector: "strong" })).toBeVisible();
+  expect(screen.getByText(/Fixture Lab.*Sep 2025.*Present/)).toBeVisible();
+  expect(screen.getByText("Built prototypes", { selector: "li" })).toBeVisible();
+  expect(screen.getByText("Tested accessibility", { selector: "li" })).toBeVisible();
+  expect(screen.getByText("Original legacy education.")).toBeVisible();
+});
