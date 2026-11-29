@@ -85,7 +85,7 @@ test("student access is discoverable and keyboard-operable in public navigation"
   await expect(studentAccess).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/student\/sign-in$/);
-  await expect(page.getByRole("button", { name: "Continue with GitHub" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue with GitHub" })).toBeVisible();
 });
 
 test("advanced expressions remain URL-addressable and browser history restores them", async ({ page }) => {

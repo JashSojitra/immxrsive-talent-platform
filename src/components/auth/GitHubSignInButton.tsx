@@ -1,9 +1,4 @@
-"use client";
-
-import { useState } from "react";
-
-import { authClient } from "@/auth/client";
-import { GITHUB_PROVIDER_ID } from "@/auth/config";
+import { DEFAULT_ERROR_CALLBACK_PATH, githubStartHref } from "@/auth/github-start";
 
 type GitHubSignInButtonProps = {
   callbackURL: string;
@@ -11,43 +6,21 @@ type GitHubSignInButtonProps = {
   errorCallbackURL?: string;
 };
 
-export function GitHubSignInButton({ callbackURL, configured, errorCallbackURL = "/student/sign-in?error=oauth" }: GitHubSignInButtonProps) {
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, setIsPending] = useState(false);
-
-  async function handleSignIn() {
-    setError(null);
-    setIsPending(true);
-
-    try {
-      const result = await authClient.signIn.social({
-        provider: GITHUB_PROVIDER_ID,
-        callbackURL,
-        errorCallbackURL,
-      });
-
-      if (result.error) {
-        setError("GitHub sign-in could not be started. Please try again.");
-        setIsPending(false);
-      }
-    } catch {
-      setError("GitHub sign-in could not be started. Please try again.");
-      setIsPending(false);
-    }
-  }
-
+// A plain same-origin link: no client fetch, so privacy blockers that block
+// ".../sign-in/social" requests (Brave Shields) cannot stop sign-in from starting.
+export function GitHubSignInButton({ callbackURL, configured, errorCallbackURL = DEFAULT_ERROR_CALLBACK_PATH }: GitHubSignInButtonProps) {
   return (
     <div>
-      <button
-        type="button"
-        onClick={handleSignIn}
-        disabled={!configured || isPending}
+      <a
+        data-github-sign-in=""
+        href={configured ? githubStartHref(callbackURL, errorCallbackURL) : undefined}
+        role={configured ? undefined : "link"}
+        aria-disabled={configured ? undefined : "true"}
         aria-describedby={!configured ? "github-configuration-note" : undefined}
       >
         <GitHubMark />
-        <span>{isPending ? "Connecting…" : "Continue with GitHub"}</span>
-      </button>
-      {error ? <p role="alert">{error}</p> : null}
+        <span>Continue with GitHub</span>
+      </a>
     </div>
   );
 }
