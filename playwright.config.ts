@@ -20,7 +20,7 @@ assertSafeTestDatabaseTarget({
 export default defineConfig({
   testDir: "./tests/browser",
   globalSetup: "./tests/browser/global-setup.ts",
-  snapshotPathTemplate: "{testDir}/{testFilePath}-snapshots/{arg}{ext}",
+  snapshotPathTemplate: "{testDir}/{testFilePath}-snapshots/{arg}-{platform}{ext}",
   outputDir: process.env.IMMXRSIVE_PLAYWRIGHT_OUTPUT_DIR ?? "test-results",
   fullyParallel: false,
   workers: 1,

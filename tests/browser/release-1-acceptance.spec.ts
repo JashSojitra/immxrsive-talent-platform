@@ -97,7 +97,8 @@ test("Scenario G: keyboard-only controls expose focus throughout the core workfl
   await page.keyboard.type("Avery");
   await page.keyboard.press("Enter");
   const student = page.getByRole("link", { name: /view avery chen/i });
-  await tabTo(page, student, 45);
+  // Account for the live vocabulary, including custom skills created by earlier journeys.
+  await tabTo(page, student, 45 + await page.getByRole("checkbox").count());
   await page.keyboard.press("Enter");
   const project = page.getByRole("link", { name: "View project Industrial Safety VR Trainer" });
   await tabTo(page, project, 20);
