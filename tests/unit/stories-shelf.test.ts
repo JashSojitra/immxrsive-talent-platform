@@ -28,3 +28,8 @@ test("the shelf shows only real student content and explicit placeholders", () =
   expect(shelf).toContain('const COVER_ATLAS_DATA = "";');
   expect(existsSync(new URL("../../public/world/students/jash-sojitra.jpg", import.meta.url))).toBe(true);
 });
+
+test("shelf avatar styles preserve a circle in both pointer labels and the static fallback", () => {
+  expect(shelf).toContain("flex: 0 0 44px");
+  expect(shelf).toContain("width: 96px; height: 96px; aspect-ratio: 1; object-fit: cover; border-radius: 50%");
+});
