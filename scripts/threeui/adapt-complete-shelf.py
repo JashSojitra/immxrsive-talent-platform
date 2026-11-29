@@ -264,6 +264,8 @@ rep("""    @media (pointer: coarse) {
       color: #ff8cc0;
     }
     .pointer-label__avatar {
+      flex: 0 0 44px;
+      aspect-ratio: 1;
       display: grid;
       width: 44px;
       height: 44px;
@@ -414,7 +416,7 @@ rep('    async function initialize() {', r"""    async function loadPublishedSto
 rep('</style>', '''/* Published story covers. */
     .fallback-book--published { height: auto; min-height: var(--book-height); }
     .fallback-book--published::before, .fallback-book--published::after { display: none; }
-    .fallback-book--published img { display: block; width: 100%; height: 160px; object-fit: cover; border-radius: 6px; margin-bottom: 1rem; }
+    .fallback-book--published img { display: block; width: 96px; height: 96px; aspect-ratio: 1; object-fit: cover; border-radius: 50%; margin-bottom: 1rem; }
     .fallback-book--published p { font-size: .85rem; line-height: 1.5; }
     .fallback-book--published a { display: block; color: inherit; margin-top: 1rem; text-underline-offset: .2em; }
     .fallback-book--published a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
