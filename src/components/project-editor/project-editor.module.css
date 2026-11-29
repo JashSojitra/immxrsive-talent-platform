@@ -22,11 +22,11 @@
 .section small { display:block; margin-top:10px; color:var(--muted); line-height:1.6; }
 .columns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
 .row { padding:4px 22px 24px; margin-bottom:20px; border-left:2px solid var(--line); background:var(--surface); }
-.workspace button:not(:global(.ui-button)) { min-height:46px; padding:12px 18px; border:1px solid var(--line); border-radius:4px; color:var(--bone); background:var(--surface); font:inherit; font-size:.85rem; cursor:pointer; }
-.workspace button:not(:disabled):active { transform:scale(.98); }
-.workspace button svg { width:20px; height:20px; }
+.workspace :is(button:not(:global(.ui-button)), a[data-github-sign-in]) { min-height:46px; padding:12px 18px; border:1px solid var(--line); border-radius:4px; color:var(--bone); background:var(--surface); font:inherit; font-size:.85rem; cursor:pointer; }
+.workspace :is(button:not(:disabled), a[data-github-sign-in]:not([aria-disabled="true"])):active { transform:scale(.98); }
+.workspace :is(button, a[data-github-sign-in]) svg { width:20px; height:20px; }
 .row button { margin-top:18px; }
-.workspace button:disabled { opacity:.5; cursor:not-allowed; }
+.workspace :is(button:disabled, a[data-github-sign-in][aria-disabled="true"]) { opacity:.5; cursor:not-allowed; }
 .workspace .primary { color:var(--ink); background:var(--signal); border-color:var(--signal); font-weight:600; }
 .actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px; margin:20px 0; }
 .actions a { font-size:.85rem; }
@@ -55,7 +55,7 @@
 .statement,.card p,.identity p { overflow-wrap:anywhere; white-space:pre-wrap; }
 .section h2 { font-size:clamp(1.5rem,2.8vw,2rem); font-weight:500; letter-spacing:-.03em; margin-block:20px; overflow-wrap:anywhere; }
 .card h2,.card small { overflow-wrap:anywhere; }
-@media(hover:hover) and (pointer:fine) { .workspace button { transition:background var(--motion-fast) ease,border-color var(--motion-fast) ease,transform var(--motion-fast) var(--ease-out); } .workspace button:hover:not(:disabled) { border-color:var(--muted); } .actions a:hover,.card h2 a:hover { color:var(--signal); } }
+@media(hover:hover) and (pointer:fine) { .workspace :is(button, a[data-github-sign-in]) { transition:background var(--motion-fast) ease,border-color var(--motion-fast) ease,transform var(--motion-fast) var(--ease-out); } .workspace :is(button:not(:disabled), a[data-github-sign-in]:not([aria-disabled="true"])):hover { border-color:var(--muted); } .actions a:hover,.card h2 a:hover { color:var(--signal); } }
 @media(max-width:650px) { .columns { grid-template-columns:minmax(0,1fr); gap:0; } .nav { flex-wrap:wrap; padding:12px 0; } .nav nav { gap:12px 18px; } .hero { padding:32px 0 28px; } .row { padding-inline:16px; } .actions { gap:8px 18px; } .actions > button { width:100%; } .publication { padding:22px; } }
 @media(prefers-reduced-motion:reduce) { .workspace * { scroll-behavior:auto; transition:none; } .workspace button:not(:disabled):active { transform:none; } }
 .actions > a.primary { display:inline-flex; min-height:46px; padding:12px 18px; text-decoration:none; border-radius:4px; }
@@ -72,3 +72,5 @@
 .section .fileInput { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 .dropZone:has(.fileInput:focus-visible) .uploadButton { outline: 2px solid var(--ion); outline-offset: 4px; }
 .dropZone:has(.fileInput:disabled) .uploadButton { opacity: .5; cursor: not-allowed; }
+
+.workspace a[data-github-sign-in] { display:inline-flex; text-decoration:none; }
