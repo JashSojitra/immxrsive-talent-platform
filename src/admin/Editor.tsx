@@ -14,7 +14,7 @@ import { EmbedTester } from "@/components/project-editor/EmbedTester";
 type Suggestions = Awaited<ReturnType<typeof adminGitHubSuggestions>>;
 type RecordState = { id: string; version: number; lifecycle: string };
 type ProfileCandidate = { id: string; name: string; headline: string; program: string; linkedinUrl?: string | null };
-export function AdminEditor({ initial = emptyContent, record, role, focusDemo = false, creditStatuses: initialStatuses = [], approvedDomains = ["algomau.ca"] }: { initial?: AdminContent; record?: RecordState; role: Role; focusDemo?: boolean; creditStatuses?: string[]; approvedDomains?: string[] }) {
+export function AdminEditor({ initial = emptyContent, record, role, focusDemo = false, creditStatuses: initialStatuses = [], approvedDomains = ["algomau.ca"], vocabulary }: { vocabulary?: Array<{ id: string; name: string }>; initial?: AdminContent; record?: RecordState; role: Role; focusDemo?: boolean; creditStatuses?: string[]; approvedDomains?: string[] }) {
   const editor = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Server-rendered fields can appear before their client handlers are hydrated.
@@ -110,7 +110,7 @@ export function AdminEditor({ initial = emptyContent, record, role, focusDemo = 
       <fieldset disabled={!editable || busy} className={styles.section}><legend>Project narrative</legend>{field("title", "Title")}{field("summary", "Summary", "text", true)}{field("description", "Full description", "text", true)}{field("domain", "Domain / category")}
         <label htmlFor="admin-projectStatus">Project progress</label><select id="admin-projectStatus" value={content.projectStatus} onChange={e => patch("projectStatus", e.target.value as AdminContent["projectStatus"])}><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="on_hold">On hold</option></select>
         <div className={styles.columns}>{field("startDate", "Start date", "date")}{field("endDate", "End date", "date")}</div>
-        <SkillPicker label="Technologies" value={tech.split(",").map(s => s.trim()).filter(Boolean)} onChange={v => setTech(v.join(", "))} /><label htmlFor="admin-tools">Tools / frameworks (comma separated)</label><input id="admin-tools" value={tools} onChange={e => setTools(e.target.value)} />
+        <SkillPicker options={vocabulary} label="Technologies" value={tech.split(",").map(s => s.trim()).filter(Boolean)} onChange={v => setTech(v.join(", "))} /><label htmlFor="admin-tools">Tools / frameworks (comma separated)</label><input id="admin-tools" value={tools} onChange={e => setTools(e.target.value)} />
         {field("institution", "Institution / program attribution (optional)")}{field("originalRepository", "Original GitHub repository", "url")}{field("adaptedRepository", "Adapted demo source / repository", "url")}
       </fieldset>
       <fieldset id="demo-configuration" disabled={!editable || busy} className={styles.section}><legend>{focusDemo ? "Configure this experience" : "Experience configuration"}</legend><p>Attach an already hosted independent copy. The GitHub repository above is source code only; the live experience URL is the running site. Browser embeds are isolated and some hosts or frameworks require external launch. Native/Unity applications need a compatible WebGL build or device-specific installation. <Link href="/help/projects">Student project guide</Link></p>

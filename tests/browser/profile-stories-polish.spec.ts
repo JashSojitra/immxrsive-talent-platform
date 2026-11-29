@@ -60,6 +60,9 @@ test("profile geometry, circular avatars, skill entry and published story frames
     await skills.fill("Spatial Interfaces"); await skills.press("Enter"); await expect(page.getByRole("button", { name: "Remove Spatial Interfaces" })).toBeVisible();
     await skills.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shots}/editor-${width}.png` });
     await page.getByRole("button", { name: "Save changes", exact: true }).click(); await expect(page.getByText("Published profile changes saved.")).toBeVisible();
+    await page.goto("/student/projects/new");
+    await page.getByRole("combobox", { name: "Project technologies", exact: true }).fill("Spatial Interfaces");
+    await expect(page.getByRole("option", { name: "Spatial Interfaces", exact: true })).toBeVisible();
     await page.goto("/talent?q=Morgan%20Chen"); const talentAvatar = page.locator('img.ui-avatar').first(); await expect(talentAvatar).toBeVisible();
     const bounds = await talentAvatar.boundingBox(); expect(Math.abs(bounds!.width - bounds!.height)).toBeLessThan(1);
     await page.screenshot({ path: `${shots}/talent-${width}.png`, fullPage: true });

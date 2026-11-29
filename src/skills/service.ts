@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { skillIdForName } from "@/fixtures/ids";
 import "server-only";
-import { inArray, sql } from "drizzle-orm";
+import { asc, inArray, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { skills } from "@/db/schema";
 import { canonicalSkill, skillKey, validSkillName, STANDARD_SKILLS } from "./vocabulary";
@@ -39,4 +39,8 @@ export async function registerTechnologies(tx: Tx, names: string[]) {
   const ids = await resolveSkillIds(tx, valid);
   const rows = ids.length ? await tx.select().from(skills).where(inArray(skills.id, ids)) : [];
   return [...new Set(names.map(name => rows.find(row => skillKey(row.name) === skillKey(canonicalSkill(name)))?.name ?? name))];
+}
+
+export async function getTechnologyVocabulary(db: Database) {
+  return db.select({ id: skills.name, name: skills.name }).from(skills).orderBy(asc(skills.displayOrder), asc(skills.name));
 }
