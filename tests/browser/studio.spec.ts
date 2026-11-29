@@ -16,7 +16,7 @@ test("public showcase supports reduced motion, keyboard navigation and narrow sc
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/showcase");
   await expect(page.getByRole("heading", { level: 1, name: "Made to be experienced." })).toBeVisible();
-  await expect(page.getByText("No approved student showcases are published yet.", { exact: false })).toBeVisible();
+  await expect(page.getByText("The next showcase is taking shape.", { exact: false })).toBeVisible();
   const skipWorkspace = page.getByRole("link", { name: "Skip to project workspace" });
   for (let step = 0; step < 30; step++) {
     await page.keyboard.press("Tab");
