@@ -5,9 +5,9 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { createDatabase, type Database } from "@/db/client";
 import { authUsers, projects, projectTechnologies, studioRoles } from "@/db/schema";
-import { adminCommand, adminCreate, adminDetail } from "@/admin/service";
+import { adminCommand, adminCreate, adminDetail, adminList, setProjectShowcase } from "@/admin/service";
 import { emptyContent } from "@/admin/policy";
-import { listPublicProjects } from "@/projects/public-directory";
+import { featuredProjects, listPublicProjects } from "@/projects/public-directory";
 let db: Database;
 let close: () => Promise<void>;
 beforeAll(async () => {
@@ -54,4 +54,40 @@ test("staff-curated projects enter and leave discovery with their publication li
   await act("publish");
   await act("archive");
   expect((await listPublicProjects(db)).some(row => row.id === project.id)).toBe(false);
+});
+
+test("staff can feature published projects across ownership modes without changing the full directory", async () => {
+  const staff = randomUUID();
+  const student = randomUUID();
+  await db.insert(authUsers).values([
+    { id: staff, name: "Showcase curator", email: staff + "@example.test" },
+    { id: student, name: "Student maintainer", email: student + "@example.test" },
+  ]);
+  await db.insert(studioRoles).values({ userId: staff, role: "xr_admin" });
+  const studentProject = { title: "Student portfolio project", description: "Public evidence", domain: "XR", origin: "student" as const, maintainerUserId: student };
+  const studentProjectId = randomUUID(), unfeaturedId = randomUUID(), draftId = randomUUID();
+  await db.insert(projects).values([
+    { ...studentProject, id: studentProjectId, publicationStatus: "published" },
+    { ...studentProject, id: unfeaturedId, publicationStatus: "published" },
+    { ...studentProject, id: draftId },
+  ]);
+  const { project: managed } = await adminCreate(db, staff, { ...emptyContent, title: "Staff portfolio project", summary: "Public summary", description: "Public evidence", fallbackText: "Studio evidence." });
+  await adminCommand(db, staff, managed.id, { action: "publish", version: 1 });
+  expect(featuredProjects(await listPublicProjects(db))).toEqual([]);
+
+  const command = { featured: true, displayOrder: 10, version: 1, previous: { featured: false, displayOrder: 0 } };
+  await expect(setProjectShowcase(db, student, studentProjectId, command)).rejects.toMatchObject({ status: 403 });
+  await setProjectShowcase(db, staff, studentProjectId, command);
+  await setProjectShowcase(db, staff, draftId, { ...command, displayOrder: 0 });
+  await setProjectShowcase(db, staff, managed.id, { ...command, displayOrder: 5, version: 2 });
+  expect((await adminDetail(db, staff, managed.id)).detail.content).toMatchObject({ featured: true, displayOrder: 5 });
+  const listed = await adminList(db, staff, true);
+  expect(listed.projects.find(row => row.id === studentProjectId)).toMatchObject({ featured: true, displayOrder: 10 });
+  expect(featuredProjects(await listPublicProjects(db)).map(row => row.id)).toEqual([managed.id, studentProjectId]);
+  await expect(setProjectShowcase(db, staff, studentProjectId, command)).rejects.toMatchObject({ status: 409 });
+  await setProjectShowcase(db, staff, studentProjectId, { ...command, displayOrder: 1, previous: { featured: true, displayOrder: 10 } });
+  expect(featuredProjects(await listPublicProjects(db)).map(row => row.id)).toEqual([studentProjectId, managed.id]);
+  await setProjectShowcase(db, staff, studentProjectId, { ...command, featured: false, previous: { featured: true, displayOrder: 1 } });
+  expect(featuredProjects(await listPublicProjects(db)).map(row => row.id)).toEqual([managed.id]);
+  expect((await listPublicProjects(db)).map(row => row.id)).toEqual(expect.arrayContaining([studentProjectId, unfeaturedId, managed.id]));
 });

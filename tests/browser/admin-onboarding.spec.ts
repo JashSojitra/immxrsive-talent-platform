@@ -84,7 +84,34 @@ test("staff import, configure, credit, preview and publish without student accou
     expect(data.contributors[0]).toMatchObject({ name: "Descriptive creator", profileUrl: "" }); expect(JSON.stringify(data)).not.toContain(user.id);
     expect(await db.select().from(s.studentProfiles).where(eq(s.studentProfiles.ownerUserId, user.id))).toHaveLength(0);
     expect(await db.select().from(s.projectMemberships).where(eq(s.projectMemberships.projectId, id))).toHaveLength(0);
-    await page.goto("/showcase"); await page.getByLabel("Search administrator projects").fill(title); await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
+    await page.goto("/admin/projects");
+    const adminProject = page.getByRole("article", { name: title, exact: true });
+    const studentProject = page.getByRole("article", { name: "Campus Service Request Platform", exact: true });
+    async function curate(row: typeof adminProject, featured: boolean, order: string) {
+      await row.getByRole("checkbox", { name: "Featured", exact: true }).setChecked(featured);
+      await row.getByLabel("Display order").fill(order);
+      await row.getByRole("button", { name: "Save showcase settings" }).click();
+      await expect(row.getByRole("status", { name: "Showcase feedback" })).toHaveText("Showcase settings saved.");
+    }
+    await curate(adminProject, true, "20");
+    try {
+      await curate(studentProject, true, "10");
+      await page.goto("/showcase");
+      await expect(page.locator(".swiper-slide a")).toHaveCount(2);
+      await expect(page.locator(".swiper-slide a").nth(0)).toHaveAttribute("href", "/projects/P02");
+      await expect(page.locator(".swiper-slide a").nth(1)).toHaveAttribute("href", `/projects/${id}`);
+      await page.goto("/");
+      const curatedLinks = page.getByRole("region", { name: "From possibility to proof." }).locator("ol > li > a");
+      await expect(curatedLinks).toHaveCount(2);
+      await expect(curatedLinks.nth(0)).toHaveAttribute("href", "/projects/P02");
+      await expect(curatedLinks.nth(1)).toHaveAttribute("href", `/projects/${id}`);
+      await page.goto("/admin/projects");
+      await curate(studentProject, true, "30");
+      await page.goto("/showcase");
+      await expect(page.locator(".swiper-slide a").first()).toHaveAttribute("href", `/projects/${id}`);
+    } finally {
+      await db.update(s.projects).set({ showcaseFeatured: false, showcaseDisplayOrder: 0 }).where(eq(s.projects.id, "P02"));
+    }
     const targetResponse = await auth.handler(new Request(`${origin}/api/auth/sign-up/email`, { method: "POST", headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify({ name: "Synthetic Curator", email: `curator-${randomUUID()}@example.test`, password: "test-only-curator-password-long-enough" }) }));
     expect(targetResponse.status).toBe(200); const target = await targetResponse.json() as { user: { id: string } };
     await page.goto("/admin/settings/access"); await page.getByLabel("Target internal account ID").fill(target.user.id);

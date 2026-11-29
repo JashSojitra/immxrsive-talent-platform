@@ -60,6 +60,6 @@ export function WorkIndex({ projects }: { projects: HomeProject[] }) {
           </AnimatePresence>
         </TiltSurface>
       </div>
-    </div> : <div className="ui-empty">Published projects will appear here. <Link href="/talent">Meet the people behind the next idea.</Link></div>}
+    </div> : <div className="ui-empty">Featured projects are taking shape. <Link href="/projects">Explore all published projects.</Link></div>}
   </section>;
 }
