@@ -1,3 +1,4 @@
+import { publicAvailabilityState } from "@/profile/availability";
 import { withoutPublicContacts, publicContactSafeUrl } from "@/lib/public-contact";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { queryFeaturedProjectRows, queryStructuredProjectAssets, publicAssets } from "@/projects/public-evidence";
@@ -42,6 +43,8 @@ export async function querySelfServiceProfileProjection(
     publicLocation: studentProfiles.publicLocation,
     program: studentProfiles.program,
     status: studentProfiles.studentStatus,
+    availabilityState: studentProfiles.availabilityState,
+    availabilityLastConfirmed: studentProfiles.availabilityLastConfirmed,
     showAvailability: studentProfiles.showAvailability,
     showProfessionalLinks: studentProfiles.showProfessionalLinks,
     showPublicLocation: studentProfiles.showPublicLocation,
@@ -54,13 +57,15 @@ export async function querySelfServiceProfileProjection(
     .innerJoin(authUsers, eq(authUsers.id, studentProfiles.ownerUserId))
     .where(and(...conditions)).limit(1);
   if (!profile) return null;
+  const availabilityState = publicAvailabilityState(profile.availabilityState, profile.availabilityLastConfirmed);
+  const showOpportunityTypes = profile.showAvailability && availabilityState === "active-talent";
 
   const [skillRows, availabilityRows, linkRows, educationRows, experienceRows] = await Promise.all([
     db.select({ name: skills.name }).from(studentProfileSkills)
       .innerJoin(skills, eq(skills.id, studentProfileSkills.skillId))
       .where(eq(studentProfileSkills.profileId, profile.id))
       .orderBy(asc(studentProfileSkills.displayOrder), asc(skills.name)),
-    profile.showAvailability
+    showOpportunityTypes
       ? db.select({ value: studentProfileAvailability.availabilityValue })
           .from(studentProfileAvailability)
           .where(eq(studentProfileAvailability.profileId, profile.id))
@@ -113,7 +118,8 @@ export async function querySelfServiceProfileProjection(
     ...(profile.showPublicLocation && profile.publicLocation
       ? { location: profile.publicLocation }
       : {}),
-    ...(profile.showAvailability
+    availabilityState,
+    ...(showOpportunityTypes
       ? { availability: availabilityRows.map(({ value }) => value) }
       : {}),
     ...(profile.showProfessionalLinks ? { links: linkRows.filter(link => link.type !== "linkedin" && publicContactSafeUrl(link.url)) } : {}),

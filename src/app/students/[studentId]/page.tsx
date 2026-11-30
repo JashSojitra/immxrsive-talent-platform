@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { publicArticles } from "@/updates/service";
+import { queryRetiredStudentProfile } from "@/db/queries/student-profile";
 import { getRuntimeDatabase } from "@/db/runtime";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import styles from "@/components/student-profile/student-profile.module.css";
 import { StudentProfileView } from "@/components/student-profile/StudentProfileView";
 import { getPublicStudentProfile } from "@/db/public-student-profile";
 
@@ -35,7 +37,17 @@ export default async function StudentProfilePage({ params }: StudentProfilePageP
   const { studentId } = await params;
   const profile = await getPublicStudentProfile(studentId);
 
-  if (!profile) notFound();
+  if (!profile) {
+    if (await queryRetiredStudentProfile(getRuntimeDatabase(), studentId)) {
+      return <main className={styles.page}>
+        <section className={styles.inquirySection}>
+          <h1 className={`ui-display ${styles.stateTitle}`}>This portfolio has been retired</h1>
+          <Link className={styles.inquiryCta} href="/talent">Return to talent</Link>
+        </section>
+      </main>;
+    }
+    notFound();
+  }
 
   const story = (await publicArticles(getRuntimeDatabase(), "student_success")).find(a => a.studentProfileId === studentId);
   return <>{story && <aside style={{ padding: "2rem" }}><Link href={`/updates/${story.slug}`}>Featured story: {story.title}</Link></aside>}<StudentProfileView profile={profile} /></>;

@@ -149,7 +149,7 @@ export async function importFixtureData(
             headline: sql.raw('excluded."headline"'),
             program: sql.raw('excluded."program"'),
             status: sql.raw('excluded."status"'),
-            profileStatus: sql.raw('excluded."profile_status"'),
+            profileStatus: sql`CASE WHEN NOT ${students.publicationManagedLocally} AND ${students.retiredAt} IS NULL THEN excluded.profile_status ELSE ${students.profileStatus} END`,
           },
         });
     }

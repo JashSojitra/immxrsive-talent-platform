@@ -31,6 +31,30 @@
                        "expected_behavior":  "Staff can approve or reject a pending claim with a reason, or reassign ownership to the verified recovery account. Stable IDs and linked records remain intact. Actions appear at /admin/activity. No email is sent."
                    },
                    {
+                       "requirement_or_scenario":  "F.11-F.12",
+                       "entry_point":  "/student/profile/edit and /student/sign-in",
+                       "method_or_action":  "Change Current student to Alumni on a published portfolio and save. Sign out and sign in again with the same account.",
+                       "role":  "Verified student or alumnus",
+                       "setup":  "Published self-service portfolio and an account with an older verified Algoma affiliation.",
+                       "expected_behavior":  "The portfolio remains published after graduation and sign-in still uses the existing verification."
+                   },
+                   {
+                       "requirement_or_scenario":  "F.13-F.14",
+                       "entry_point":  "/talent and /students/{studentId}",
+                       "method_or_action":  "Filter /api/v1/talent?availabilityState=active-talent or showcase-only. Use Reconfirm availability in /student/profile/edit or /student/profile/claim (POST /api/v1/student/profile/lifecycle with action reconfirm).",
+                       "role":  "Public viewer and verified portfolio owner",
+                       "setup":  "Apply the lifecycle migration and use confirmed, stale, and showcase profiles in both profile types.",
+                       "expected_behavior":  "Stale cards and portfolios show Availability not recently confirmed. Only confirmed Active Talent matches the seeking filters; reconfirmation records today."
+                   },
+                   {
+                       "requirement_or_scenario":  "F.15-F.16",
+                       "entry_point":  "/student/profile/edit, /student/profile/claim and /admin/profiles",
+                       "method_or_action":  "Retire a portfolio, open its public URL and a shared project, then restore via staff (POST /api/admin/profiles/lifecycle with kind, id and action).",
+                       "role":  "Verified portfolio owner and XR administrator or platform super administrator",
+                       "setup":  "A published portfolio with a public contribution to a published project shared with another student.",
+                       "expected_behavior":  "The portfolio leaves discovery and its URL shows the retirement message. The project and other participant remain public, and the retired contributor credit is plain text. Staff restore the profile as unpublished."
+                   },
+                   {
                        "requirement_or_scenario":  "R4.01-R4.03",
                        "entry_point":  "/admin",
                        "method_or_action":  "Open dashboard and follow queue counts",
