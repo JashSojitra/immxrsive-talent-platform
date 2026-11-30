@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import {
@@ -29,6 +29,9 @@ export type ProfileEditorVocabulary = {
 export type PrivateStudentProfile = {
   id: string;
   publicationStatus: "published" | "unpublished";
+  retired: boolean;
+  availabilityState: import("./availability").AvailabilityState;
+  availabilityLastConfirmed: string | null;
   headline: string;
   biography: string;
   publicLocation: string;
@@ -133,6 +136,9 @@ export async function getPrivateStudentProfile(
   return {
     id: profile.id,
     publicationStatus: profile.publicationStatus,
+    retired: Boolean(profile.retiredAt),
+    availabilityState: profile.availabilityState,
+    availabilityLastConfirmed: profile.availabilityLastConfirmed,
     headline: profile.headline,
     biography: profile.biography,
     publicLocation: profile.publicLocation,
@@ -307,6 +313,9 @@ export async function changeProfilePublication(input: {
           : "Create and save a profile before publishing.",
       );
     }
+    if (profile.retiredAt) {
+      throw new StudentProfileError("EDIT_CONFLICT", 409, "Staff must restore this retired portfolio before changing publication.");
+    }
     if (input.action === "publish") {
       const skillRows = await transaction.select({ skillId: studentProfileSkills.skillId })
         .from(studentProfileSkills).where(eq(studentProfileSkills.profileId, profile.id));
@@ -319,6 +328,7 @@ export async function changeProfilePublication(input: {
       updatedAt,
     }).where(and(
       eq(studentProfiles.id, profile.id),
+      isNull(studentProfiles.retiredAt),
       eq(studentProfiles.ownerUserId, input.ownerUserId),
       eq(studentProfiles.updatedAt, revision),
     )).returning({ id: studentProfiles.id });

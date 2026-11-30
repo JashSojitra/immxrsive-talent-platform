@@ -1,3 +1,4 @@
+import { OwnerLifecycleControls } from "@/profile/LifecycleControls";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireVerifiedStudent } from "@/auth/server";
@@ -21,7 +22,7 @@ export default async function ClaimProfilePage({ searchParams }: {
   return <main className={styles.workspace}>
     <Link href="/student/dashboard">Student dashboard</Link>
     <h1>Claim an imported profile</h1>
-    {legacy ? <p>You own {legacy.publicationStatus === "published" ? <Link href={`/students/${legacy.id}`}>{legacy.name}</Link> : legacy.name}.</p>
+    {legacy ? <><p>You own {legacy.publicationStatus === "published" ? <Link href={`/students/${legacy.id}`}>{legacy.name}</Link> : legacy.name}.</p><OwnerLifecycleControls profile={{ retired: Boolean(legacy.retiredAt), availabilityState: legacy.availabilityState, availabilityLastConfirmed: legacy.availabilityLastConfirmed }} importedPublication={legacy.publicationStatus} /></>
       : hasPrivateProfile ? <p>Your account already owns a profile.</p>
       : <>
         <form action="/student/profile/claim" method="get" className={styles.section}>

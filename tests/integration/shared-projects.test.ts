@@ -11,6 +11,8 @@ import * as service from "@/projects/service";
 import { importFixtureData } from "@/fixtures/import";
 import { loadFixtureSource } from "@/fixtures/load";
 import { validateFixtureData } from "@/fixtures/schema";
+import { changeOwnedLifecycle, changeStaffLifecycle } from "@/profile/lifecycle";
+import { queryPublicStudentProfile, queryRetiredStudentProfile } from "@/db/queries/student-profile";
 import { queryPublicProject } from "@/db/queries/project-detail";
 import { createContextualInquiry } from "@/db/queries/inquiry";
 
@@ -95,6 +97,38 @@ suite("shared project domain and database security", () => {
     await service.setProjectPublication({ ...ctx(), projectId: p.id, version: published.version, published: false });
     expect(await queryPublicProject(db, p.id)).toBeNull();
   });
+  test("retiring a self-service portfolio preserves public project credits and membership", async () => {
+    const project = await create();
+    const membership = await accepted(project.id);
+    const contribution = await service.updateContribution({
+      ...ctx(1), membershipId: membership.id, version: 1, contribution: own,
+    });
+    await db.update(s.studentProfiles).set({ publicationStatus: "published", studentStatus: "current" })
+      .where(inArray(s.studentProfiles.id, profiles.slice(0, 2)));
+    await service.setProjectPublication({ ...ctx(), projectId: project.id, version: (await current(project.id)).version, published: true });
+    await changeOwnedLifecycle(db, users[1], { action: "retire" });
+
+    expect(await queryPublicStudentProfile(db, profiles[1])).toBeNull();
+    expect(await queryRetiredStudentProfile(db, profiles[1])).toBe(true);
+    expect((await queryPublicProject(db, project.id))?.contributors).toEqual(expect.arrayContaining([
+      expect.objectContaining({ studentId: profiles[0], profileUrl: `/students/${profiles[0]}` }),
+      expect.objectContaining({ studentId: profiles[1], name: "Student 1", role: "XR Developer", profileUrl: "" }),
+    ]));
+    expect((await db.select().from(s.projectContributions).where(eq(s.projectContributions.membershipId, membership.id)))[0])
+      .toMatchObject({ membershipId: contribution.membershipId, statement: own.statement });
+
+    const restore = { kind: "self-service", action: "restore", id: profiles[1] } as const;
+    await expect(changeStaffLifecycle(db, users[2], restore)).rejects.toMatchObject({ status: 403 });
+    await db.insert(s.studioRoles).values({ userId: users[2], role: "xr_admin" });
+    try {
+      await changeStaffLifecycle(db, users[2], restore);
+      expect(await queryRetiredStudentProfile(db, profiles[1])).toBe(false);
+      expect(await queryPublicStudentProfile(db, profiles[1])).toBeNull();
+    } finally {
+      await db.delete(s.studioRoles).where(eq(s.studioRoles.userId, users[2]));
+    }
+  });
+
   test("invitations are recipient-only, proposed-role-bearing and never accepted silently", async () => {
     const p = await create(); const m = await invite(p.id);
     expect(m).toMatchObject({ state: "pending", proposedRoleId: "xr-developer", acceptedAt: null });

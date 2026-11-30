@@ -21,6 +21,7 @@ export const profileStatusEnum = pgEnum("profile_status", [
   "published",
   "unpublished",
 ]);
+export const availabilityStateEnum = pgEnum("availability_state", ["active-talent", "showcase-only"]);
 export const availabilityValueEnum = pgEnum("availability_value", [
   "internship",
   "full-time",
@@ -53,8 +54,14 @@ export const students = pgTable(
     program: text("program").notNull(),
     status: studentStatusEnum("status").notNull(),
     profileStatus: profileStatusEnum("profile_status").notNull(),
+    publicationManagedLocally: boolean("publication_managed_locally").default(false).notNull(),
+    availabilityState: availabilityStateEnum("availability_state").default("showcase-only").notNull(),
+    availabilityLastConfirmed: date("availability_last_confirmed"),
+    retiredAt: timestamp("retired_at", { withTimezone: true }),
+    retiredWithPublicCredit: boolean("retired_with_public_credit").default(false).notNull(),
   },
   (table) => [
+    check("students_retirement_check", sql`${table.retiredAt} IS NULL OR ${table.profileStatus} = 'unpublished'`),
     index("students_profile_status_idx").on(table.profileStatus),
     index("students_status_idx").on(table.status),
   ],
@@ -594,6 +601,10 @@ export const studentProfiles = pgTable(
     program: text("program").default("").notNull(),
     studentStatus: studentStatusEnum("student_status"),
     showAvailability: boolean("show_availability").default(false).notNull(),
+    availabilityState: availabilityStateEnum("availability_state").default("showcase-only").notNull(),
+    availabilityLastConfirmed: date("availability_last_confirmed"),
+    retiredAt: timestamp("retired_at", { withTimezone: true }),
+    retiredWithPublicCredit: boolean("retired_with_public_credit").default(false).notNull(),
     showProfessionalLinks: boolean("show_professional_links").default(false).notNull(),
     showPublicLocation: boolean("show_public_location").default(false).notNull(),
     showEducation: boolean("show_education").default(false).notNull(),
@@ -613,6 +624,7 @@ export const studentProfiles = pgTable(
   },
   (table) => [
     index("student_profiles_owner_idx").on(table.ownerUserId),
+    check("student_profiles_retirement_check", sql`${table.retiredAt} IS NULL OR ${table.publicationStatus} = 'unpublished'`),
     index("student_profiles_publication_idx").on(table.publicationStatus),
   ],
 );
