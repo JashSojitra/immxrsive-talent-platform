@@ -12,7 +12,7 @@ Branch: `fix/profile-and-stories-polish`, based on origin/main 8746c68.
 
 ## Migration
 
-**Production migration required:** `drizzle/0019_profile_skills_background.sql`.
+**Production migration required:** `drizzle/20261129183922_profile_skills_background.sql`.
 
 Apply it through the existing migration procedure before deploying the application. It adds `skills.is_standard`, seeds the requested standard vocabulary above the legacy display-order range, and adds five default-empty fields to each background table. Existing descriptions, skill IDs and associations stay intact. Reapplication is protected by the migration journal. No production migration or data write was performed while preparing this PR.
 

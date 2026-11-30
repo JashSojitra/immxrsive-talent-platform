@@ -17,7 +17,7 @@ Public responses use profile/person UUIDs and explicit safe fields; email addres
 
 ## Migration
 
-**Production migration required:** apply `drizzle/0020_student_story_books.sql` after `0019_profile_skills_background.sql`, through the existing migration journal. It adds featured-person identities, the article tag relation and snapshots, and backfills existing stories without rewriting their copy, consent or publication history. Existing private email matches share one identity; email-free legacy articles retain distinct identities until staff choose an existing person in the editor. Existing verified affiliations are reconciled internally without publishing a private profile.
+**Production migration required:** apply `drizzle/20261129195824_student_story_books.sql` after `20261129183922_profile_skills_background.sql`, through the existing migration journal. It adds featured-person identities, the article tag relation and snapshots, and backfills existing stories without rewriting their copy, consent or publication history. Existing private email matches share one identity; email-free legacy articles retain distinct identities until staff choose an existing person in the editor. Existing verified affiliations are reconciled internally without publishing a private profile.
 
 Drizzle metadata now follows timestamp ordering and `drizzle.config.ts` selects timestamp prefixes; this avoids regenerating columns already added by migration 0019. The SQL and journal for 0019 remain unchanged.
 

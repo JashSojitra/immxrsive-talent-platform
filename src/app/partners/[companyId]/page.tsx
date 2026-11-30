@@ -29,7 +29,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ compan
       <p className="ui-eyebrow">{status === "current" ? "Happening now" : "Collaboration archive"}</p>
       <h2 id={`${status}-collaborations-title`}>{status === "current" ? "Current collaborations" : "Past collaborations"}</h2>
       <div className={styles.timeline}>{company.collaborations.filter(collaboration => collaboration.status === status).map(collaboration => <article key={collaboration.id} className={styles.card}>
-        <p className={styles.metadata}>{collaboration.year}{collaboration.date ? ` / ${collaboration.date}` : ""}</p>
+        {(collaboration.year || collaboration.date) && <p className={styles.metadata}>{[collaboration.year, collaboration.date].filter(Boolean).join(" / ")}</p>}
         <h3>{collaboration.title}</h3><p>{collaboration.description}</p>
         {collaboration.outcome && <><h4>Outcomes</h4><p>{collaboration.outcome}</p></>}
         {collaboration.projects.length > 0 && <><h4>Related projects</h4>{collaboration.projects.map(project => <p key={project.id}><Link href={`/projects/${project.id}`}>{project.title}</Link></p>)}</>}
