@@ -3,6 +3,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import {
   availabilityOptions,
+  legacyStudentImport,
   professionalLinks,
   projectAssets,
   projectContributors,
@@ -13,6 +14,8 @@ import {
   studentSkills,
   students,
 } from "@/db/schema";
+
+import { utcDate } from "@/profile/availability";
 
 import { professionalLinkId, projectAssetId, skillIdForName } from "./ids";
 import {
@@ -130,6 +133,8 @@ export async function importFixtureData(
     }
 
     if (fixtureData.students.length > 0) {
+      const confirmedOn = utcDate(new Date());
+      const claimed = sql`EXISTS (SELECT 1 FROM ${legacyStudentImport} WHERE ${legacyStudentImport.studentId} = ${students.id} AND ${legacyStudentImport.ownerUserId} IS NOT NULL)`;
       await tx
         .insert(students)
         .values(
@@ -140,6 +145,9 @@ export async function importFixtureData(
             program: student.program,
             status: student.status,
             profileStatus: student.profile_status,
+            // The fixture asserts current availability when imported (F.13/F.14).
+            availabilityState: student.availability.length > 0 ? "active-talent" as const : "showcase-only" as const,
+            availabilityLastConfirmed: student.availability.length > 0 ? confirmedOn : null,
           })),
         )
         .onConflictDoUpdate({
@@ -150,6 +158,9 @@ export async function importFixtureData(
             program: sql.raw('excluded."program"'),
             status: sql.raw('excluded."status"'),
             profileStatus: sql`CASE WHEN NOT ${students.publicationManagedLocally} AND ${students.retiredAt} IS NULL THEN excluded.profile_status ELSE ${students.profileStatus} END`,
+            // A claimed profile's owner manages availability; the source no longer does.
+            availabilityState: sql`CASE WHEN ${claimed} THEN ${students.availabilityState} ELSE excluded.availability_state END`,
+            availabilityLastConfirmed: sql`CASE WHEN ${claimed} THEN ${students.availabilityLastConfirmed} ELSE excluded.availability_last_confirmed END`,
           },
         });
     }

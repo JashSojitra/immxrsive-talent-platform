@@ -21,6 +21,7 @@ import {
 import { skillIdForName } from "@/fixtures/ids";
 import { importFixtureData } from "@/fixtures/import";
 import { loadFixtureSource } from "@/fixtures/load";
+import { utcDate } from "@/profile/availability";
 import { validateFixtureData, type FixtureData } from "@/fixtures/schema";
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
@@ -64,6 +65,20 @@ describeWithDatabase("fixture import with PostgreSQL", () => {
       "internship",
       "contract",
     ]);
+  });
+
+  test("fixture availability is imported as confirmed Active Talent; others are Showcase Only", async () => {
+    await importFixtureData(db, officialFixtures);
+    const rows = await db.select({
+      id: students.id, state: students.availabilityState, confirmed: students.availabilityLastConfirmed,
+    }).from(students).orderBy(asc(students.id));
+    const today = utcDate(new Date());
+    for (const source of officialFixtures.students) {
+      expect(rows.find(row => row.id === source.id)).toEqual(source.availability.length > 0
+        ? { id: source.id, state: "active-talent", confirmed: today }
+        : { id: source.id, state: "showcase-only", confirmed: null });
+    }
+    expect(rows.find(row => row.id === "S01")).toMatchObject({ state: "active-talent" });
   });
 
   test("student skills remain independent from project technologies", async () => {
