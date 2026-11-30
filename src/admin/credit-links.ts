@@ -4,9 +4,13 @@ import { linkVerifiedStories } from "@/updates/story-links";
 import { resolvedEmailCredits } from "./credit-queries";
 import type { Database } from "@/db/client";
 import { adminCreditEmails, adminCreditLinks, adminProjectDetails, projects, studentAffiliations, studentProfiles } from "@/db/schema";
+import { getOwnedLegacyProfile, lockProfileAccount } from "@/profile/legacy-ownership";
+
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 async function ensureCreditProfile(tx: Tx, userId: string) {
+  await lockProfileAccount(tx, userId);
+  if (await getOwnedLegacyProfile(tx, userId)) return;
   // A matched, verified account gets a private profile; publication stays the student's choice.
   await tx.insert(studentProfiles).values({ ownerUserId: userId }).onConflictDoNothing({ target: studentProfiles.ownerUserId });
 }
@@ -17,7 +21,7 @@ export async function reconcileProjectCredits(tx: Tx, projectId: string) {
   if (!detail) return;
   const matches = await tx.select({ userId: studentAffiliations.userId }).from(adminCreditEmails)
     .innerJoin(studentAffiliations, and(eq(studentAffiliations.institutionalEmail, adminCreditEmails.institutionalEmail), eq(studentAffiliations.status, "verified")))
-    .where(eq(adminCreditEmails.projectId, projectId));
+    .where(eq(adminCreditEmails.projectId, projectId)).orderBy(asc(studentAffiliations.userId));
   for (const { userId } of matches) await ensureCreditProfile(tx, userId);
   const emailProfiles = await resolvedEmailCredits(tx, [projectId]);
   const ids = [...new Set([...detail.content.credits.flatMap(c => c.profileId ? [c.profileId.toLowerCase()] : []), ...emailProfiles.map(c => c.profileId)])];

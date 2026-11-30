@@ -1,6 +1,8 @@
 import { getTechnologyVocabulary } from "@/skills/service";
 import { AdminSkills } from "@/admin/SkillManager";
 import { adminSkills } from "@/admin/skills";
+import { ClaimForm } from "@/claims/Forms";
+import { listStaffClaims } from "@/claims/service";
 import { LegacyImportPanel } from "@/admin/LegacyImportPanel";
 import { approvedInstitutionalDomains } from "@/verification/config";
 import { staffArticles } from "@/updates/service";
@@ -37,6 +39,29 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
   catch (e) { if (!(e instanceof ProjectError) || e.status !== 403) throw e; return <AdminShell title="Administrator access required" role="no staff role"><p>Your signed-in account has no administrator access. Ask a platform super administrator to grant an appropriate role using your internal account ID.</p><p>Internal account ID: <code>{user.id}</code></p><Link href="/student/dashboard">Return to your account</Link></AdminShell>; }
   const shell = (title: string, children: React.ReactNode) => <AdminShell title={title} role={identity.role}>{children}</AdminShell>;
   if (section.join("/") === "skills") return shell("Skills", <AdminSkills initial={await adminSkills(db, user.id)} editable={canManage(identity.role)} />);
+  if (section.join("/") === "profile-claims") {
+    if (!canManage(identity.role)) return shell("Profile claims", <p>XR administrator or platform super administrator access is required.</p>);
+    const { pending, owned } = await listStaffClaims(db, user.id);
+    return shell("Profile claims", <>
+      <h2>Pending claims</h2>
+      {!pending.length && <p>No pending profile claims.</p>}
+      {pending.map(claim => <article className={styles.card} key={claim.id}>
+        <h3><Link href={`/students/${claim.studentId}`}>{claim.name}</Link></h3>
+        <p>Claimant account reference <code>{claim.claimantUserId}</code></p>
+        {claim.ownerUserId && <p>This profile already has an owner. Use reassignment to change ownership.</p>}
+        <ClaimForm kind="decision" claimId={claim.id} canApprove={!claim.ownerUserId && claim.claimantUserId !== user.id} />
+      </article>)}
+      <h2>Recover or reassign ownership</h2>
+      <p>Ask the new owner for the account reference shown in their student dashboard. Their Algoma affiliation must be verified.</p>
+      {!owned.length && <p>No imported profiles have an owner.</p>}
+      {owned.map(profile => profile.ownerUserId && <article className={styles.card} key={profile.studentId}>
+        <h3>{profile.name}</h3>
+        <p>Current owner account reference <code>{profile.ownerUserId}</code></p>
+        <ClaimForm kind="reassign" studentId={profile.studentId} expectedOwnerUserId={profile.ownerUserId} />
+      </article>)}
+      <Link href="/admin/activity">View audit activity</Link>
+    </>);
+  }
   if (section.join("/") === "imports/legacy") {
     return shell("Legacy import", canManage(identity.role)
       ? <LegacyImportPanel />

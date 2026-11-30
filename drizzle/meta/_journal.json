@@ -155,6 +155,13 @@
       "when": 1795996800000,
       "tag": "20261130000000_legacy_import",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796000400000,
+      "tag": "20261130010000_profile_claims",
+      "breakpoints": true
     }
   ]
 }

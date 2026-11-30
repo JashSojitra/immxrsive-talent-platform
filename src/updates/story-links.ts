@@ -2,6 +2,8 @@ import { and, eq, isNotNull, isNull, inArray, ne, or } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { adminEvents, articles, featuredPeople, studentAffiliations, studentProfiles } from "@/db/schema";
 
+import { getOwnedLegacyProfile, lockProfileAccount } from "@/profile/legacy-ownership";
+
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 /** Offline consent is already on record. Linking changes attribution, not consent. */
@@ -10,6 +12,8 @@ export async function linkVerifiedStories(tx: Tx, userId: string) {
     .where(and(eq(studentAffiliations.userId, userId), eq(studentAffiliations.status, "verified")));
   const eligible = and(or(inArray(articles.featuredPersonEmail, verifiedEmail), inArray(articles.featuredPersonId, tx.select({ id: featuredPeople.id }).from(featuredPeople).where(inArray(featuredPeople.email, verifiedEmail)))), eq(articles.category, "student_success"),
     ne(articles.status, "archived"), isNull(articles.studentProfileId), isNotNull(articles.consentRecordedAt));
+  await lockProfileAccount(tx, userId);
+  if (await getOwnedLegacyProfile(tx, userId)) return;
   const candidates = await tx.select({ id: articles.id, version: articles.version, status: articles.status }).from(articles)
     .where(eligible).orderBy(articles.id).for("update");
   const people = await tx.select({ id: featuredPeople.id }).from(featuredPeople).where(and(inArray(featuredPeople.email, verifiedEmail), isNull(featuredPeople.profileId)));
