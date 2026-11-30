@@ -12,7 +12,7 @@ const editSchema = z.object({ draft: projectDraftSchema, version: z.number().int
 const publicationSchema = z.object({ version: z.number().int().positive(), published: z.boolean() }).strict();
 const headers = { "Cache-Control": "private, no-store" };
 
-export async function readBody(request: Request, applicationOrigin?: string) {
+export async function readBody(request: Request, applicationOrigin?: string, maxBytes = 65536) {
   // Next can reconstruct Request.url with an internal hostname. The configured
   // public origin is the trust boundary; never accept a client-supplied host as it.
   const expectedOrigin = applicationOrigin ?? new URL(request.url).origin;
@@ -27,7 +27,7 @@ export async function readBody(request: Request, applicationOrigin?: string) {
     while (true) {
       const { value, done } = await reader.read(); if (done) break;
       bytes += value.byteLength;
-      if (bytes > 65536) { await reader.cancel(); throw new ProjectError("PAYLOAD_TOO_LARGE", 413, "Project information is too large."); }
+      if (bytes > maxBytes) { await reader.cancel(); throw new ProjectError("PAYLOAD_TOO_LARGE", 413, "Project information is too large."); }
       chunks.push(value);
     }
     const body = new Uint8Array(bytes); let offset = 0;

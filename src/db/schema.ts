@@ -60,6 +60,24 @@ export const students = pgTable(
   ],
 );
 
+export const legacyIdentityMap = pgTable("legacy_identity_map", {
+  entityType: text("entity_type", { enum: ["students", "projects", "companies", "collaborations"] }).notNull(),
+  legacyId: text("legacy_id").notNull(),
+  internalId: text("internal_id").notNull(),
+  sourceDigest: text("source_digest").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.entityType, table.legacyId] }),
+  uniqueIndex("legacy_identity_map_internal_idx").on(table.entityType, table.internalId),
+  check("legacy_identity_map_entity_check", sql`${table.entityType} IN ('students','projects','companies','collaborations')`),
+]).enableRLS();
+
+export const legacyStudentImport = pgTable("legacy_student_import", {
+  studentId: text("student_id").primaryKey().references(() => students.id, { onDelete: "cascade" }),
+  legacyEmail: text("legacy_email"),
+  sourceClaimed: boolean("source_claimed").notNull(),
+  availabilityConfirmed: date("availability_confirmed"),
+}, (table) => [index("legacy_student_import_email_idx").on(table.legacyEmail)]).enableRLS();
+
 export const skills = pgTable(
   "skills",
   {

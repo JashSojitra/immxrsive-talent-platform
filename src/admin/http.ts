@@ -1,4 +1,6 @@
 import { githubRepository } from "@/projects/repository-url";
+import { importLegacyExport } from "@/fixtures/legacy-import";
+import { legacyRequestSchema } from "@/fixtures/legacy-schema";
 import { z } from "zod";
 import { requireAuthenticatedRequestUser } from "@/auth/server";
 import { getRuntimeDatabase } from "@/db/runtime";
@@ -7,7 +9,7 @@ import { readBody, errorResponse } from "@/projects/http";
 import { GitHubImportError } from "@/projects/github-import";
 import { adminGitHubSuggestions } from "./github";
 import { accessList, adminActivity, adminCommand, adminCreate, adminDetail, adminDuplicates, adminIdentity, adminList, adminProfileLookup, changeAccess, lockStaff, setProjectShowcase } from "./service";
-type Operation = "list" | "create" | "detail" | "command" | "import" | "activity" | "access" | "identity" | "duplicates" | "profiles" | "showcase";
+type Operation = "list" | "create" | "detail" | "command" | "import" | "activity" | "access" | "identity" | "duplicates" | "profiles" | "showcase" | "legacy-import";
 export function createAdminHandler(deps: { authorize: (r: Request) => Promise<{ id: string }>; database: () => Database; origin?: string; fetcher?: typeof fetch }) {
   return async (request: Request, operation: Operation, id?: string) => {
     const headers = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
@@ -23,7 +25,7 @@ export function createAdminHandler(deps: { authorize: (r: Request) => Promise<{ 
         else if (operation === "profiles") result = await adminProfileLookup(db, actor, new URL(request.url).searchParams.get("q") ?? "");
         else return Response.json({ error: { message: "Method not allowed" } }, { status: 405, headers });
       } else if (request.method === "POST") {
-        const raw = await readBody(request, deps.origin);
+        const raw = await readBody(request, deps.origin, operation === "legacy-import" ? 2 * 1024 * 1024 : undefined);
         if (operation === "create") result = await adminCreate(db, actor, z.object({ content: z.unknown() }).strict().parse(raw).content);
         else if (operation === "command") result = await adminCommand(db, actor, id!, raw);
         else if (operation === "showcase") result = await setProjectShowcase(db, actor, id!, raw);
@@ -31,6 +33,14 @@ export function createAdminHandler(deps: { authorize: (r: Request) => Promise<{ 
         else if (operation === "duplicates") {
           const body = z.object({ repositoryUrl: z.string().max(2048).refine(v => { try { return !v || Boolean(githubRepository(v)); } catch { return false; } }), title: z.string().trim().max(160) }).strict().parse(raw);
           result = await adminDuplicates(db, actor, body.repositoryUrl ? githubRepository(body.repositoryUrl).key : "", body.title);
+        }
+        else if (operation === "legacy-import") {
+          await db.transaction(tx => lockStaff(tx, actor, true));
+          const body = legacyRequestSchema.parse(raw);
+          result = await importLegacyExport(db, body.source, {
+            dryRun: body.dryRun,
+            authorize: tx => lockStaff(tx, actor, true),
+          });
         }
         else if (operation === "import") {
           const body = z.object({ repositoryUrl: z.string().max(2048) }).strict().parse(raw);

@@ -7,6 +7,14 @@
     "fixture_source_mapping":  "docs/course/r4/fixture-sources.md",
     "checks":  [
                    {
+                       "requirement_or_scenario":  "F.01-F.07",
+                       "entry_point":  "/admin/imports/legacy",
+                       "method_or_action":  "Dry run and import the final legacy fixture, then repeat. CLI: npm run import:legacy -- data/fixtures/final/legacy_export.json [--dry-run]",
+                       "role":  "XR administrator or platform super administrator; CLI database operator",
+                       "setup":  "Use a disposable database with the legacy import migration applied and the supplied legacy_export.json",
+                       "expected_behavior":  "Validation matches legacy_expected_results.json. Re-import preserves IDs, shared contributor roles, private collaboration visibility and ownerless profiles."
+                   },
+                   {
                        "requirement_or_scenario":  "R4.01-R4.03",
                        "entry_point":  "/admin",
                        "method_or_action":  "Open dashboard and follow queue counts",
