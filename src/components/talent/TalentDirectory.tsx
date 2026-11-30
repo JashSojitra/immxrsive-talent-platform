@@ -1,4 +1,5 @@
 "use client";
+import { availabilityLabels } from "@/profile/availability";
 import Image from "next/image";
 
 import Link from "next/link";
@@ -17,7 +18,7 @@ import type {
 } from "./types";
 
 const EMPTY_FILTERS: TalentFilters = { q: "", skill: [], availability: [], status: [] };
-const FILTER_KEYS = ["skill", "availability", "status"] as const;
+const FILTER_KEYS = ["skill", "availability", "availabilityState", "status"] as const;
 
 export function parseTalentFilters(search: string): TalentFilters {
   const params = new URLSearchParams(search);
@@ -26,6 +27,7 @@ export function parseTalentFilters(search: string): TalentFilters {
     skill: params.getAll("skill"),
     availability: params.getAll("availability"),
     status: params.getAll("status"),
+    ...(params.has("availabilityState") ? { availabilityState: params.getAll("availabilityState") } : {}),
   };
 }
 
@@ -33,7 +35,7 @@ export function serializeTalentFilters(filters: TalentFilters) {
   const params = new URLSearchParams();
   if (filters.q) params.set("q", filters.q);
   for (const key of FILTER_KEYS) {
-    for (const value of filters[key]) params.append(key, value);
+    for (const value of filters[key] ?? []) params.append(key, value);
   }
   return params.toString();
 }
@@ -183,8 +185,8 @@ export function TalentDirectory({ initialSearch = "" }: { initialSearch?: string
       setFilters((current) => ({
         ...current,
         [key]: checked
-          ? Array.from(new Set([...current[key], value]))
-          : current[key].filter((item) => key === "skill" ? item.trim().toLowerCase() !== value.trim().toLowerCase() : item !== value),
+          ? Array.from(new Set([...(current[key] ?? []), value]))
+          : (current[key] ?? []).filter((item) => key === "skill" ? item.trim().toLowerCase() !== value.trim().toLowerCase() : item !== value),
       }));
     },
     [],
@@ -209,7 +211,7 @@ export function TalentDirectory({ initialSearch = "" }: { initialSearch?: string
   const activeFilters = [
     ...(filters.q ? [{ key: "q" as const, value: filters.q, label: `Search: ${filters.q}` }] : []),
     ...FILTER_KEYS.flatMap((key) =>
-      filters[key].map((value) => ({ key, value, label: prettyValue(value) })),
+      (filters[key] ?? []).map((value) => ({ key, value, label: prettyValue(value) })),
     ),
   ];
 
@@ -269,11 +271,17 @@ export function TalentDirectory({ initialSearch = "" }: { initialSearch?: string
                   onChange={(value, checked) => setFilterValues("skill", value, checked)}
                 />
                 <FilterGroup
-                  legend="Availability"
+                  legend="Opportunity types"
                   options={metadata.availability}
                   selected={filters.availability}
                   onChange={(value, checked) => setFilterValues("availability", value, checked)}
                 />
+                {metadata.availabilityState && <FilterGroup
+                  legend="Availability"
+                  options={metadata.availabilityState}
+                  selected={filters.availabilityState ?? []}
+                  onChange={(value, checked) => setFilterValues("availabilityState", value, checked)}
+                />}
                 <FilterGroup
                   legend="Status"
                   options={metadata.status}
@@ -535,7 +543,15 @@ function StudentCard({ student, index }: { student: TalentDirectoryItem; index: 
           {student.skills.slice(0, 4).map((skill) => <li key={skill}>{skill}</li>)}
         </ul>
         <div className={styles.cardEvidence}>
-          <div><span>Availability</span><strong>{student.availability?.map(prettyValue).join(" / ") || "Not public"}</strong></div>
+          <div>
+            <span>Availability</span>
+            <strong>{student.availabilityState
+              ? availabilityLabels[student.availabilityState]
+              : student.availability?.map(prettyValue).join(" / ") || "Not public"}</strong>
+            {student.availabilityState === "active-talent" && Boolean(student.availability?.length) && (
+              <small>{student.availability?.map(prettyValue).join(" / ")}</small>
+            )}
+          </div>
           <div><span>Project evidence</span><strong>{student.projectEvidenceCount.toString().padStart(2, "0")}</strong></div>
           <span className={styles.cardArrow} aria-hidden="true">↗</span>
         </div>

@@ -1,6 +1,7 @@
 "use client";
+import { OwnerLifecycleControls } from "@/profile/LifecycleControls";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type ComponentProps, type FormEvent } from "react";
 import Link from "next/link";
 import { SkillPicker } from "@/components/skills/SkillPicker";
 import { structuredEntry, type BackgroundEntry } from "@/profile/background";
@@ -49,6 +50,7 @@ type SerializableProfile = Omit<EditorValues, keyof CustomizationValues> & Parti
 
 type ProfileEditorProps = {
   initialProfile: SerializableProfile | null;
+  lifecycle?: ComponentProps<typeof OwnerLifecycleControls>["profile"];
   vocabulary: ProfileEditorVocabulary;
   githubIdentity: { name: string; email: string };
 };
@@ -121,6 +123,7 @@ function toEditorValues(profile: SerializableProfile | null): EditorValues {
 export function ProfileEditor({
   initialProfile,
   vocabulary: initialVocabulary,
+  lifecycle,
   githubIdentity,
 }: ProfileEditorProps) {
   const [vocabulary, setVocabulary] = useState(initialVocabulary);
@@ -543,7 +546,7 @@ export function ProfileEditor({
           <legend>Public field visibility</legend>
           <VisibilityChoice checked={values.showAvailability}
             onChange={(showAvailability) => setValues({ ...values, showAvailability })}
-            title="Show availability" detail="Allows availability to appear publicly and participate in directory availability filters." />
+            title="Show availability types" detail="Allows availability to appear publicly and participate in directory availability filters." />
           <VisibilityChoice checked={values.showProfessionalLinks}
             onChange={(showProfessionalLinks) => setValues({ ...values, showProfessionalLinks })}
             title="Show professional links" detail="Shows your GitHub and portfolio links. Partners reach you through ImmXrsive. LinkedIn stays private to staff." />
@@ -563,7 +566,7 @@ export function ProfileEditor({
         <div className={styles.publicationPanel}>
           <div>
             <span>Current state</span>
-            <strong>{publicationStatus === "published" ? "Public and discoverable" : "Private and undiscoverable"}</strong>
+            <strong>{lifecycle?.retired ? "Retired" : publicationStatus === "published" ? "Public and discoverable" : "Private and undiscoverable"}</strong>
             <p>Saving, importing a resume, and previewing never publish automatically.</p>
           </div>
           <div className={styles.publicationActions}>
@@ -577,11 +580,16 @@ export function ProfileEditor({
                 disabled={saving || dirty} onClick={() => changePublication("unpublish")}>Unpublish profile</button>
             ) : (
               <button type="button" className={styles.publishButton}
-                disabled={saving || dirty || !profileId} onClick={() => changePublication("publish")}>Publish profile</button>
+                disabled={saving || dirty || !profileId || lifecycle?.retired} onClick={() => changePublication("publish")}>Publish profile</button>
             )}
           </div>
         </div>
       </EditorSection>
+
+      {profileId && <OwnerLifecycleControls
+        profile={lifecycle ?? { availabilityState: "showcase-only", availabilityLastConfirmed: null, retired: false }}
+        disabled={saving || dirty}
+      />}
 
       <footer className={styles.saveBar}>
         <div
