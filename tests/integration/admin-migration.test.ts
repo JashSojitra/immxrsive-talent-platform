@@ -11,7 +11,7 @@ import { createDatabase } from "@/db/client";
 const connection = createDatabase(process.env.TEST_DATABASE_URL!);
 afterAll(() => connection.client.end());
 
-test.each([12, 13])("upgrade from journal prefix %i preserves populated historical rows and migration evidence", async (upgradeIndex) => {
+test.each([12, 13, 20])("upgrade from journal prefix %i preserves populated historical rows and migration evidence", async (upgradeIndex) => {
   const name = `immxrsive_test_upgrade_${randomUUID().replaceAll("-", "")}`;
   await connection.db.execute(sql`CREATE DATABASE ${sql.identifier(name)}`);
   const url = new URL(process.env.TEST_DATABASE_URL!); url.pathname = `/${name}`;
@@ -48,11 +48,22 @@ test.each([12, 13])("upgrade from journal prefix %i preserves populated historic
       VALUES ('existing-student',${owner},'approved','Original showcase','Original owner approval',1,${owner},7,true)`);
     await db.execute(sql`INSERT INTO studio_events(project_id,actor_user_id,action,note,snapshot)
       VALUES ('existing-student',${owner},'publish','Historical immutable evidence','{"version":7}')`);
+    await db.execute(sql`INSERT INTO student_profile_education(profile_id,description,display_order) VALUES (${profile},' Legacy education untouched ',0)`);
+    await db.execute(sql`INSERT INTO student_profile_experience(profile_id,description,display_order) VALUES (${profile},'Legacy experience untouched',0)`);
+    await db.execute(sql`INSERT INTO skills(id,name,normalized_name,display_order) VALUES ('historical-skill','Historical skill','historical skill',0)`);
+    if (upgradeIndex === 20) await db.execute(sql`INSERT INTO articles(slug,category,status,title,featured_person_name,featured_person_email,consent_source,consent_recorded_by,consent_recorded_at,author_display_name,created_by,updated_by) VALUES ('legacy-one','student_success','published','Legacy one','Legacy student','legacy@algomau.ca','Recorded source',${owner},now(),'Editor',${owner},${owner}), ('legacy-two','student_success','published','Legacy two','Legacy student','legacy@algomau.ca','Recorded source',${owner},now(),'Editor',${owner},${owner})`);
     const tables = await db.execute(sql`SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename`);
     async function historicalRows() {
       const snapshots: Record<string, unknown> = {};
       for (const { tablename } of tables) {
-        const [row] = await db.execute(sql`SELECT coalesce(jsonb_agg(to_jsonb(t) - ARRAY['management_mode','avatar_media_id','showcase_featured','showcase_display_order'] ORDER BY (to_jsonb(t) - ARRAY['management_mode','avatar_media_id','showcase_featured','showcase_display_order'])::text),'[]'::jsonb) AS rows FROM public.${sql.identifier(String(tablename))} t`);
+        // The vocabulary migration intentionally adds standard rows; compare the historical set.
+        if (tablename === "skills") {
+          const [existing] = await db.execute(sql`SELECT jsonb_agg(to_jsonb(s) - 'is_standard') AS rows FROM skills s WHERE id = 'historical-skill'`);
+          snapshots.skills = existing.rows; continue;
+        }
+        const added = ["management_mode", "avatar_media_id", "showcase_featured", "showcase_display_order", "featured_person_id"];
+        if (tablename === "student_profile_education" || tablename === "student_profile_experience") added.push("title", "organisation", "location", "start_month", "end_month");
+        const [row] = await db.execute(sql`SELECT coalesce(jsonb_agg(to_jsonb(t) - ARRAY[${sql.join(added.map(v => sql`${v}`), sql`, `)}]::text[] ORDER BY (to_jsonb(t) - ARRAY[${sql.join(added.map(v => sql`${v}`), sql`, `)}]::text[])::text),'[]'::jsonb) AS rows FROM public.${sql.identifier(String(tablename))} t`);
         snapshots[String(tablename)] = row.rows;
       }
       return snapshots;
@@ -62,6 +73,8 @@ test.each([12, 13])("upgrade from journal prefix %i preserves populated historic
     await migrate(db, { migrationsFolder: "drizzle" });
     expect(await db.execute(sql`SELECT * FROM drizzle.__drizzle_migrations`)).toHaveLength(journal.entries.length);
     expect(await historicalRows()).toEqual(before);
+    expect(await db.execute(sql`SELECT name FROM skills WHERE name = 'Next.js' AND is_standard`)).toEqual([{ name: "Next.js" }]);
+    expect(await db.execute(sql`SELECT description,title,organisation FROM student_profile_education`)).toEqual([{ description: " Legacy education untouched ", title: "", organisation: "" }]);
     expect(await db.execute(sql`SELECT * FROM drizzle.__drizzle_migrations ORDER BY id LIMIT ${upgradeIndex}`)).toEqual(ledger);
     expect(await db.execute(sql`SELECT id,management_mode FROM projects ORDER BY id`)).toEqual([
       { id: "existing-legacy", management_mode: "STUDENT_MANAGED" },
@@ -70,6 +83,7 @@ test.each([12, 13])("upgrade from journal prefix %i preserves populated historic
     ]);
     expect(await db.execute(sql`SELECT id FROM projects WHERE showcase_featured OR showcase_display_order <> 0`)).toHaveLength(0);
     expect(await db.execute(sql`SELECT * FROM admin_project_details`)).toHaveLength(0);
+    if (upgradeIndex === 20) expect(await db.execute(sql`SELECT count(distinct featured_person_id)::int AS people, count(*)::int AS highlights FROM articles WHERE slug IN ('legacy-one','legacy-two')`)).toEqual([{ people: 1, highlights: 2 }]);
     // Reapplication uses the ledger and preserves all existing records too.
     await migrate(db, { migrationsFolder: "drizzle" });
     expect(await historicalRows()).toEqual(before);

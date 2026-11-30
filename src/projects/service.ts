@@ -1,3 +1,4 @@
+import { registerTechnologies } from "@/skills/service";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql, or, ilike } from "drizzle-orm";
@@ -57,11 +58,12 @@ async function replaceSharedChildren(tx: Transaction, projectId: string, draft: 
   await tx.delete(projectRepositories).where(eq(projectRepositories.projectId, projectId));
   await tx.delete(projectLinks).where(eq(projectLinks.projectId, projectId));
   await tx.delete(projectMedia).where(eq(projectMedia.projectId, projectId));
+  const technologies = await registerTechnologies(tx, draft.technologies);
   await tx.delete(projectTechnologies).where(eq(projectTechnologies.projectId, projectId));
   if (draft.repositories.length) await tx.insert(projectRepositories).values(draft.repositories.map((r, displayOrder) => ({ projectId, url: r.url, normalizedKey: repositoryKey(r.url), displayOrder })));
   if (draft.links.length) await tx.insert(projectLinks).values(draft.links.map((r, displayOrder) => ({ ...r, projectId, displayOrder })));
   if (draft.media.length) await tx.insert(projectMedia).values(draft.media.map((r, displayOrder) => ({ ...r, projectId, displayOrder })));
-  if (draft.technologies.length) await tx.insert(projectTechnologies).values(draft.technologies.map((technologyName, displayOrder) => ({ projectId, technologyName, displayOrder })));
+  if (technologies.length) await tx.insert(projectTechnologies).values(technologies.map((technologyName, displayOrder) => ({ projectId, technologyName, displayOrder })));
   await saveStudentDemo(tx, projectId, actorUserId, draft.displayMode);
 }
 async function bump(tx: Transaction, id: string) {

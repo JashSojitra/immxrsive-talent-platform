@@ -1,3 +1,4 @@
+import { registerTechnologies } from "@/skills/service";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
@@ -149,6 +150,7 @@ export async function adminCreate(db: Database, actor: string, raw: unknown) {
     const id = randomUUID();
     // A canonical record supplies stable URLs and inquiry references, not student ownership.
     const [project] = await tx.insert(projects).values({ id, title: content.title, description: content.description, domain: content.domain, projectStatus: content.projectStatus, projectDate: content.startDate || null, origin: "admin", managementMode: "ADMIN_MANAGED" }).returning();
+    content.technologies = await registerTechnologies(tx, content.technologies);
     const key = await repository(tx, id, content);
     const [detail] = await tx.insert(adminProjectDetails).values({ projectId: id, createdBy: actor, content, repositoryKey: key }).returning();
     await saveCreditEmails(tx, id, actor, input);
@@ -177,6 +179,7 @@ export async function adminCommand(db: Database, actor: string, id: string, raw:
     if (lifecycle === "published") {
       const issues = publicationIssues(content); if (issues.length) fail("PUBLICATION_VALIDATION", 422, issues.join(" "));
     }
+    content.technologies = await registerTechnologies(tx, content.technologies);
     const key = await repository(tx, id, content);
     const [project] = await tx.update(projects).set({ title: content.title, description: content.description, domain: content.domain, projectStatus: content.projectStatus, projectDate: content.startDate || null, version: p.version + 1, updatedAt: new Date(), publicationStatus: lifecycle === "published" ? "published" : "unpublished", publishedAt: lifecycle === "published" && p.publicationStatus !== "published" ? new Date() : p.publishedAt }).where(eq(projects.id, id)).returning();
     const [detail] = await tx.update(adminProjectDetails).set({ lifecycle, content, repositoryKey: key }).where(eq(adminProjectDetails.projectId, id)).returning();

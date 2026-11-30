@@ -1,4 +1,5 @@
 "use client";
+import { SkillPicker } from "@/components/skills/SkillPicker";
 import Link from "next/link";
 import { ScreenshotsEditor } from "./ScreenshotsEditor";
 import { useRouter } from "next/navigation";
@@ -26,7 +27,7 @@ const toForm = ({ technologies, ...draft }: ProjectDraft): FormDraft => ({ ...dr
 const toDraft = ({ technologyText, ...draft }: FormDraft): ProjectDraft => ({ ...draft, technologies: technologyText.split(/[,\n]/).map(t => t.trim()).filter(Boolean) });
 type Feedback = { code: string; message: string; details?: Array<{ field: string; message: string }> };
 
-export function ProjectEditor({ initialData, roles }: { initialData: ProjectEditorData | null; roles: ProjectRoleOption[] }) {
+export function ProjectEditor({ initialData, roles, vocabulary }: { initialData: ProjectEditorData | null; roles: ProjectRoleOption[]; vocabulary?: Array<{ id: string; name: string }> }) {
   const router = useRouter();
   const [saved, setSaved] = useState(initialData);
   const [draft, setDraft] = useState(() => toForm(initialData?.draft ?? emptyDraft));
@@ -99,7 +100,7 @@ export function ProjectEditor({ initialData, roles }: { initialData: ProjectEdit
   }
   return <>
     {saved && <p><Link href={`/student/projects/${saved.project.id}/requests`}>Request official verification or company association</Link></p>}
-    {!saved ? <GitHubImportPanel onApply={applySuggestions} disabled={pending} /> : null}
+    {!saved ? <GitHubImportPanel vocabulary={vocabulary} onApply={applySuggestions} disabled={pending} /> : null}
     {duplicates ? <div ref={duplicateRef} tabIndex={-1}><DuplicateWarning result={duplicates} disabled={pending} onContinue={() => void request("save", duplicates.acknowledgement)} /></div> : null}
     {saved ? <aside className={styles.identity} aria-label="Saved project"><span>{saved.project.publicationStatus === "published" ? "Published project" : "Private draft"}</span><code>{saved.project.id}</code><p>{dirty ? "You have unsaved changes." : "Your saved project is up to date."}</p></aside> : null}
     {feedback ? <div id="project-errors" className={styles.feedback} role="alert" aria-labelledby="project-errors-title" tabIndex={-1} ref={feedbackRef}><h2 id="project-errors-title">{feedback.code === "EDIT_CONFLICT" ? "This project changed in another session." : "Project not saved"}</h2><p>{feedback.message}</p>{feedback.details?.length ? <ul>{feedback.details.map((detail, index) => <li key={index}>{detail.message}</li>)}</ul> : null}<p>Your entered information has been kept.</p>{feedback.code === "EDIT_CONFLICT" ? <button type="button" disabled={pending} onClick={() => void request("reload")}>Load latest saved project</button> : null}</div> : null}
@@ -111,7 +112,7 @@ export function ProjectEditor({ initialData, roles }: { initialData: ProjectEdit
         <div className={styles.columns}><div><label htmlFor="project-domain">Domain / type</label><input {...validationProps("domain")} id="project-domain" required maxLength={120} value={draft.domain} onChange={e => set("domain", e.target.value)} /></div><div><label htmlFor="project-status">Project status</label><select id="project-status" value={draft.projectStatus} onChange={e => set("projectStatus", e.target.value as FormDraft["projectStatus"])}><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="on_hold">On hold</option></select></div><div><label htmlFor="project-date">Project date (optional)</label><input {...validationProps("projectDate")} id="project-date" type="date" value={draft.projectDate ?? ""} onChange={e => set("projectDate", e.target.value || null)} /></div></div>
         {!saved ? <><label htmlFor="creator-role">Your contributor role</label><select id="creator-role" required value={creatorRoleId} onChange={e => setCreatorRoleId(e.target.value)}>{roles.map(role => <option value={role.id} key={role.id}>{role.name}</option>)}</select><small>You become the initial maintainer and an accepted contributor.</small></> : null}
       </fieldset>
-      <fieldset disabled={pending} className={styles.section}><legend><span>02 / Technology system</span>Built with intention.</legend><label htmlFor="project-technologies">Project technologies</label><textarea {...validationProps("technologies")} id="project-technologies" rows={2} value={draft.technologyText} onChange={e => set("technologyText", e.target.value)} aria-describedby="technology-help" /><small id="technology-help">Separate technologies with commas or new lines. These describe the project and do not become anyone&apos;s personal skills.</small></fieldset>
+      <fieldset disabled={pending} className={styles.section}><legend><span>02 / Technology system</span>Built with intention.</legend><SkillPicker options={vocabulary} label="Project technologies" value={toDraft(draft).technologies} onChange={v => set("technologyText", v.join(", "))} /><small>These describe the project and do not become anyone&apos;s personal skills.</small></fieldset>
       <fieldset disabled={pending} className={styles.section}><legend><span>03 / Source code</span>Repositories, connected.</legend><p>Your <strong>GitHub repository URL</strong> is where your code lives, for people who want to read it. ImmXrsive never downloads or runs it — to let visitors try your project, add a live demo below. A project can have no repositories, or several. <Link href="/help/projects#repository">Help with repositories</Link></p>
         {draft.repositories.map((row, index) => <div className={styles.row} key={index}><label htmlFor={`repository-${index}`}>Repository {index + 1} URL</label><input {...validationProps(`repositories.${index}.url`)} id={`repository-${index}`} type="url" required maxLength={2048} placeholder="https://github.com/your-name/your-project" value={row.url} onChange={e => set("repositories", draft.repositories.map((r, i) => i === index ? { url: e.target.value } : r))} /><button type="button" aria-label={`Remove repository ${index + 1}`} onClick={() => set("repositories", draft.repositories.filter((_, i) => i !== index))}>Remove</button></div>)}
         <button type="button" disabled={draft.repositories.length >= 20} onClick={() => { set("repositories", [...draft.repositories, { url: "" }]); focusNew(`repository-${draft.repositories.length}`); }}>Add repository</button>

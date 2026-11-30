@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { SkillPicker } from "@/components/skills/SkillPicker";
+import { structuredEntry, type BackgroundEntry } from "@/profile/background";
 
 import type { ProfileEditorVocabulary } from "@/profile/service";
 import { ResumeImporter } from "@/components/student-editor/ResumeImporter";
@@ -28,8 +30,8 @@ export type EditorValues = {
   linkedinUrl: string;
   githubUrl: string;
   externalLinks: ExternalLink[];
-  education: string[];
-  experience: string[];
+  education: BackgroundEntry[];
+  experience: BackgroundEntry[];
   revision: string | null;
 };
 
@@ -38,6 +40,7 @@ type CustomizationValues = Pick<EditorValues,
 
 type SerializableProfile = Omit<EditorValues, keyof CustomizationValues> & Partial<CustomizationValues> & {
   id: string;
+  selectedSkills?: Array<{ id: string; name: string }>;
   publicationStatus: "published" | "unpublished";
   createdAt: string;
   updatedAt: string;
@@ -117,9 +120,10 @@ function toEditorValues(profile: SerializableProfile | null): EditorValues {
 
 export function ProfileEditor({
   initialProfile,
-  vocabulary,
+  vocabulary: initialVocabulary,
   githubIdentity,
 }: ProfileEditorProps) {
+  const [vocabulary, setVocabulary] = useState(initialVocabulary);
   const [profileId, setProfileId] = useState(initialProfile?.id ?? null);
   const [values, setValues] = useState<EditorValues>(() => toEditorValues(initialProfile));
   const [lastSavedValues, setLastSavedValues] = useState<EditorValues>(() =>
@@ -167,6 +171,7 @@ export function ProfileEditor({
         setErrors(body.error?.details ?? []);
         throw new Error(body.error?.message || "Your profile could not be saved.");
       }
+      setVocabulary(v => ({ ...v, skills: [...new Map([...v.skills, ...(body.profile?.selectedSkills ?? [])].map(s => [s.id, s])).values()] }));
       const savedValues = toEditorValues(body.profile);
       setProfileId(body.profile.id);
       setPublicationStatus(body.profile.publicationStatus);
@@ -211,6 +216,7 @@ export function ProfileEditor({
         setErrors(body.error?.details ?? []);
         throw new Error(body.error?.message || "Publication could not be changed.");
       }
+      setVocabulary(v => ({ ...v, skills: [...new Map([...v.skills, ...(body.profile?.selectedSkills ?? [])].map(s => [s.id, s])).values()] }));
       const savedValues = toEditorValues(body.profile);
       setValues(savedValues);
       setLastSavedValues(savedValues);
@@ -226,15 +232,6 @@ export function ProfileEditor({
     } finally {
       setSaving(false);
     }
-  }
-
-  function toggleSkill(skillId: string, checked: boolean) {
-    setValues((current) => ({
-      ...current,
-      skillIds: checked
-        ? [...current.skillIds, skillId]
-        : current.skillIds.filter((value) => value !== skillId),
-    }));
   }
 
   function toggleAvailability(
@@ -381,23 +378,11 @@ export function ProfileEditor({
         </div>
       </EditorSection>
 
-      <EditorSection index="04" title="Capabilities" description="Choose from the same standardized vocabulary used by talent discovery.">
+      <EditorSection index="04" title="Capabilities" description="Search skills used by talent discovery or add your own.">
         <fieldset className={styles.choiceFieldset}>
-          <legend>Standardized skills</legend>
-          <div className={styles.choiceGrid}>
-            {vocabulary.skills.map((skill) => (
-              <label key={skill.id} className={styles.choice}>
-                <input
-                  type="checkbox"
-                  checked={values.skillIds.includes(skill.id)}
-                  onChange={(event) => toggleSkill(skill.id, event.target.checked)}
-                />
-                <span>{skill.name}</span>
-              </label>
-            ))}
-          </div>
+          <legend>Skills vocabulary</legend>
+          <SkillPicker options={vocabulary.skills} value={values.skillIds} customIds onChange={skillIds => setValues({ ...values, skillIds })} />
           <FieldError field="skillIds" errors={errors} />
-          <p className={styles.hint}>Missing skills can be proposed in a later workflow; they are not added automatically.</p>
         </fieldset>
       </EditorSection>
 
@@ -626,30 +611,26 @@ function MaintainedEntries({
 }: {
   field: "education" | "experience";
   title: string;
-  values: string[];
+  values: BackgroundEntry[];
   errors: Array<{ field: string; message: string }>;
-  onChange: (values: string[]) => void;
+  onChange: (values: BackgroundEntry[]) => void;
 }) {
   return (
     <fieldset className={styles.entryFieldset}>
       <legend>{title}</legend>
-      {values.map((value, index) => (
-        <div className={styles.entryRow} key={`${field}-${index}`}>
+      {values.map((value, index) => {
+        const entry = structuredEntry(value);
+        const update = (field: keyof typeof entry, text: string) => onChange(values.map((v, i) => i === index ? { ...entry, [field]: text } : v));
+        return <div className={styles.entryRow} key={`${field}-${index}`}>
           <label htmlFor={`${field}-${index}`}>{title} entry {index + 1}</label>
-          <textarea
-            id={`${field}-${index}`}
-            maxLength={500}
-            rows={3}
-            value={value}
-            onChange={(event) => onChange(values.map((entry, entryIndex) =>
-              entryIndex === index ? event.target.value : entry))}
-          />
-          <button type="button" onClick={() => onChange(values.filter((_, entryIndex) => entryIndex !== index))}>
-            Remove
-          </button>
-        </div>
-      ))}
-      <button type="button" className={styles.secondaryButton} onClick={() => onChange([...values, ""])}>
+          {([ ["title", "Title / role"], ["organisation", "Organisation"], ["location", "Location (optional)"], ["start", "Start month"], ["end", "End month"] ] as const).map(([key, label]) => <label key={key}>{label}<input type={key === "start" || key === "end" ? "month" : "text"} value={entry[key] === "Present" ? "" : entry[key]} disabled={key === "end" && entry.end === "Present"} maxLength={140} onChange={e => update(key, e.target.value)} /></label>)}
+          <label><input type="checkbox" checked={entry.end === "Present"} onChange={e => update("end", e.target.checked ? "Present" : "")} />Present</label>
+          <textarea id={`${field}-${index}`} maxLength={4000} rows={4} value={entry.description} onChange={e => update("description", e.target.value)} />
+          <small>Start a line with - or &bull; for a bullet.</small>
+          <button type="button" onClick={() => onChange(values.filter((_, i) => i !== index))}>Remove</button>
+        </div>;
+      })}
+      <button type="button" className={styles.secondaryButton} disabled={values.length >= (field === "education" ? 10 : 15)} onClick={() => onChange([...values, structuredEntry("")])}>
         Add {title.toLowerCase()}
       </button>
       <FieldError field={field} errors={errors} />

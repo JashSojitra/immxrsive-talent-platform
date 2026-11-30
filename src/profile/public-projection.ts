@@ -1,3 +1,5 @@
+import { featuredIn } from "@/updates/featured-in";
+import { backgroundEntry } from "@/profile/background";
 import { withoutPublicContacts, publicContactSafeUrl } from "@/lib/public-contact";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { queryFeaturedProjectRows, queryStructuredProjectAssets, publicAssets } from "@/projects/public-evidence";
@@ -76,13 +78,13 @@ export async function querySelfServiceProfileProjection(
           .orderBy(asc(studentProfileLinks.displayOrder))
       : Promise.resolve([]),
     profile.showEducation
-      ? db.select({ description: studentProfileEducation.description })
+      ? db.select({ title: studentProfileEducation.title, organisation: studentProfileEducation.organisation, location: studentProfileEducation.location, start: studentProfileEducation.start, end: studentProfileEducation.end, description: studentProfileEducation.description })
           .from(studentProfileEducation)
           .where(eq(studentProfileEducation.profileId, profile.id))
           .orderBy(asc(studentProfileEducation.displayOrder))
       : Promise.resolve([]),
     profile.showExperience
-      ? db.select({ description: studentProfileExperience.description })
+      ? db.select({ title: studentProfileExperience.title, organisation: studentProfileExperience.organisation, location: studentProfileExperience.location, start: studentProfileExperience.start, end: studentProfileExperience.end, description: studentProfileExperience.description })
           .from(studentProfileExperience)
           .where(eq(studentProfileExperience.profileId, profile.id))
           .orderBy(asc(studentProfileExperience.displayOrder))
@@ -91,10 +93,11 @@ export async function querySelfServiceProfileProjection(
 
   const projectRows = await queryFeaturedProjectRows(db, [profile.id]);
   const ids = projectRows.map(project => project.id);
-  const [projectAssets, technologies, curatedCredits] = await Promise.all([
+  const [projectAssets, technologies, curatedCredits, featuredArticles] = await Promise.all([
     queryStructuredProjectAssets(db, ids),
     ids.length ? db.select({ projectId: projectTechnologies.projectId, name: projectTechnologies.technologyName }).from(projectTechnologies).where(inArray(projectTechnologies.projectId, ids)).orderBy(projectTechnologies.displayOrder) : Promise.resolve([]),
     queryCuratedCredits(db, profile.id),
+    requirePublished ? featuredIn(db, profile.id) : Promise.resolve([]),
   ]);
   return withoutPublicContacts({
     id: profile.id,
@@ -107,6 +110,7 @@ export async function querySelfServiceProfileProjection(
     skills: skillRows.map(({ name }) => name),
     projects: projectRows.map(project => ({ id: project.id, title: project.title, description: project.description, domain: project.domain, role: project.role, technologies: technologies.filter(t => t.projectId === project.id).map(t => t.name), links: publicAssets(projectAssets, project.id) })),
     curatedCredits,
+    featuredIn: featuredArticles,
     presentationPreset: profile.presentationPreset as PublicStudentProfile["presentationPreset"],
     heroMedia: profile.heroMedia as PublicStudentProfile["heroMedia"],
     sectionOrder: profile.sectionOrder,
@@ -118,10 +122,10 @@ export async function querySelfServiceProfileProjection(
       : {}),
     ...(profile.showProfessionalLinks ? { links: linkRows.filter(link => link.type !== "linkedin" && publicContactSafeUrl(link.url)) } : {}),
     ...(profile.showEducation
-      ? { education: educationRows.map(({ description }) => description) }
+      ? { education: educationRows.map(backgroundEntry) }
       : {}),
     ...(profile.showExperience
-      ? { experience: experienceRows.map(({ description }) => description) }
+      ? { experience: experienceRows.map(backgroundEntry) }
       : {}),
   });
 }

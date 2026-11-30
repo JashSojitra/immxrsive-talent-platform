@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { articleSlug, categories, categoryLabel, emptyArticle, type ArticleInput } from "./policy";
 import { Markdown } from "./Markdown";
+import { StudentTags, StudentLookup } from "./StudentTags";
 import { MediaUpload } from "./MediaUpload";
 import styles from "./updates.module.css";
 export type ArticleRecord = ArticleInput & { id: string; version: number; status: string; studentApprovedAt: string | null; studentNote: string; hasFeaturedPersonEmail?: boolean; consentRecordedAt?: Date | null };
 function editorContent(record: ArticleRecord): ArticleInput {
-  return Object.fromEntries(Object.keys(emptyArticle).map(key => [key, record[key as keyof ArticleInput]])) as ArticleInput;
+  return Object.fromEntries(Object.keys(emptyArticle).map(key => [key, record[key as keyof ArticleInput] ?? emptyArticle[key as keyof ArticleInput]])) as ArticleInput;
 }
 
 export function ArticleEditor({ initial, canEdit = true }: { initial?: ArticleRecord; canEdit?: boolean }) {
@@ -30,16 +31,19 @@ export function ArticleEditor({ initial, canEdit = true }: { initial?: ArticleRe
   return <><p role="status">{message || `Status: ${record?.status ?? "new draft"}`}</p>{record?.studentNote && <p>Student feedback: {record.studentNote}</p>}<div className={styles.editor}><fieldset className={styles.form} disabled={!canEdit || busy}><legend>Post details</legend>
     <label>Title<input value={content.title} maxLength={200} onChange={e => { field("title", e.target.value); if (!manualSlug) field("slug", articleSlug(e.target.value)); }} /></label>
     <label>Slug<input value={content.slug} onChange={e => { setManualSlug(true); field("slug", e.target.value); }} /></label>
-    <label>Category<select value={content.category} onChange={e => field("category", e.target.value as ArticleInput["category"])}>{categories.map(c => <option key={c} value={c}>{categoryLabel[c]}</option>)}</select></label>
+    <label>Category<select value={content.category} onChange={e => setContent(c => ({ ...c, category: e.target.value as ArticleInput["category"], taggedStudents: [] }))}>{categories.map(c => <option key={c} value={c}>{categoryLabel[c]}</option>)}</select></label>
+    <p>Student highlight &rarr; Stories House. News/Event &rarr; Newsstand (tag students to add it to their book too).</p>
+    {content.category !== "student_success" && <StudentTags value={content.taggedStudents} onChange={tags => field("taggedStudents", tags)} />}
     <label>Excerpt (up to 200 characters)<input value={content.excerpt} maxLength={200} onChange={e => field("excerpt", e.target.value)} /></label>
     <label>Author display name<input value={content.authorDisplayName} maxLength={160} onChange={e => field("authorDisplayName", e.target.value)} /></label>
     {content.category === "student_success" && <>
       <label><input type="checkbox" checked={offline} onChange={e => {
         setOffline(e.target.checked);
         if (e.target.checked) field("studentProfileId", null);
-        else setContent(previous => ({ ...previous, featuredPersonName: "", featuredPersonRole: "", featuredPersonMediaId: null, featuredPersonEmail: null, consentSource: "" }));
+        else setContent(previous => ({ ...previous, featuredPersonId: null, featuredPersonName: "", featuredPersonRole: "", featuredPersonMediaId: null, featuredPersonEmail: null, consentSource: "" }));
       }} /> Student not on the platform yet</label>
       {offline ? <>
+        <StudentLookup onPerson={p => setContent(c => ({ ...c, featuredPersonId: p.id, featuredPersonName: p.name, featuredPersonRole: p.role, featuredPersonMediaId: p.mediaId, featuredPersonEmail: undefined }))} />
         <label>Student name<input value={content.featuredPersonName} maxLength={120} onChange={e => field("featuredPersonName", e.target.value)} /></label>
         <label>One-line role<input value={content.featuredPersonRole} maxLength={140} onChange={e => field("featuredPersonRole", e.target.value)} /></label>
         <MediaUpload kind="featured_person" onUpload={id => field("featuredPersonMediaId", id)} />

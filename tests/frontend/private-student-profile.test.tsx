@@ -41,7 +41,7 @@ describe("private student profile editor", () => {
     await user.type(screen.getByLabelText("Professional headline"), "XR developer");
     await user.type(screen.getByLabelText("Biography"), "Accessible simulations");
     await user.type(screen.getByLabelText("Public location"), "Sault Ste. Marie, ON");
-    await user.click(screen.getByRole("checkbox", { name: "Unity" }));
+    await user.type(screen.getByRole("combobox", { name: "Skills" }), "Unity{Enter}");
     await user.click(screen.getByRole("checkbox", { name: "Internship" }));
     const save = screen.getByRole("button", { name: "Create private draft" });
     save.focus();

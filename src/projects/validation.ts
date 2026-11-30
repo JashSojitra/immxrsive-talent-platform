@@ -1,3 +1,4 @@
+import { canonicalSkill } from "@/skills/vocabulary";
 import { z } from "zod";
 import { DISPLAY_MODES, safeEvidenceUrl } from "./evidence-url";
 import { PROJECT_MEDIA_KINDS } from "@/db/schema";
@@ -25,7 +26,7 @@ export const projectDraftSchema = z.object({
   title: z.string().trim().min(1).max(160), description: z.string().trim().max(2000),
   domain: z.string().trim().min(1).max(120), projectDate: z.iso.date().nullable().default(null),
   projectStatus: z.enum(["in_progress", "completed", "on_hold"]).default("in_progress"),
-  technologies: z.array(z.string().trim().min(1).max(80)).max(40).default([]),
+  technologies: z.array(z.string().trim().min(1).max(80).transform(canonicalSkill)).max(40).default([]),
   repositories: z.array(z.object({ url: repositoryUrl }).strict()).max(20).default([]),
   links: z.array(z.object({ label: z.string().trim().min(1).max(120), url: publicProjectUrl }).strict()).max(20).default([]),
   media: z.array(z.object({

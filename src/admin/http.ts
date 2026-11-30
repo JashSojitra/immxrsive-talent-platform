@@ -1,3 +1,5 @@
+import { staffPeople } from "@/updates/people";
+import { adminSkills, changeSkill } from "./skills";
 import { githubRepository } from "@/projects/repository-url";
 import { z } from "zod";
 import { requireAuthenticatedRequestUser } from "@/auth/server";
@@ -7,7 +9,7 @@ import { readBody, errorResponse } from "@/projects/http";
 import { GitHubImportError } from "@/projects/github-import";
 import { adminGitHubSuggestions } from "./github";
 import { accessList, adminActivity, adminCommand, adminCreate, adminDetail, adminDuplicates, adminIdentity, adminList, adminProfileLookup, changeAccess, lockStaff, setProjectShowcase } from "./service";
-type Operation = "list" | "create" | "detail" | "command" | "import" | "activity" | "access" | "identity" | "duplicates" | "profiles" | "showcase";
+type Operation = "people" | "skills" | "list" | "create" | "detail" | "command" | "import" | "activity" | "access" | "identity" | "duplicates" | "profiles" | "showcase";
 export function createAdminHandler(deps: { authorize: (r: Request) => Promise<{ id: string }>; database: () => Database; origin?: string; fetcher?: typeof fetch }) {
   return async (request: Request, operation: Operation, id?: string) => {
     const headers = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
@@ -15,7 +17,9 @@ export function createAdminHandler(deps: { authorize: (r: Request) => Promise<{ 
       const actor = (await deps.authorize(request)).id; const db = deps.database();
       let result: unknown;
       if (request.method === "GET") {
-        if (operation === "list") result = await adminList(db, actor, true);
+        if (operation === "people") result = await staffPeople(db, actor);
+        else if (operation === "skills") result = await adminSkills(db, actor);
+        else if (operation === "list") result = await adminList(db, actor, true);
         else if (operation === "detail") result = await adminDetail(db, actor, id!);
         else if (operation === "activity") result = await adminActivity(db, actor);
         else if (operation === "access") result = await accessList(db, actor);
@@ -24,7 +28,8 @@ export function createAdminHandler(deps: { authorize: (r: Request) => Promise<{ 
         else return Response.json({ error: { message: "Method not allowed" } }, { status: 405, headers });
       } else if (request.method === "POST") {
         const raw = await readBody(request, deps.origin);
-        if (operation === "create") result = await adminCreate(db, actor, z.object({ content: z.unknown() }).strict().parse(raw).content);
+        if (operation === "skills") result = await changeSkill(db, actor, raw);
+        else if (operation === "create") result = await adminCreate(db, actor, z.object({ content: z.unknown() }).strict().parse(raw).content);
         else if (operation === "command") result = await adminCommand(db, actor, id!, raw);
         else if (operation === "showcase") result = await setProjectShowcase(db, actor, id!, raw);
         else if (operation === "access") result = await changeAccess(db, actor, raw);
