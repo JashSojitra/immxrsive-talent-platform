@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import {
@@ -101,9 +101,15 @@ export async function importLegacyExport(
       .map(row => [key(row.entityType, row.legacyId), row]));
     const pending: (typeof legacyIdentityMap.$inferInsert)[] = [];
     const internalId = (entity: Entity, id: string) => mappings.get(key(entity, id))?.internalId ?? randomUUID();
-    const studentIds = new Map(studentRows.map(row => [row.legacy_id, internalId("students", row.legacy_id)]));
+    const originalStudentIds = new Map(studentRows.map(row => [row.legacy_id, internalId("students", row.legacy_id)]));
+    const originalCompanyIds = new Map(companyRows.map(row => [row.legacy_id, internalId("companies", row.legacy_id)]));
+    const mergedStudents = new Map((await tx.select({ id: students.id, survivor: students.mergedIntoId }).from(students)
+      .where(isNotNull(students.mergedIntoId))).map(row => [row.id, row.survivor]));
+    const mergedCompanies = new Map((await tx.select({ id: partnerCompanies.id, survivor: partnerCompanies.mergedIntoId })
+      .from(partnerCompanies).where(isNotNull(partnerCompanies.mergedIntoId))).map(row => [row.id, row.survivor]));
+    const studentIds = new Map([...originalStudentIds].map(([legacyId, id]) => [legacyId, mergedStudents.get(id) ?? id]));
     const projectIds = new Map(projectRows.map(row => [row.legacy_id, internalId("projects", row.legacy_id)]));
-    const companyIds = new Map(companyRows.map(row => [row.legacy_id, internalId("companies", row.legacy_id)]));
+    const companyIds = new Map([...originalCompanyIds].map(([legacyId, id]) => [legacyId, mergedCompanies.get(id) ?? id]));
     const projectTargets = [...projectIds.values()];
     if (projectTargets.length) {
       const currentProjects = await tx.select({ id: projects.id, origin: projects.origin }).from(projects)
@@ -136,7 +142,11 @@ export async function importLegacyExport(
       retired: boolean;
     }> = [];
     for (const row of studentRows) {
-      const id = studentIds.get(row.legacy_id)!;
+      const id = originalStudentIds.get(row.legacy_id)!;
+      if (mergedStudents.has(id)) {
+        counts.students.skipped++;
+        continue;
+      }
       const student: FixtureData["students"][number] = {
         id, name: redactPublicContact(row.name), headline: redactPublicContact(row.headline),
         program: redactPublicContact(row.program), status: row.status,
@@ -158,20 +168,24 @@ export async function importLegacyExport(
       const id = projectIds.get(row.legacy_id);
       if (!id) continue;
       const seen = new Set<string>();
-      const contributors = row.contributors.flatMap(({ student_legacy_id, role }) => {
-        const student_id = studentIds.get(student_legacy_id);
-        if (!student_id) {
+      const roles = new Map<string, Set<string>>();
+      for (const { student_legacy_id, role } of row.contributors) {
+        const studentId = studentIds.get(student_legacy_id);
+        if (!studentId) {
           broken_references.push({ project_legacy_id: row.legacy_id, student_legacy_id });
           conflicts.add(key("projects", row.legacy_id));
-          return [];
+          continue;
         }
-        if (seen.has(student_id)) {
+        if (seen.has(student_legacy_id)) {
           issue("projects", row.legacy_id, "duplicate_contributor", student_legacy_id);
-          return [];
+          continue;
         }
-        seen.add(student_id);
-        return [{ student_id, role: redactPublicContact(role) }];
-      });
+        seen.add(student_legacy_id);
+        const studentRoles = roles.get(studentId) ?? new Set<string>();
+        studentRoles.add(redactPublicContact(role));
+        roles.set(studentId, studentRoles);
+      }
+      const contributors = [...roles].map(([student_id, studentRoles]) => ({ student_id, role: [...studentRoles].join(" / ") }));
       const project = {
         id, title: redactPublicContact(row.title), description: redactPublicContact(row.description),
         domain: redactPublicContact(row.domain), contributors,
@@ -203,7 +217,7 @@ export async function importLegacyExport(
 
     const domains = new Map<string, string>();
     for (const row of companyRows) {
-      const id = companyIds.get(row.legacy_id)!;
+      const id = originalCompanyIds.get(row.legacy_id)!;
       const website = row.domain && /^[a-z0-9.-]+$/i.test(row.domain)
         ? companyWebsiteUrl(`https://${row.domain}`) : null;
       if (row.domain && !website) issue("companies", row.legacy_id, "invalid_company_domain");
@@ -215,6 +229,10 @@ export async function importLegacyExport(
           ? "company_duplicate_candidate" : "invalid_duplicate_reference", target || undefined);
       }
       if (domain && !matchingDomain) domains.set(domain, row.legacy_id);
+      if (mergedCompanies.has(id)) {
+        counts.companies.skipped++;
+        continue;
+      }
       const content = {
         name: redactPublicContact(row.name), website: website ?? "", description: redactPublicContact(row.description),
         sector: redactPublicContact(row.sector), location: redactPublicContact(row.location),
