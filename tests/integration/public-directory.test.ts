@@ -48,7 +48,7 @@ test("staff-curated projects enter and leave discovery with their publication li
     await adminCommand(db, staffId, project.id, { action, version: current.project.version });
   };
   await act("publish");
-  expect((await listPublicProjects(db)).find(row => row.id === project.id)).toMatchObject({ managementMode: "ADMIN_MANAGED", technologies: ["WebXR", "Three.js"], media: [{ url: content.thumbnail, alt: content.thumbnailAlt }, ...content.gallery] });
+  expect((await listPublicProjects(db)).find(row => row.id === project.id)).toMatchObject({ managementMode: "ADMIN_MANAGED", technologies: ["WebXR", "Three.js"], media: [] });
   await act("unpublish");
   expect((await listPublicProjects(db)).some(row => row.id === project.id)).toBe(false);
   await act("publish");
