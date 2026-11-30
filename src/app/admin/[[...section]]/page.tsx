@@ -1,3 +1,6 @@
+import { MaintainerRecovery, MergeDuplicates } from "@/admin/RecoveryControls";
+import { mergeChoices } from "@/admin/record-merge";
+import { recoveryProjects } from "@/admin/maintainer-recovery";
 import { StaffLifecycleControl } from "@/profile/LifecycleControls";
 import { searchLifecycleProfiles } from "@/profile/lifecycle";
 import { ClaimForm } from "@/claims/Forms";
@@ -37,6 +40,16 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
   try { identity = await adminIdentity(db, user.id); }
   catch (e) { if (!(e instanceof ProjectError) || e.status !== 403) throw e; return <AdminShell title="Administrator access required" role="no staff role"><p>Your signed-in account has no administrator access. Ask a platform super administrator to grant an appropriate role using your internal account ID.</p><p>Internal account ID: <code>{user.id}</code></p><Link href="/student/dashboard">Return to your account</Link></AdminShell>; }
   const shell = (title: string, children: React.ReactNode) => <AdminShell title={title} role={identity.role}>{children}</AdminShell>;
+  if (section.join("/") === "merge-duplicates") {
+    return shell("Merge duplicates", canManage(identity.role)
+      ? <MergeDuplicates choices={await mergeChoices(db, user.id)} />
+      : <p>XR administrator or platform super administrator access is required.</p>);
+  }
+  if (section.join("/") === "maintainer-recovery") {
+    return shell("Project maintainer recovery", canManage(identity.role)
+      ? <MaintainerRecovery projects={await recoveryProjects(db, user.id)} />
+      : <p>XR administrator or platform super administrator access is required.</p>);
+  }
   if (section.join("/") === "profiles") {
     if (!canManage(identity.role)) return shell("Portfolio lifecycle", <p>XR administrator or platform super administrator access is required.</p>);
     const { q } = await searchParams;

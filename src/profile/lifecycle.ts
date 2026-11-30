@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, ilike, sql } from "drizzle-orm";
+import { and, eq, ilike, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { escapeLike, lockStaff } from "@/admin/service";
 import type { Database } from "@/db/client";
@@ -30,7 +30,7 @@ export async function changeOwnedLifecycle(db: Database, userId: string, command
       ? await tx.select({
           id: students.id, availabilityState: students.availabilityState,
           retiredAt: students.retiredAt, publicationStatus: students.profileStatus,
-        }).from(students).where(eq(students.id, ownedLegacy.id)).for("update")
+        }).from(students).where(and(eq(students.id, ownedLegacy.id), isNull(students.mergedIntoId))).for("update")
       : await tx.select({
           id: studentProfiles.id, availabilityState: studentProfiles.availabilityState,
           retiredAt: studentProfiles.retiredAt, publicationStatus: studentProfiles.publicationStatus,
@@ -91,7 +91,7 @@ export async function changeStaffLifecycle(db: Database, actor: string, command:
           ? sql`${students.retiredWithPublicCredit} OR ${students.profileStatus} = 'published'` : false,
         profileStatus: "unpublished",
         publicationManagedLocally: true,
-      }).where(and(eq(students.id, command.id),
+      }).where(and(eq(students.id, command.id), isNull(students.mergedIntoId),
         retirement ? sql`${students.retiredAt} IS NULL` : sql`${students.retiredAt} IS NOT NULL`,
       )).returning({ id: students.id });
       if (result) return;
@@ -118,7 +118,7 @@ export async function searchLifecycleProfiles(db: Database, actor: string, query
     const legacy = await tx.select({
       id: students.id, name: students.name, retiredAt: students.retiredAt,
       publicationStatus: students.profileStatus,
-    }).from(students).where(ilike(students.name, pattern)).orderBy(students.name, students.id).limit(20);
+    }).from(students).where(and(ilike(students.name, pattern), isNull(students.mergedIntoId))).orderBy(students.name, students.id).limit(20);
     const selfService = await tx.select({
       id: studentProfiles.id, name: authUsers.name, retiredAt: studentProfiles.retiredAt,
       publicationStatus: studentProfiles.publicationStatus,
