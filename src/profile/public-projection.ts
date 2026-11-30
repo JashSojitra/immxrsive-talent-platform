@@ -3,7 +3,7 @@ import { backgroundEntry } from "@/profile/background";
 import { publicAvailabilityState } from "@/profile/availability";
 import { withoutPublicContacts, publicContactSafeUrl } from "@/lib/public-contact";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { queryFeaturedProjectRows, queryStructuredProjectAssets, publicAssets } from "@/projects/public-evidence";
+import { queryFeaturedProjectRows, queryProfileProjectAssets, publicAssets } from "@/projects/public-evidence";
 import { queryCuratedCredits } from "@/admin/public";
 
 import type { Database } from "@/db/client";
@@ -99,7 +99,7 @@ export async function querySelfServiceProfileProjection(
   const projectRows = await queryFeaturedProjectRows(db, [profile.id]);
   const ids = projectRows.map(project => project.id);
   const [projectAssets, technologies, curatedCredits, featuredArticles] = await Promise.all([
-    queryStructuredProjectAssets(db, ids),
+    queryProfileProjectAssets(db, ids),
     ids.length ? db.select({ projectId: projectTechnologies.projectId, name: projectTechnologies.technologyName }).from(projectTechnologies).where(inArray(projectTechnologies.projectId, ids)).orderBy(projectTechnologies.displayOrder) : Promise.resolve([]),
     queryCuratedCredits(db, profile.id),
     requirePublished ? featuredIn(db, profile.id) : Promise.resolve([]),

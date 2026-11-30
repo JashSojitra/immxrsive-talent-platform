@@ -16,6 +16,7 @@ export function AdminNavigation({ role }: { role: string }) {
     { href: "/admin/demo-trust", label: "Demo player access" },
     { href: "/admin/skills", label: "Skills" },
     { href: "/admin/activity", label: "Activity & audit" },
+    { href: "/admin/diagnostics", label: "Diagnostics" },
     { href: "/admin/settings", label: "Settings" },
     ...(role === "platform_super_admin" ? [{ href: "/admin/settings/access", label: "Staff access" }] : []),
   ];

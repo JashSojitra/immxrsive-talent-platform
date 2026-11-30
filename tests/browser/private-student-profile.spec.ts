@@ -1,3 +1,4 @@
+import { expectFocusRing, pressControl, tabTo, typeAt } from "./keyboard";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
@@ -71,26 +72,37 @@ test("verified student creates and returns to a private profile draft", async ({
 
     await page.goto("/student/profile/edit");
     await expect(page.getByRole("heading", { name: "Shape your professional profile." })).toBeVisible();
-    await page.getByLabel("Professional headline").fill("Browser-only private XR profile");
-    await page.getByLabel("Biography").fill("A private profile draft created by the browser suite.");
-    await page.getByRole("textbox", { name: "Public location", exact: true })
-      .fill("Sault Ste. Marie, ON");
-    await page.getByLabel("Program").fill("Computer Science");
-    await page.getByLabel("Student status").selectOption("current");
-    await page.getByRole("combobox", { name: "Skills", exact: true }).fill("Unity");
-    await page.getByRole("combobox", { name: "Skills", exact: true }).press("Enter");
-    await page.getByRole("checkbox", { name: "Internship" }).check();
-    const create = page.getByRole("button", { name: "Create private draft" });
-    await create.focus();
+    const headline = page.getByLabel("Professional headline");
+    await typeAt(page, headline, "Browser-only private XR profile");
+    await expectFocusRing(headline);
+    await typeAt(page, page.getByRole("textbox", { name: "Public location", exact: true }), "Sault Ste. Marie, ON");
+    await typeAt(page, page.getByLabel("Program"), "Computer Science");
+    await tabTo(page, page.getByLabel("Student status"));
+    await page.keyboard.press("c");
+    await expect(page.getByLabel("Student status")).toHaveValue("current");
+    await typeAt(page, page.getByLabel("Biography"), "A private profile draft created by the browser suite.");
+    await typeAt(page, page.getByRole("combobox", { name: "Skills", exact: true }), "Unity");
     await page.keyboard.press("Enter");
+    await pressControl(page, page.getByRole("checkbox", { name: "Internship" }), "Space");
+    await pressControl(page, page.getByRole("button", { name: "Create private draft" }));
     await expect(page.getByText("Private draft saved.")).toBeVisible();
 
     await page.reload();
     await expect(page.getByLabel("Professional headline"))
       .toHaveValue("Browser-only private XR profile");
-    await page.getByLabel("Professional headline").fill("Browser private XR profile updated");
-    await page.getByRole("button", { name: "Save changes" }).click();
+    await typeAt(page, page.getByLabel("Professional headline"), "Browser private XR profile updated");
+    await pressControl(page, page.getByRole("button", { name: "Save changes" }));
     await expect(page.getByText("Private draft saved.")).toBeVisible();
+
+    const linkedIn = page.getByLabel("LinkedIn URL (staff only)");
+    await typeAt(page, linkedIn, "http://linkedin.com/in/synthetic-fixture");
+    await pressControl(page, page.getByRole("button", { name: "Save changes" }));
+    await expect(linkedIn).toHaveAttribute("aria-invalid", "true");
+    await expect(linkedIn).toHaveAccessibleDescription("Enter a complete HTTPS URL.");
+    await typeAt(page, linkedIn, "");
+    await expect(linkedIn).toHaveValue("");
+    await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    await page.reload();
 
     await page.getByLabel("PDF resume").setInputFiles(
       "data/fixtures/r2/resume_clean_single_column.pdf",
@@ -154,10 +166,10 @@ test("verified student creates and returns to a private profile draft", async ({
       description: "This request must not be accepted for an unpublished profile.",
     } });
     expect(rejectedInquiry.status()).toBe(404);
-    await page.getByRole("link", { name: "Return to editor" }).click();
+    await pressControl(page, page.getByRole("link", { name: "Return to editor" }));
 
     page.once("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "Publish profile" }).click();
+    await pressControl(page, page.getByRole("button", { name: "Publish profile" }));
     await expect(page.getByText("Profile published. It is now available in public discovery."))
       .toBeVisible();
     const publishedSearch = await page.request.get(
@@ -166,7 +178,11 @@ test("verified student creates and returns to a private profile draft", async ({
     expect(await publishedSearch.json()).toMatchObject({
       items: [expect.objectContaining({ id: publicId })], count: 1,
     });
-    await page.goto(`/students/${publicId}`);
+    await page.goto("/talent");
+    await typeAt(page, page.getByRole("searchbox", { name: "Search talent", exact: true }), '"Browser private XR profile updated"');
+    await pressControl(page, page.getByRole("button", { name: "Submit talent search" }));
+    await pressControl(page, page.getByRole("link", { name: "View Browser Profile Student's profile" }));
+    await expect(page).toHaveURL(`/students/${publicId}`);
     await expect(page.locator("main#profile-content")).toHaveAttribute("data-preset", "editorial");
     await expect(page.locator('[data-media="contours"]')).toBeAttached();
     await expect(page.getByRole("heading", { name: "Browser Profile Student", exact: true }))
@@ -174,7 +190,7 @@ test("verified student creates and returns to a private profile draft", async ({
     await expect(page.getByRole("link", { name: /employer inquiry for browser profile student/i }))
       .toHaveAttribute("href", `/inquiry/student/${publicId}`);
     await expect(page.getByText(/No public projects are connected/)).toBeVisible();
-    await page.getByRole("link", { name: /employer inquiry for browser profile student/i }).click();
+    await pressControl(page, page.getByRole("link", { name: /employer inquiry for browser profile student/i }));
     await expect(page.getByRole("heading", {
       level: 1, name: "Browser Profile Student", exact: true,
     })).toBeVisible();
@@ -199,13 +215,13 @@ test("verified student creates and returns to a private profile draft", async ({
     }).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
-    await page.getByLabel(/company name/i).fill("Browser Employer");
-    await page.getByLabel(/contact name/i).fill("Browser Contact");
-    await page.getByLabel(/contact email/i).fill("employer@example.test");
-    await page.getByLabel(/inquiry description/i).fill("We would like to discuss this student's XR work and an internship opportunity.");
+    await typeAt(page, page.getByLabel(/company name/i), "Browser Employer");
+    await typeAt(page, page.getByLabel(/contact name/i), "Browser Contact");
+    await typeAt(page, page.getByLabel(/contact email/i), "employer@example.test");
+    await typeAt(page, page.getByLabel(/inquiry description/i), "We would like to discuss this student's XR work and an internship opportunity.");
     const submitted = page.waitForResponse((response) =>
       response.url().endsWith("/api/v1/inquiries") && response.request().method() === "POST");
-    await page.getByRole("button", { name: /submit inquiry/i }).click();
+    await pressControl(page, page.getByRole("button", { name: /submit inquiry/i }));
     const response = await submitted;
     expect(response.status()).toBe(201);
     const confirmation = await response.json() as { id: string };

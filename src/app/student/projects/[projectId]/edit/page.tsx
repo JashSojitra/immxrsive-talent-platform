@@ -1,4 +1,6 @@
 import { getTechnologyVocabulary } from "@/skills/service";
+import { DemoAvailabilityEditor } from "@/components/project-editor/DemoAvailabilityEditor";
+import { queryDemoAvailability } from "@/projects/demo-presentation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireVerifiedStudent } from "@/auth/server";
@@ -16,5 +18,5 @@ export default async function EditProjectPage({ params }: { params: Promise<{ pr
     data = await getProjectEditorData({ db, actorUserId: user.id, projectId });
   } catch (error) { if (error instanceof ProjectError && [403, 404].includes(error.status)) notFound(); throw error; }
   const [roles, vocabulary] = await Promise.all([getProjectRoles(db), getTechnologyVocabulary(db)]);
-  return <ProjectWorkspace title="Shape the evidence." intro="Maintain the shared project story. Save your changes, preview the result, and choose when it becomes public."><p><Link href={`/student/projects/${projectId}/team`}>Contribution &amp; team</Link></p><ProjectEditor initialData={data} roles={roles} vocabulary={vocabulary} /></ProjectWorkspace>;
+  return <ProjectWorkspace title="Shape the evidence." intro="Maintain the shared project story. Save your changes, preview the result, and choose when it becomes public."><p><Link href={`/student/projects/${projectId}/team`}>Contribution &amp; team</Link></p><ProjectEditor initialData={data} roles={roles} vocabulary={vocabulary} /><DemoAvailabilityEditor projectId={projectId} initial={await queryDemoAvailability(db, projectId)} /></ProjectWorkspace>;
 }

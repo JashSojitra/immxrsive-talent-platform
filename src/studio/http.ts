@@ -1,3 +1,4 @@
+import { reportApiResponse } from "@/lib/diagnostics";
 import { requireAuthenticatedRequestUser } from "@/auth/server";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { errorResponse, readBody } from "@/projects/http";
@@ -11,5 +12,5 @@ export async function handleStudio(request: Request, projectId?: string) {
         : await studioCommand(db, user.id, projectId, await readBody(request, process.env.BETTER_AUTH_URL ? new URL(process.env.BETTER_AUTH_URL).origin : undefined))
       : await studioList(db, user.id, true);
     return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
-  } catch (error) { return errorResponse(error); }
+  } catch (error) { return reportApiResponse(projectId ? "/api/studio/[projectId]" : "/api/studio", error, errorResponse(error)); }
 }

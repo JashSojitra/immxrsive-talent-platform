@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, test } from "vitest";
 
 const booksMigration = readFileSync("drizzle/20261129195824_student_story_books.sql", "utf8");
+const diagnosticsMigration = readFileSync("drizzle/20261130181057_demo_availability_diagnostics.sql", "utf8");
 const assignmentMigration = readFileSync("drizzle/0015_purple_hiroim.sql", "utf8");
 const demoMigration = readFileSync("drizzle/20261128225046_project_demo_embeds.sql", "utf8");
 const updatesMigration = readFileSync("drizzle/0014_special_alex_power.sql", "utf8");
@@ -99,6 +100,9 @@ describe("database Data API hardening", () => {
       finalReleaseTables.push(...tables);
     }
     expect([...finalReleaseTables, ...bookTables, ...demoTables,...assignmentTables, ...updatesTables, ...partnerTables, ...historical, ...protectedTables(sharedMigration), ...protectedTables(joinMigration), ...protectedTables(studioMigration), ...adminTables].sort()).toEqual(expected);
+    expect(diagnosticsMigration).toContain('ALTER TABLE "operational_diagnostics" ENABLE ROW LEVEL SECURITY');
+    expect(diagnosticsMigration).toContain("REVOKE ALL PRIVILEGES ON TABLE public.operational_diagnostics");
+    expect(diagnosticsMigration).not.toMatch(/CREATE POLICY|GRANT .* TO (anon|authenticated)/);
     expect(studioMigration).toMatch(/ENABLE ROW LEVEL SECURITY/);
     expect(studioMigration).toMatch(/REVOKE ALL PRIVILEGES ON TABLE/);
     expect(studioMigration).not.toMatch(/CREATE POLICY|GRANT .* TO (anon|authenticated)/);

@@ -6,6 +6,12 @@ import { searchLifecycleProfiles } from "@/profile/lifecycle";
 import { ClaimForm } from "@/claims/Forms";
 import { listStaffClaims } from "@/claims/service";
 import { LegacyImportPanel } from "@/admin/LegacyImportPanel";
+import { eq } from "drizzle-orm";
+import { projects } from "@/db/schema";
+import { DemoAvailabilityEditor } from "@/components/project-editor/DemoAvailabilityEditor";
+import { queryDemoAvailability, queryDemoPresentation } from "@/projects/demo-presentation";
+import { hideRetiredDemo } from "@/db/queries/project-detail";
+import { recentDiagnostics } from "@/lib/diagnostics";
 import { approvedInstitutionalDomains } from "@/verification/config";
 import { staffArticles } from "@/updates/service";
 import { ArticleEditor } from "@/updates/Editor";
@@ -87,6 +93,23 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
       ? <LegacyImportPanel />
       : <p>XR administrator or platform super administrator access is required.</p>);
   }
+  if (section.join("/") === "diagnostics") {
+    const entries = await recentDiagnostics(db, user.id);
+    return shell("Diagnostics", <>
+      <p>Up to 100 recent failures from the last 30 days.</p>
+      {entries.length ? <ul>{entries.map(entry => <li className={styles.card} key={entry.requestId}>
+        <h2>{entry.integration}</h2>
+        <p>{entry.message} <strong>{entry.errorClass}</strong></p>
+        <p><code>{entry.route}</code></p>
+        <p><time dateTime={entry.createdAt.toISOString()}>{entry.createdAt.toISOString()}</time> · Request <code>{entry.requestId}</code></p>
+      </li>)}</ul> : <p>No recent diagnostic entries.</p>}
+    </>);
+  }
+  if (section[0] === "demo-availability" && section.length === 2 && canManage(identity.role)) {
+    const [project] = await db.select({ id: projects.id, title: projects.title }).from(projects).where(eq(projects.id, section[1]));
+    if (!project) notFound();
+    return shell(project.title, <DemoAvailabilityEditor projectId={project.id} initial={await queryDemoAvailability(db, project.id)} />);
+  }
   if (section.join("/") === "partners") return shell("Partnerships & review tasks", <PartnerStaff data={await staffQueue(db,user.id)} />);
   if (section[0] === "updates") {
     const rows = await staffArticles(db, user.id);
@@ -106,8 +129,12 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
     if (section.length > 3 || section[2] && !["edit", "preview", "demo"].includes(section[2])) notFound();
     let detail;
     try { detail = await adminDetail(db, user.id, section[1]); } catch (e) { if (e instanceof ProjectError && e.status === 404) notFound(); throw e; }
-    if (section[2] === "preview") return <ProjectDetailView project={{ ...projectPresentation(detail.project.id, detail.detail.content), screenshots: detail.screenshots }} preview />;
-    return shell(detail.project.title, <><AdminEditor vocabulary={await getTechnologyVocabulary(db)} approvedDomains={[...approvedInstitutionalDomains()]} creditStatuses={detail.creditStatuses} initial={detail.detail.content} record={{ id: detail.project.id, version: detail.project.version, lifecycle: detail.detail.lifecycle }} role={detail.role} focusDemo={section[2] === "demo"} /><h2>Project activity</h2><EventList events={detail.events} /></>);
+    if (section[2] === "preview") {
+      const { liveUrl } = detail.detail.content;
+      const demo = await queryDemoPresentation(db, detail.project.id, liveUrl ? [{ type: "playable", url: liveUrl }] : []);
+      return <ProjectDetailView project={hideRetiredDemo({ ...projectPresentation(detail.project.id, detail.detail.content), screenshots: detail.screenshots, demo })} preview />;
+    }
+    return shell(detail.project.title, <><AdminEditor vocabulary={await getTechnologyVocabulary(db)} approvedDomains={[...approvedInstitutionalDomains()]} creditStatuses={detail.creditStatuses} initial={detail.detail.content} record={{ id: detail.project.id, version: detail.project.version, lifecycle: detail.detail.lifecycle }} role={detail.role} focusDemo={section[2] === "demo"} />{canManage(detail.role) && <DemoAvailabilityEditor projectId={detail.project.id} initial={await queryDemoAvailability(db, detail.project.id)} />}<h2>Project activity</h2><EventList events={detail.events} /></>);
   }
   if (section.join("/") === "activity") return shell("Activity ledger", <><p>The latest 100 staff actions, with reasons and saved revisions for traceability.</p><EventList events={await adminActivity(db, user.id)} /></>);
   if (section.join("/") === "reviews") {

@@ -1,3 +1,4 @@
+import { expectFocusRing, pressControl, typeAt } from "./keyboard";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
@@ -94,9 +95,10 @@ for (const width of [1280,768]) test(`R4 student requests require independent st
    else expect(await publicBefore.text()).not.toContain(`/partners/${company.id}`);
    await rp.goto(`${origin}/admin/partners`);
    const card=rp.locator(`#${kind} article`).filter({has:rp.getByRole("heading",{name:title,exact:true})});
-   await card.getByLabel("Decision note").fill("Evidence independently reviewed by synthetic staff");
+   await typeAt(rp, card.getByLabel("Decision note"), "Evidence independently reviewed by synthetic staff");
+   await expectFocusRing(card.getByLabel("Decision note"));
    const decided=rp.waitForResponse(r=>r.url().endsWith("/api/admin/partners/decisions")&&r.request().method()==="POST");
-   await card.getByRole("button",{name:"Record staff decision"}).click();expect((await decided).status()).toBe(200);
+   await pressControl(rp, card.getByRole("button",{name:"Record staff decision"}));expect((await decided).status()).toBe(200);
    await expect(card).toHaveCount(0);
    expect(await rp.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
    await sp.reload();await expect(sp.getByRole("heading",{name:`${kind} — approved`,exact:true})).toBeVisible();

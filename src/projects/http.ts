@@ -1,3 +1,4 @@
+import { reportApiResponse } from "@/lib/diagnostics";
 import { z } from "zod";
 import { requireVerifiedRequestStudent, AuthenticationRequiredError, AffiliationVerificationRequiredError } from "@/auth/server";
 import type { Database } from "@/db/client";
@@ -61,7 +62,7 @@ export function createProjectHandlers(deps: Dependencies) {
       if (action === "edit") await updateProject({ ...ctx, projectId: projectId!, ...editSchema.parse(body) });
       else await setProjectPublication({ ...ctx, projectId: projectId!, ...publicationSchema.parse(body) });
       return Response.json(await getProjectEditorData({ ...ctx, projectId: projectId! }), { headers });
-    } catch (error) { return errorResponse(error); }
+    } catch (error) { return reportApiResponse(action === "publication" ? "/api/v1/student/projects/[projectId]/publication" : projectId ? "/api/v1/student/projects/[projectId]" : "/api/v1/student/projects", error, errorResponse(error)); }
   }
   return {
     list: (request: Request) => handle(request, "list"),
