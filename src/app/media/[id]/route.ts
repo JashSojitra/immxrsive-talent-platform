@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { getRuntimeDatabase } from "@/db/runtime";
@@ -40,8 +41,22 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       catch { return new Response(null, { status: 404, headers: { "Cache-Control": "private, no-store" } }); }
     }
   }
-  const etag = `"${m.sha256}"`;
-  const headers = { "Content-Type": m.mime, ETag: etag, "Cache-Control": (m.kind === "project_screenshot" || m.kind === "featured_person") ? (screenshotPublic || storyPhotoPublic) ? "public, max-age=0, must-revalidate" : "private, no-store" : "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" };
+  const thumbnail = new URL(request.url).searchParams.get("variant") === "directory";
+  if (thumbnail && m.kind !== "avatar" && m.kind !== "project_screenshot") {
+    return new Response(null, { status: 404 });
+  }
+  const etag = `"${m.sha256}${thumbnail ? "-directory-v1" : ""}"`;
+  const headers = { "Content-Type": thumbnail ? "image/webp" : m.mime, ETag: etag, "Cache-Control": (m.kind === "project_screenshot" || m.kind === "featured_person") ? (screenshotPublic || storyPhotoPublic) ? "public, max-age=0, must-revalidate" : "private, no-store" : "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" };
   if (request.headers.get("if-none-match")?.split(",").map(v => v.trim().replace(/^W\//, "")).includes(etag)) return new Response(null, { status: 304, headers });
+  if (thumbnail) {
+    try {
+      const size = m.kind === "avatar" ? 128 : 640;
+      const bytes = await sharp(m.bytes, { limitInputPixels: 40_000_000, animated: false }).rotate()
+        .resize(size, size, { fit: "inside", withoutEnlargement: true }).webp({ quality: 75 }).toBuffer();
+      return new Response(new Uint8Array(bytes), { headers: { ...headers, "Content-Length": String(bytes.length) } });
+    } catch {
+      return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+    }
+  }
   return new Response(new Uint8Array(m.bytes), { headers: { ...headers, "Content-Length": String(m.byteSize) } });
 }

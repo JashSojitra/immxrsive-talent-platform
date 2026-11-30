@@ -1,4 +1,5 @@
 import { availabilityStates, type AvailabilityState } from "@/profile/availability";
+import { parseDirectoryPage } from "@/lib/directory-pagination";
 import { z } from "zod";
 
 import type { ApiErrorDetail } from "@/lib/api-errors";
@@ -21,6 +22,7 @@ const availabilitySchema = z.enum(TALENT_AVAILABILITY_VALUES);
 const statusSchema = z.enum(TALENT_STATUS_VALUES);
 
 export interface TalentQuery {
+  page?: number;
   availabilityState?: AvailabilityState[];
   q: string;
   searchGroups: string[][];
@@ -131,7 +133,9 @@ export function parseTalentQuery(
     throw new TalentQueryValidationError(details);
   }
 
+  const page = parseDirectoryPage(searchParams.get("page"));
   return {
+    ...(page > 1 ? { page } : {}),
     q,
     ...(availabilityState.length ? { availabilityState } : {}),
     searchGroups,
