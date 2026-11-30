@@ -45,7 +45,7 @@ test("screenshots reuse WebP/metadata stripping, require alt text, and become pu
   expect((await listPublicProjects(db)).some(p2 => p2.id === p.id)).toBe(false);
   await setProjectPublication({ db, actorUserId: owner, projectId: p.id, version: p.version, published: true });
   expect((await queryPublicProject(db, p.id))?.screenshots?.[0]).toMatchObject({ altText: "A test-only project screenshot", caption: "Fixture caption" });
-  expect((await listPublicProjects(db)).find(p2 => p2.id === p.id)?.media[0].url).toBe(result.screenshots[0].url);
+  expect((await listPublicProjects(db)).find(p2 => p2.id === p.id)?.media[0].url).toBe(`${result.screenshots[0].url}?variant=directory`);
   state.actor = ""; expect((await getBytes()).status).toBe(200);
   await setProjectPublication({ db, actorUserId: owner, projectId: p.id, version: p.version + 1, published: false });
   expect((await getBytes()).status).toBe(404); state.actor = owner;
