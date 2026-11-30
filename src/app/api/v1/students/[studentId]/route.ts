@@ -1,3 +1,4 @@
+import { recordApiFailure } from "@/lib/diagnostics";
 import { queryPublicStudentProfile } from "@/db/queries/student-profile";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { apiErrorResponse } from "@/lib/api-errors";
@@ -20,8 +21,8 @@ export async function GET(_request: Request, { params }: RouteContext) {
     return Response.json(profile, {
       headers: { "Cache-Control": "no-store" },
     });
-  } catch {
-    console.error("Unable to load the public student profile.");
+  } catch (error) {
+    await recordApiFailure("/api/v1/students/[studentId]", error);
     return apiErrorResponse(
       500,
       "INTERNAL_ERROR",

@@ -1,3 +1,4 @@
+import { recordApiFailure } from "@/lib/diagnostics";
 import { queryPublicProject } from "@/db/queries/project-detail";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { apiErrorResponse } from "@/lib/api-errors";
@@ -16,8 +17,8 @@ export async function GET(_request: Request, { params }: RouteContext) {
     return Response.json(project, {
       headers: { "Cache-Control": "no-store" },
     });
-  } catch {
-    console.error("Unable to load the public project.");
+  } catch (error) {
+    await recordApiFailure("/api/v1/projects/[projectId]", error);
     return apiErrorResponse(
       500,
       "INTERNAL_ERROR",

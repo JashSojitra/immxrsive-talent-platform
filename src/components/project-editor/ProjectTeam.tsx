@@ -23,11 +23,22 @@ export function ProjectTeam({ initialData }: { initialData: ProjectTeamData }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Array<{ field: string; message: string }>>([]);
   const [notice, setNotice] = useState("");
   const [conflict, setConflict] = useState(false);
   const working = useRef(false); const feedback = useRef<HTMLDivElement>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
   const own = data.members.find(m => m.id === data.ownMembershipId);
+  const roleControl = useRef<HTMLSelectElement>(null);
+  const wasPending = useRef(own?.state === "pending");
+  useEffect(() => {
+    if (wasPending.current && own?.state === "accepted") roleControl.current?.focus();
+    wasPending.current = own?.state === "pending";
+  }, [own?.state]);
+  function contributionErrorProps(field: string) {
+    const invalid = fieldErrors.some(issue => issue.field === `contribution.${field}`);
+    return { "aria-invalid": invalid || undefined, "aria-describedby": invalid ? "team-field-errors" : undefined };
+  }
   const [joinRoles, setJoinRoles] = useState<Record<string, string>>({});
   const root = `/api/v1/student/projects/${data.project.id}`;
   useEffect(() => { if (error) feedback.current?.focus(); }, [error]);
@@ -44,11 +55,15 @@ export function ProjectTeam({ initialData }: { initialData: ProjectTeamData }) {
   }
   async function run(path: string, body: unknown, message: string, reset = false, method = "POST") {
     if (working.current) return;
-    working.current = true; setBusy(true); setError(""); setNotice(""); setConflict(false);
+    working.current = true; setBusy(true); setError(""); setFieldErrors([]); setNotice(""); setConflict(false);
     try {
       const response = await fetch(`/api/v1/student/${path}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const result = await response.json();
-      if (!response.ok) { setConflict(response.status === 409); throw new Error(result.error?.message ?? "The change could not be saved."); }
+      if (!response.ok) {
+        setConflict(response.status === 409);
+        setFieldErrors(result.error?.details ?? []);
+        throw new Error(result.error?.message ?? "The change could not be saved.");
+      }
       await refresh(reset); setNotice(message);
     } catch (e) { setError(e instanceof Error ? e.message : "The change could not be saved. Your input is still here."); }
     finally { working.current = false; setBusy(false); }
@@ -56,7 +71,7 @@ export function ProjectTeam({ initialData }: { initialData: ProjectTeamData }) {
   async function reload() {
     if (!window.confirm("Load the latest project team? Unsaved personal changes will be replaced.")) return;
     setBusy(true);
-    try { await refresh(true); setConflict(false); setError(""); setNotice("Latest project team loaded."); }
+    try { await refresh(true); setConflict(false); setError(""); setFieldErrors([]); setNotice("Latest project team loaded."); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not reload."); }
     finally { setBusy(false); }
   }
@@ -77,7 +92,7 @@ export function ProjectTeam({ initialData }: { initialData: ProjectTeamData }) {
         {data.project.publicationStatus === "published" ? <Link href={`/projects/${data.project.id}`}>View public project</Link> : <span>Private draft</span>}
         <Link href="/student/project-invitations">Invitations &amp; shared projects</Link></div>
     </div>
-    {error ? <div className={styles.feedback} role="alert" aria-labelledby="team-error-title" tabIndex={-1} ref={feedback}><h2 id="team-error-title">Team change not saved</h2><p>{error}</p><p>Your entered information has been kept.</p>{conflict ? <button disabled={busy} onClick={reload}>Load latest project team</button> : null}</div> : null}
+    {error ? <div className={styles.feedback} role="alert" aria-labelledby="team-error-title" tabIndex={-1} ref={feedback}><h2 id="team-error-title">Team change not saved</h2><p>{error}</p>{fieldErrors.length > 0 && <ul id="team-field-errors">{fieldErrors.map((issue, index) => <li key={index}>{issue.message}</li>)}</ul>}<p>Your entered information has been kept.</p>{conflict ? <button disabled={busy} onClick={reload}>Load latest project team</button> : null}</div> : null}
     <p role="status" aria-label="Team feedback" className={styles.success}>{notice}</p>
     {own?.state === "pending" ? <section className={styles.section} aria-labelledby="invitation-title"><p className={`ui-eyebrow ${styles.eyebrow}`}>A place on the team</p><h2 id="invitation-title">Your invitation.</h2>
       <p>Proposed role: <strong>{data.roles.find(r => r.id === own.proposedRoleId)?.name}</strong></p>
@@ -89,11 +104,11 @@ export function ProjectTeam({ initialData }: { initialData: ProjectTeamData }) {
     {own?.state === "accepted" && own.contribution ? <form className={styles.section} onSubmit={e => { e.preventDefault(); void run(`project-memberships/${own.id}/contribution`, { version: own.contribution!.version, contribution: draft }, "Personal contribution saved.", true, "PATCH"); }}>
       <p className={`ui-eyebrow ${styles.eyebrow}`}>Your work, in your words</p><h2>Your contribution.</h2><p>Only you can change this statement, role and visibility. Project technologies do not become your personal skills.</p>
       {own.restoredAt ? <p>Your preserved relationship has been restored.</p> : null}
-      <label htmlFor="personal-role">Your standardized role</label><select id="personal-role" value={draft.roleId} onChange={e => setDraft({ ...draft, roleId: e.target.value })}>{data.roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
-      <label htmlFor="personal-statement">Your contribution statement / role description (optional)</label><textarea id="personal-statement" maxLength={3000} value={draft.statement} onChange={e => setDraft({ ...draft, statement: e.target.value })} />
-      <label className={styles.choice}><input type="checkbox" checked={draft.featured} onChange={e => setDraft({ ...draft, featured: e.target.checked })} />Feature this project in my portfolio</label>
+      <label htmlFor="personal-role">Your standardized role</label><select id="personal-role" ref={roleControl} {...contributionErrorProps("roleId")} value={draft.roleId} onChange={e => setDraft({ ...draft, roleId: e.target.value })}>{data.roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+      <label htmlFor="personal-statement">Your contribution statement / role description (optional)</label><textarea id="personal-statement" {...contributionErrorProps("statement")} maxLength={3000} value={draft.statement} onChange={e => setDraft({ ...draft, statement: e.target.value })} />
+      <label className={styles.choice}><input type="checkbox" {...contributionErrorProps("featured")} checked={draft.featured} onChange={e => setDraft({ ...draft, featured: e.target.checked })} />Feature this project in my portfolio</label>
       <small>Hiding portfolio evidence keeps your accepted relationship and the other contributors&apos; portfolios intact.</small>
-      <label className={styles.choice}><input type="checkbox" checked={draft.publicVisible} onChange={e => setDraft({ ...draft, publicVisible: e.target.checked })} />Allow my public project attribution</label>
+      <label className={styles.choice}><input type="checkbox" {...contributionErrorProps("publicVisible")} checked={draft.publicVisible} onChange={e => setDraft({ ...draft, publicVisible: e.target.checked })} />Allow my public project attribution</label>
       <small>Turning attribution off also hides this evidence from your portfolio. An unpublished profile is always private.</small>
       <div className={styles.actions}><button className={styles.primary} disabled={busy || !dirty} type="submit">Save my contribution</button>{dirty ? <span>You have unsaved personal changes.</span> : null}</div>
     </form> : null}

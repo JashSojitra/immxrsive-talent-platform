@@ -28,10 +28,10 @@ export async function staffQueue(db: Database, actor: string) {
   return { role, imports, companies: companyRows, requests: requestRows.map(r => ({...r, contributors: team.filter(t => t.projectId === r.project.id)})), collaborations: await tx.select().from(collaborations), projects: await tx.select({id:projects.id,title:projects.title}).from(projects), profiles: await tx.select({id:studentProfiles.id,name:authUsers.name}).from(studentProfiles).innerJoin(authUsers,eq(authUsers.id,studentProfiles.ownerUserId)).where(eq(studentProfiles.publicationStatus,"published")), events: await tx.select().from(events).orderBy(desc(events.createdAt)).limit(100) };
  });
 }
-export async function importProposal(db: Database, actor: string, sourceUrl: string) {
+export async function importProposal(db: Database, actor: string, sourceUrl: string, onFailure?: (error: unknown) => Promise<unknown>) {
  await db.transaction(tx => lockStaff(tx,actor,true));
  let proposal = null; let error = "";
- try { proposal = companySchema.parse(parseCompanyHtml(await fetchCompanyHtml(sourceUrl),sourceUrl)); } catch { error = "Import unavailable. Your manual draft is unchanged. Complete the form manually."; }
+ try { proposal = companySchema.parse(parseCompanyHtml(await fetchCompanyHtml(sourceUrl),sourceUrl)); } catch (cause) { await onFailure?.(cause); error = "Import unavailable. Your manual draft is unchanged. Complete the form manually."; }
  const timestamp = new Date().toISOString();
  return db.transaction(async tx => {
   await lockStaff(tx,actor,true);

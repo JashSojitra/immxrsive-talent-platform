@@ -15,10 +15,31 @@ export function PartnerStaff({data}:{data:Queue}) {
  const [duplicates,setDuplicates] = useState<Queue["companies"]>([]); const [ack,setAck] = useState(false);
  const [proposalEventId,setProposalEventId] = useState<string|undefined>();
  const [proposal,setProposal] = useState<CompanyContent|null>(null); const [provenance,setProvenance] = useState("");
+ const [decisionError, setDecisionError] = useState<{ id: string; fields: string[]; message: string } | null>(null);
+ function decisionErrorProps(id: string, field: string) {
+  const invalid = decisionError?.id === id && decisionError.fields.includes(field);
+  return { "aria-invalid": invalid || undefined, "aria-describedby": invalid ? `decision-error-${id}` : undefined };
+ }
  const editable = data.role === "xr_admin" || data.role === "platform_super_admin";
- async function send(action:string,body:unknown) {
+ async function send(action:string,body:unknown,decisionId?:string) {
   setBusy(true); setMessage("");
-  try { const r = await fetch(`/api/admin/partners/${action}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); const result = await r.json(); if(!r.ok) throw new Error([result.error?.message ?? "Operation failed",...(result.error?.details??[]).map((d:{field:string;message:string})=>`${d.field}: ${d.message}`)].join(" ")); return result; }
+  setDecisionError(null);
+  try {
+   const r = await fetch(`/api/admin/partners/${action}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+   const result = await r.json();
+   if (!r.ok) {
+    const details: Array<{field:string; message:string}> = result.error?.details ?? [];
+    const message = [result.error?.message ?? "Operation failed", ...details.map(detail => detail.message)].join(" ");
+    if (decisionId) {
+     const fields = details.map(detail => detail.field);
+     if (["COMPANY_REQUIRED", "COMPANY_UNAVAILABLE"].includes(result.error?.code)) fields.push("companyId");
+     setDecisionError({ id: decisionId, fields, message });
+     return null;
+    }
+    throw new Error(message);
+   }
+   return result;
+  }
   catch(e) { setMessage(e instanceof Error ? e.message : "Operation failed. Your edits remain available."); return null; } finally {setBusy(false);}
  }
  async function save(status:"draft"|"published") {
@@ -33,9 +54,10 @@ export function PartnerStaff({data}:{data:Queue}) {
   {["verification","association"].map(kind=><section id={kind} key={kind}><h2>{kind === "verification" ? "Project verification" : "Company association"} review queue</h2>
    {!data.requests.some(r=>r.request.kind===kind&&r.request.status==="pending")&&<p>No pending requests.</p>}
    {data.requests.filter(r=>r.request.kind===kind&&r.request.status==="pending").map(({request:r,project:p,contributors})=><article className={styles.card} key={r.id}><h3>{p.title}</h3><p>{p.description}</p><p>Maintainer account: {p.maintainerUserId}</p><p>Contributors: {contributors.map(t=>`${t.name} (${t.state})`).join(", ")||"No account contributors recorded"}</p><p>{r.note}</p>{r.evidence&&<a href={r.evidence} target="_blank" rel="noopener noreferrer">Open evidence</a>}<p>Suggested company: {r.suggestedCompany || data.companies.find(c=>c.id===r.companyId)?.content.name || "None"}</p>
-    {editable&&<form className={styles.form} onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const result=await send("decisions",{id:r.id,status:f.get("decision"),note:f.get("note"),companyId:f.get("companyId")||null});if(result)window.location.reload();}}>
-     {kind==="association"&&<label>Approved company<select name="companyId" defaultValue={r.companyId??""}><option value="">Select published company</option>{data.companies.filter(c=>c.status==="published").map(c=><option key={c.id} value={c.id}>{c.content.name}</option>)}</select></label>}
-     <label>Decision note<textarea name="note" required maxLength={4000}/></label><label>Decision<select name="decision"><option value="approved">Approve</option><option value="rejected">Reject</option></select></label><button disabled={busy}>Record staff decision</button>
+    {editable&&<form className={styles.form} onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const result=await send("decisions",{id:r.id,status:f.get("decision"),note:f.get("note"),companyId:f.get("companyId")||null},r.id);if(result)window.location.reload();}}>
+     {kind==="association"&&<label>Approved company<select name="companyId" {...decisionErrorProps(r.id,"companyId")} defaultValue={r.companyId??""}><option value="">Select published company</option>{data.companies.filter(c=>c.status==="published").map(c=><option key={c.id} value={c.id}>{c.content.name}</option>)}</select></label>}
+     <label>Decision note<textarea name="note" {...decisionErrorProps(r.id,"note")} required maxLength={4000}/></label><label>Decision<select name="decision" {...decisionErrorProps(r.id,"status")}><option value="approved">Approve</option><option value="rejected">Reject</option></select></label><button disabled={busy}>Record staff decision</button>
+     {decisionError?.id === r.id && <p role="alert" id={`decision-error-${r.id}`}>{decisionError.message}</p>}
     </form>}
    </article>)}
   </section>)}

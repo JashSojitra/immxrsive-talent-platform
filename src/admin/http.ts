@@ -1,3 +1,4 @@
+import { recordApiFailure, recordGitHubFailure } from "@/lib/diagnostics";
 import { githubRepository } from "@/projects/repository-url";
 import { z } from "zod";
 import { requireAuthenticatedRequestUser } from "@/auth/server";
@@ -8,6 +9,13 @@ import { GitHubImportError } from "@/projects/github-import";
 import { adminGitHubSuggestions } from "./github";
 import { accessList, adminActivity, adminCommand, adminCreate, adminDetail, adminDuplicates, adminIdentity, adminList, adminProfileLookup, changeAccess, lockStaff, setProjectShowcase } from "./service";
 type Operation = "list" | "create" | "detail" | "command" | "import" | "activity" | "access" | "identity" | "duplicates" | "profiles" | "showcase";
+const adminRoutes: Record<Operation, string> = {
+  list: "/api/admin/projects", create: "/api/admin/projects",
+  detail: "/api/admin/projects/[projectId]", command: "/api/admin/projects/[projectId]",
+  import: "/api/admin/imports/github", activity: "/api/admin/activity", access: "/api/admin/access",
+  identity: "/api/admin/identity", duplicates: "/api/admin/duplicates", profiles: "/api/admin/profiles",
+  showcase: "/api/admin/projects/[projectId]/showcase",
+};
 export function createAdminHandler(deps: { authorize: (r: Request) => Promise<{ id: string }>; database: () => Database; origin?: string; fetcher?: typeof fetch }) {
   return async (request: Request, operation: Operation, id?: string) => {
     const headers = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
@@ -44,6 +52,11 @@ export function createAdminHandler(deps: { authorize: (r: Request) => Promise<{ 
       return Response.json(result, { status: operation === "create" ? 201 : 200, headers });
     } catch (error) {
       const response = error instanceof GitHubImportError ? Response.json({ error: { code: error.code, message: error.message } }, { status: error.status }) : errorResponse(error);
+      if (error instanceof GitHubImportError) {
+        const requestId = await recordGitHubFailure("/api/admin/imports/github", error);
+        if (requestId) response.headers.set("X-Request-Id", requestId);
+      }
+      else if (response.status >= 500) await recordApiFailure(adminRoutes[operation], error, operation === "import" ? "github" : "api");
       for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);
       return response;
     }

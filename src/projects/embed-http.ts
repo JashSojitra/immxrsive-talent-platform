@@ -1,3 +1,4 @@
+import { recordApiFailure } from "@/lib/diagnostics";
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -43,15 +44,21 @@ export function createEmbedHandlers(deps: Deps) {
       }
       const appOrigin = origin(request);
       const result = await (deps.check ?? checkEmbed)(body.url, appOrigin);
+      const reason = result.outcome === "refused" ? "embedRefused"
+        : result.outcome !== "error" ? null
+        : result.problem === "unreachable" ? "embedUnreachable"
+        : result.problem === "http-error" ? "embedHttpError"
+        : result.problem === "too-many-redirects" ? "embedRedirects" : "embedRejected";
+      if (reason) await recordApiFailure("/api/v1/embed-check", null, "demo-embed", reason);
       return Response.json({ ...result, tier: demoTier(body.url, trusted, appOrigin) }, { headers });
-    } catch (error) { const response = errorResponse(error); for (const [k, v] of Object.entries(headers)) response.headers.set(k, v); return response; }
+    } catch (error) { const response = errorResponse(error); if (response.status >= 500) await recordApiFailure("/api/v1/embed-check", error, "demo-embed"); for (const [k, v] of Object.entries(headers)) response.headers.set(k, v); return response; }
   }
   async function trust(request: Request) {
     try {
       const actor = (await deps.authorize(request)).id;
       const result = await setDemoTrust(deps.database(), actor, await readBody(request, deps.origin), origin(request), lockStaff);
       return Response.json(result, { headers });
-    } catch (error) { const response = errorResponse(error); for (const [k, v] of Object.entries(headers)) response.headers.set(k, v); return response; }
+    } catch (error) { const response = errorResponse(error); if (response.status >= 500) await recordApiFailure("/api/admin/demo-trust", error, "demo-embed"); for (const [k, v] of Object.entries(headers)) response.headers.set(k, v); return response; }
   }
   return { check, trust };
 }

@@ -56,6 +56,22 @@ describe("visitor-initiated isolated project experience", () => {
     const { container } = render(<ProjectDemo title="Project" assets={[{type,url,label:"Evidence"}]} />);
     expect(screen.queryByRole("button", { name: /Play Demo/ })).not.toBeInTheDocument(); expect(container.querySelector("iframe")).toBeNull();
   });
+  test.each([
+    ["unavailable", "This demo is currently unavailable.", null],
+    ["archived", "This build has been archived.", null],
+    ["replaced", "This build has been replaced.", null],
+    ["replaced", "This build has been replaced.", "https://example.com/replacement"],
+  ] as const)("retains fallback evidence for a %s build", (availability, message, replacementUrl) => {
+    const { container } = render(<ProjectDemo title="Project" assets={assets}
+      demo={{ displayMode: "embed", trusted: true, availability, replacementUrl }} />);
+    expect(screen.getByText(message, { exact: false })).toBeVisible();
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Play Demo/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Open Externally/ })).not.toBeInTheDocument();
+    expect(screen.getByAltText("A diagram of the prototype")).toBeVisible();
+    if (replacementUrl) expect(screen.getByRole("link", { name: /Open replacement build/ })).toHaveAttribute("href", replacementUrl);
+    else expect(screen.queryByRole("link", { name: /Open replacement build/ })).not.toBeInTheDocument();
+  });
   test("unsafe legacy media cannot become links or embedded content", () => {
     const { container } = render(<ProjectDemo title="Project" assets={[{type:"playable",url:"javascript:alert(1)",label:"Unsafe"},{type:"fallback_image",url:"http://127.0.0.1/a",label:"Unsafe"}]} />);
     expect(container).toBeEmptyDOMElement();

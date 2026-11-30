@@ -1,3 +1,4 @@
+import { recordApiFailure } from "@/lib/diagnostics";
 import { requireAuthenticatedRequestUser } from "@/auth/server";
 import { getRuntimeDatabase } from "@/db/runtime";
 import {
@@ -7,7 +8,7 @@ import {
 import { apiErrorResponse } from "@/lib/api-errors";
 import { getAffiliationVerificationConfig } from "@/verification/config";
 import { readVerificationJson, verificationErrorResponse } from "@/verification/http";
-import { requestAffiliationVerification } from "@/verification/service";
+import { AffiliationVerificationError, requestAffiliationVerification } from "@/verification/service";
 import { verificationRequestSchema } from "@/verification/validation";
 
 type RequestDependencies = {
@@ -31,11 +32,14 @@ export function createVerificationRequestHandler(dependencies: RequestDependenci
       }
       const mailer = dependencies.mailer();
       if (!mailer) {
-        return apiErrorResponse(
+        const requestId = await recordApiFailure("/api/v1/student/verification/request", null, "email-verification", "emailUnavailable");
+        const response = apiErrorResponse(
           503,
           "EMAIL_NOT_CONFIGURED",
           "Email delivery is not configured in this environment.",
         );
+        response.headers.set("X-Request-Id", requestId);
+        return response;
       }
       const result = await requestAffiliationVerification({
         db: dependencies.database(),
@@ -49,7 +53,12 @@ export function createVerificationRequestHandler(dependencies: RequestDependenci
         headers: { "Cache-Control": "no-store" },
       });
     } catch (error) {
-      return verificationErrorResponse(error);
+      const response = verificationErrorResponse(error);
+      const deliveryFailed = error instanceof AffiliationVerificationError && error.code === "EMAIL_DELIVERY_FAILED";
+      if (deliveryFailed || response.status >= 500) {
+        response.headers.set("X-Request-Id", await recordApiFailure("/api/v1/student/verification/request", error, "email-verification", deliveryFailed ? "emailUnavailable" : "unexpected"));
+      }
+      return response;
     }
   };
 }

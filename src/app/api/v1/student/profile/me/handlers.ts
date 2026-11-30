@@ -1,3 +1,4 @@
+import { reportApiResponse } from "@/lib/diagnostics";
 import { requireVerifiedRequestStudent } from "@/auth/server";
 import type { Database } from "@/db/client";
 import { getRuntimeDatabase } from "@/db/runtime";
@@ -33,7 +34,7 @@ export function createStudentProfileHandlers(dependencies: ProfileRouteDependenc
           headers: { "Cache-Control": "private, no-store" },
         });
       } catch (error) {
-        return studentProfileErrorResponse(error);
+        return reportApiResponse("/api/v1/student/profile/me", error, studentProfileErrorResponse(error));
       }
     },
     POST: async (request: Request) => saveProfile(request, dependencies, "create"),
@@ -74,7 +75,7 @@ async function saveProfile(
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
-    return studentProfileErrorResponse(error);
+    return reportApiResponse("/api/v1/student/profile/me", error, studentProfileErrorResponse(error));
   }
 }
 
