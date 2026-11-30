@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   customType,
   date,
@@ -59,9 +60,12 @@ export const students = pgTable(
     availabilityLastConfirmed: date("availability_last_confirmed"),
     retiredAt: timestamp("retired_at", { withTimezone: true }),
     retiredWithPublicCredit: boolean("retired_with_public_credit").default(false).notNull(),
+    mergedIntoId: text("merged_into_id").references((): AnyPgColumn => students.id),
   },
   (table) => [
     check("students_retirement_check", sql`${table.retiredAt} IS NULL OR ${table.profileStatus} = 'unpublished'`),
+    check("students_merge_check", sql`${table.mergedIntoId} IS NULL OR (${table.mergedIntoId} <> ${table.id} AND ${table.profileStatus} = 'unpublished')`),
+    index("students_merged_into_idx").on(table.mergedIntoId),
     index("students_profile_status_idx").on(table.profileStatus),
     index("students_status_idx").on(table.status),
   ],
@@ -872,10 +876,11 @@ export const partnerCompanies = pgTable("partner_companies", {
   content: jsonb("content").$type<import("@/partners/policy").CompanyContent>().notNull(),
   normalizedDomain: text("normalized_domain"),
   sources: jsonb("sources").$type<{sourceUrl:string;timestamp:string}[]>().default([]).notNull(),
-  status: text("status", { enum: ["draft", "published"] }).default("draft").notNull(),
+  status: text("status", { enum: ["draft", "published", "merged"] }).default("draft").notNull(),
+  mergedIntoId: uuid("merged_into_id").references((): AnyPgColumn => partnerCompanies.id),
   version: integer("version").default(1).notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-}, t => [index("partner_companies_domain_idx").on(t.normalizedDomain), check("partner_companies_status_check",sql`${t.status} IN ('draft','published')`), check("partner_companies_version_check",sql`${t.version} > 0`)]).enableRLS();
+}, t => [index("partner_companies_domain_idx").on(t.normalizedDomain), check("partner_companies_status_check",sql`${t.status} IN ('draft','published','merged')`), check("partner_companies_merge_check", sql`(${t.status} = 'merged') = (${t.mergedIntoId} IS NOT NULL) AND ${t.mergedIntoId} IS DISTINCT FROM ${t.id}`), index("partner_companies_merged_into_idx").on(t.mergedIntoId), check("partner_companies_version_check",sql`${t.version} > 0`)]).enableRLS();
 export const partnerCollaborations = pgTable("partner_collaborations", {
   id: uuid("id").defaultRandom().primaryKey(),
   companyId: uuid("company_id").notNull().references(() => partnerCompanies.id, { onDelete: "restrict" }),

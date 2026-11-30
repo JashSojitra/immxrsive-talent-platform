@@ -61,7 +61,7 @@ async function resolveStudentSource(db: InquiryTransaction, sourceId: string) {
     .select({ id: students.id, name: students.name })
     .from(students)
     .where(and(eq(students.id, sourceId), eq(students.profileStatus, "published")))
-    .limit(1);
+    .limit(1).for("share");
 
   if (student) return {
     ...student, url: `/students/${student.id}`,
