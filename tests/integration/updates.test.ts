@@ -12,7 +12,7 @@ import { syncSignedInCredits } from "@/admin/credit-links";
 import { confirmAffiliationVerification } from "@/verification/service";
 import { createVerificationToken, hashVerificationToken } from "@/verification/security";
 import { createContextualInquiry } from "@/db/queries/inquiry";
-import { publicArticle, publicArticles, respondToStory, saveArticle, staffArticles, studentStoriesForApproval } from "@/updates/service";
+import { publicArticle, publicArticles, respondToStory, saveArticle, staffArticles, staffStoryProfiles, studentStoriesForApproval } from "@/updates/service";
 const c=createDatabase(process.env.TEST_DATABASE_URL!);const actor=randomUUID(),owner=randomUUID(),outsider=randomUUID();let profileId:string;
 beforeAll(async()=>{
   await migrate(c.db,{migrationsFolder:"drizzle"});
@@ -22,7 +22,6 @@ beforeAll(async()=>{
 afterAll(async()=>{await c.client.end();});
 test("approval is owned, revision-bound, audited, and reset by edits",async()=>{
   const content={...emptyArticle,title:"Synthetic consent story",slug:"synthetic-consent-story",excerpt:"Test excerpt",bodyMarkdown:"Test content",authorDisplayName:"Test staff",category:"student_success" as const,studentProfileId:profileId};
-  await expect(saveArticle(c.db,actor,{action:"published",content})).rejects.toMatchObject({status:422});
   const draft=await saveArticle(c.db,actor,{action:"request_approval",content});
   expect(await publicArticles(c.db)).toHaveLength(0);expect(await studentStoriesForApproval(c.db,owner)).toHaveLength(1);expect(await studentStoriesForApproval(c.db,outsider)).toHaveLength(0);
   await expect(respondToStory(c.db,outsider,{id:draft.id,version:draft.version,approve:true,note:""})).rejects.toMatchObject({status:403});
@@ -37,10 +36,31 @@ test("approval is owned, revision-bound, audited, and reset by edits",async()=>{
   const [publicPost]=await publicArticles(c.db);expect(publicPost.slug).toBe(content.slug);expect(publicPost).not.toHaveProperty("studentNote");expect(publicPost).not.toHaveProperty("createdBy");
   await c.db.update(studentProfiles).set({publicationStatus:"unpublished"}).where(eq(studentProfiles.id,profileId));expect(await publicArticles(c.db)).toHaveLength(0);
   await c.db.update(studentProfiles).set({publicationStatus:"published"}).where(eq(studentProfiles.id,profileId));
-  await expect(saveArticle(c.db,actor,{id:draft.id,version:published.version,action:"published",content:{...content,title:"Edited copy"}})).rejects.toMatchObject({status:422});
-  const edited=await saveArticle(c.db,actor,{id:draft.id,version:published.version,action:"draft",content:{...content,title:"Edited copy"}});expect(edited.studentApprovedAt).toBeNull();
+  const edited=await saveArticle(c.db,actor,{id:draft.id,version:published.version,action:"published",content:{...content,title:"Edited copy"}});
+  expect(edited.studentApprovedAt).toBeNull();
+  expect((await publicArticle(c.db, content.slug))?.title).toBe("Edited copy");
+  expect((await studentStoriesForApproval(c.db, owner)).map(row => row.article.id)).toContain(edited.id);
+  await expect(respondToStory(c.db, owner, { id: edited.id, version: edited.version, takedown: true, note: "Please take it down." })).resolves.toEqual({ saved: true });
+  const [override] = await c.db.select().from(adminEvents).where(eq(adminEvents.action, "published_without_student_approval"));
+  expect(override).toMatchObject({ actorUserId: actor, snapshot: { articleId: edited.id, version: edited.version } });
+  await saveArticle(c.db, actor, { id: edited.id, version: edited.version + 1, action: "draft", content });
   const audit=await c.db.select().from(adminEvents);expect(audit.map(e=>e.action)).toContain("article_published");expect(audit.map(e=>e.action)).toContain("article_changes_requested");
   await expect(saveArticle(c.db,outsider,{action:"draft",content:{...content,slug:"forbidden"}})).rejects.toMatchObject({status:403});
+});
+
+test("staff can search published and unpublished profiles by name and publishing requires a public profile", async () => {
+  const [unpublished] = await c.db.insert(studentProfiles).values({ ownerUserId: outsider }).returning();
+  const results = await staffStoryProfiles(c.db, actor, { name: "synthetic UPDATES user" });
+  expect(results).toContainEqual({ id: profileId, name: "Synthetic updates user 1", status: "published" });
+  expect(results).toContainEqual({ id: unpublished.id, name: "Synthetic updates user 2", status: "unpublished" });
+  expect(JSON.stringify(results)).not.toContain("@example.test");
+  await expect(staffStoryProfiles(c.db, outsider, { name: "Synthetic" })).rejects.toMatchObject({ status: 403 });
+  const content = {
+    ...emptyArticle, category: "student_success", studentProfileId: unpublished.id,
+    title: "A linked story", slug: "an-unpublished-profile-story", excerpt: "Fixture excerpt",
+    bodyMarkdown: "Fixture body", authorDisplayName: "Fixture staff",
+  };
+  await expect(saveArticle(c.db, actor, { action: "published", content })).rejects.toThrow("The linked student must have a published profile.");
 });
 
 test("offline consent publishes, stays private, then links on verification and sign-in", async () => {
@@ -93,18 +113,20 @@ test("offline consent publishes, stays private, then links on verification and s
   await syncSignedInCredits(db, id);
   const [matchedDraft] = await db.select().from(articles).where(eq(articles.id, draft.id));
   expect(matchedDraft).toMatchObject({ studentProfileId: profile.id, consentRecordedAt: null, version: 2 });
-  await expect(saveArticle(db, actor, { id: draft.id, version: 2, action: "published", content: {
+  const publishedDraft = await saveArticle(db, actor, { id: draft.id, version: 2, action: "published", content: {
     ...content, slug: "matched-story-draft", studentProfileId: profile.id,
-  } })).rejects.toMatchObject({ status: 422 });
+  } });
+  expect(publishedDraft).toMatchObject({ status: "published", studentApprovedAt: null });
   expect((await publicArticle(db, "later-student-story"))?.student?.id).toBe(profile.id);
   const [linked] = await db.select().from(articles).where(eq(articles.id, later.id));
   expect(linked).toMatchObject({ status: "published", studentApprovedAt: null, featuredPersonEmail: null, version: 2 });
   await expect(respondToStory(db, outsider, { id: later.id, version: 2, takedown: true, note: "Take down request." })).rejects.toMatchObject({ status: 403 });
   await expect(respondToStory(db, id, { id: later.id, version: 2, takedown: true, note: "Please take down the story." })).resolves.toEqual({ saved: true });
   expect((await publicArticle(db, "later-student-story"))?.student?.id).toBe(profile.id);
-  await expect(saveArticle(db, actor, { action: "published", id: later.id, version: 3,
+  const revised = await saveArticle(db, actor, { action: "published", id: later.id, version: 3,
     content: { ...content, slug: linked.slug, title: "A changed story", studentProfileId: profile.id },
-  })).rejects.toMatchObject({ status: 422 });
+  });
+  expect(revised).toMatchObject({ status: "published", consentRecordedAt: null, studentApprovedAt: null });
   const audit = await db.select().from(adminEvents);
   expect(audit.map(event => event.action)).toEqual(expect.arrayContaining(["consent_recorded_offline", "article_profile_linked", "article_takedown_requested"]));
   expect(JSON.stringify(audit)).not.toMatch(/@algomau\.ca/i);

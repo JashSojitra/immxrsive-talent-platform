@@ -60,23 +60,29 @@ test("offline story publishing and every public application route keep student c
     await expect(page.getByText("Record the source of the student's consent.")).toBeVisible();
     await page.getByLabel("Consent source").fill("Email, Nov 10 2026");
     const upload = page.getByRole("group", { name: "Student story photo" });
+    const imageResponse = page.waitForResponse(response => response.url().endsWith("/api/media") && response.request().method() === "POST");
     await upload.locator("input[type=file]").setInputFiles({
       name: "synthetic-story-photo.png", mimeType: "image/png",
       buffer: await sharp({ create: { width: 700, height: 580, channels: 3, background: "#582c83" } }).png().toBuffer(),
     });
-    const imageResponse = page.waitForResponse(response => response.url().endsWith("/api/media") && response.request().method() === "POST");
-    await upload.getByRole("button", { name: "Upload image" }).click();
     const image = await imageResponse;
     expect(image.status()).toBe(201);
     const { id: photoId, width, height } = await image.json();
     expect([width, height]).toEqual([512, 512]);
     expect((await visitor.request.get(`${origin}/media/${photoId}`)).status()).toBe(404);
     await expect(page.getByAltText("Current story photo")).toBeVisible();
+    await page.getByRole("button", { name: "Save draft", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/updates\/[a-f0-9-]{36}$/);
+    await page.reload();
+    await expect(page.getByAltText("Current story photo")).toHaveAttribute("src", `/media/${photoId}`);
     const publishing = page.waitForResponse(response => response.url().endsWith("/api/admin/articles") && response.request().method() === "POST");
     await publish.click();
     const published = await publishing;
     expect(published.status()).toBe(200);
     expect(await published.text()).not.toContain(address);
+    await expect(page.getByRole("status").first()).toContainText("published");
+    await page.reload();
+    await expect(page.getByAltText("Current story photo")).toHaveAttribute("src", `/media/${photoId}`);
     // Simulate an older row that predates contact filtering on staff saves.
     await db.update(schema.articles).set({
       excerpt: `From coursework to real design practice. ${address}`,

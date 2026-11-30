@@ -25,15 +25,19 @@ export const articleInput = z.object({
     if (!redactPublicContact(v.consentSource).trim()) ctx.addIssue({ code: "custom", path: ["consentSource"], message: "Record the source of the student's consent." });
   }
 });
+export type StoryProfile = { id: string; name: string; status: string };
 export type ArticleInput = z.infer<typeof articleInput>;
 export const emptyArticle: ArticleInput = { title: "", slug: "", category: "news", excerpt: "", bodyMarkdown: "", coverMediaId: null, coverAlt: "", studentProfileId: null, featuredPersonName: "", featuredPersonRole: "", featuredPersonMediaId: null, featuredPersonEmail: undefined, consentSource: "", eventName: "", eventDate: null, eventLocation: "", tags: [], authorDisplayName: "" };
 export function approvalInvalidated(before: ArticleInput, after: ArticleInput) {
   return (["title", "excerpt", "bodyMarkdown", "studentProfileId", "category", "coverMediaId", "coverAlt", "featuredPersonName", "featuredPersonRole", "featuredPersonMediaId", "consentSource"] as const).some(key => before[key] !== after[key]);
 }
-export function publishIssues(content: ArticleInput, approved: boolean, profilePublished: boolean, offlineConsent = false) {
+export function publishIssues(content: ArticleInput, profilePublished: boolean, offlineConsent = false) {
   const issues: string[] = [];
   if (!content.title || !content.excerpt || !content.bodyMarkdown.trim()) issues.push("Add a title, excerpt and body before publishing.");
-  if (content.category === "student_success" && !offlineConsent && (!content.studentProfileId || !approved || !profilePublished)) issues.push("The linked student must approve this revision and have a published profile.");
+  if (content.category === "student_success") {
+    if (content.studentProfileId && !profilePublished) issues.push("The linked student must have a published profile.");
+    if (!content.studentProfileId && !offlineConsent) issues.push("Record the student's consent before publishing.");
+  }
   return issues;
 }
 export function safeImageUrl(value: string) {

@@ -9,6 +9,18 @@ import { normalizeInstitutionalEmail } from "@/verification/validation";
 import { withoutPublicContacts } from "@/lib/public-contact";
 import { hasOfflineConsent, publicArticleVisibility } from "./story-visibility";
 import { articleInput, approvalInvalidated, publishIssues } from "./policy";
+import type { StoryProfile } from "./policy";
+
+export async function staffStoryProfiles(db: Database, actor: string, query: { id: string } | { name: string }): Promise<StoryProfile[]> {
+  return db.transaction(async tx => {
+    await lockStaff(tx, actor);
+    const rows = await tx.select({ id: studentProfiles.id, name: authUsers.name, status: studentProfiles.publicationStatus })
+      .from(studentProfiles).innerJoin(authUsers, eq(authUsers.id, studentProfiles.ownerUserId))
+      .where("id" in query ? eq(studentProfiles.id, query.id) : sql`strpos(lower(${authUsers.name}), lower(${query.name})) > 0`)
+      .orderBy(authUsers.name, studentProfiles.id).limit(20);
+    return withoutPublicContacts(rows).map(profile => ({ ...profile, name: profile.name.trim() || "Unnamed student" }));
+  });
+}
 
 const { featuredPersonEmail: privateEmailColumn, ...staffArticleFields } = getTableColumns(articles);
 const staffProjection = { ...staffArticleFields, hasFeaturedPersonEmail: sql<boolean>`${privateEmailColumn} IS NOT NULL` };
@@ -50,7 +62,7 @@ export async function saveArticle(db: Database, actor: string, raw: unknown) {
     const status = c.action === "request_approval" ? "in_review" : c.action;
     if (c.action === "request_approval" && (content.category !== "student_success" || !content.studentProfileId)) fail("INVALID_APPROVAL_REQUEST", 422);
     if (status === "published") {
-      const issues = publishIssues(content, Boolean(approved), profile?.publicationStatus === "published", offline || preservedConsent);
+      const issues = publishIssues(content, profile?.publicationStatus === "published", offline || preservedConsent);
       if (issues.length) fail("PUBLICATION_VALIDATION", 422, issues.join(" "));
     }
     const now = new Date();
@@ -70,6 +82,9 @@ export async function saveArticle(db: Database, actor: string, raw: unknown) {
       : await tx.insert(articles).values({ ...values, createdBy: actor }).returning(staffProjection);
     const snapshot = { articleId: saved.id, previousStatus: before?.status ?? null, status: saved.status, version: saved.version };
     await tx.insert(adminEvents).values({ actorUserId: actor, action: `article_${c.action}`, note: "", snapshot });
+    if (status === "published" && content.category === "student_success" && content.studentProfileId && !approved && !preservedConsent) {
+      await tx.insert(adminEvents).values({ actorUserId: actor, action: "published_without_student_approval", note: "", snapshot });
+    }
     if (recordingConsent) await tx.insert(adminEvents).values({
       actorUserId: actor, action: "consent_recorded_offline", note: "",
       snapshot: { articleId: saved.id, recordedAt: now.toISOString(), version: saved.version },
