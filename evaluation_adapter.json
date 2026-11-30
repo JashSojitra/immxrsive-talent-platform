@@ -15,6 +15,22 @@
                        "expected_behavior":  "Validation matches legacy_expected_results.json. Re-import preserves IDs, shared contributor roles, private collaboration visibility and ownerless profiles."
                    },
                    {
+                       "requirement_or_scenario":  "F.08-F.09",
+                       "entry_point":  "/student/profile/claim",
+                       "method_or_action":  "Find an unclaimed profile from the student dashboard and select Claim this profile. POST /api/v1/student/profile/claims with studentId.",
+                       "role":  "Signed-in student with verified Algoma affiliation",
+                       "setup":  "Import legacy_export.json into a disposable database. Use synthetic verified accounts for both an exact legacy address (algoma.example in the fixture) and a different address. Include an unverified account and an already-owned profile.",
+                       "expected_behavior":  "Exact case-insensitive verified address match grants ownership. Different addresses and similar names or GitHub handles require staff review. Unverified and already-owned claims are rejected. No legacy email appears in the response."
+                   },
+                   {
+                       "requirement_or_scenario":  "F.10",
+                       "entry_point":  "/admin/profile-claims",
+                       "method_or_action":  "POST /api/admin/profile-claims with approve or reject, claimId and reason. To recover ownership, submit reassign with studentId, expectedOwnerUserId, targetUserId and reason.",
+                       "role":  "XR administrator or platform super administrator",
+                       "setup":  "One pending claim, one owned imported profile and a separate verified recovery account with no existing profile. The recovery account reference is shown in its student dashboard.",
+                       "expected_behavior":  "Staff can approve or reject a pending claim with a reason, or reassign ownership to the verified recovery account. Stable IDs and linked records remain intact. Actions appear at /admin/activity. No email is sent."
+                   },
+                   {
                        "requirement_or_scenario":  "R4.01-R4.03",
                        "entry_point":  "/admin",
                        "method_or_action":  "Open dashboard and follow queue counts",

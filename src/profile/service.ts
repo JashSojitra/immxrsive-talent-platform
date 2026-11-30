@@ -16,6 +16,8 @@ import {
 import type { StudentProfileDraftInput } from "@/validation/student-profile";
 import { publicProfileValidationDetails } from "@/validation/student-profile";
 
+import { getOwnedLegacyProfile, lockProfileAccount } from "./legacy-ownership";
+
 export type ProfileEditorVocabulary = {
   skills: Array<{ id: string; name: string }>;
   availability: Array<{
@@ -170,6 +172,11 @@ export async function createPrivateStudentProfile(input: {
   const createdAt = new Date();
   try {
     await input.db.transaction(async (transaction) => {
+      // Serialize profile creation with legacy ownership changes for this account.
+      await lockProfileAccount(transaction, input.ownerUserId);
+      if (await getOwnedLegacyProfile(transaction, input.ownerUserId)) {
+        throw new StudentProfileError("PROFILE_EXISTS", 409, "This student account already owns an imported profile.");
+      }
       const [profile] = await transaction.insert(studentProfiles).values({
         ownerUserId: input.ownerUserId,
         publicationStatus: "unpublished",
