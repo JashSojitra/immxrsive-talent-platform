@@ -6,6 +6,7 @@ import Link from "next/link";
 import { getInternalUserId, getStudentVerificationStatus, requireAuthenticatedUser } from "@/auth/server";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { getRuntimeDatabase } from "@/db/runtime";
+import { getOwnedLegacyProfile } from "@/profile/legacy-ownership";
 import { getPrivateStudentProfile } from "@/profile/service";
 import { listProjectRelationships } from "@/projects/service";
 import { queryCuratedCredits } from "@/admin/public";
@@ -24,6 +25,8 @@ export default async function StudentDashboardPage() {
   const verified = verification.status === "verified";
   const db = getRuntimeDatabase();
   const profile = verified ? await getPrivateStudentProfile(db, user.id) : null;
+  const legacy = verified && !profile ? await getOwnedLegacyProfile(db, user.id) : null;
+  const portfolioPublished = (profile?.publicationStatus ?? legacy?.publicationStatus) === "published";
   const relationships = profile ? await listProjectRelationships({ db, actorUserId: user.id }) : [];
   // Read-only: staff credits grant no membership, editing or ownership.
   const credits = profile ? await queryCuratedCredits(db, profile.id, true) : [];
@@ -42,11 +45,11 @@ export default async function StudentDashboardPage() {
   return <main className={styles.dashboard}>
     <header className={styles.heading}>
       <div><p className={`ui-eyebrow ${styles.eyebrow}`}>Student workspace</p><h1 className="ui-display">Your next chapter<br />starts <em className="ui-display-accent">here.</em></h1><p>Welcome back, {user.name}. Shape your portfolio and keep your work moving.</p></div>
-      {verified && profile ? <Link className="ui-button ui-button-primary" href="/student/projects/new">Create project <span aria-hidden="true">↗</span></Link> : <Link className="ui-button ui-button-primary" href={verified ? "/student/profile/edit" : "/student/verify"}>{verified ? "Create your profile" : "Verify affiliation"} <span aria-hidden="true">↗</span></Link>}
+      {verified && profile ? <Link className="ui-button ui-button-primary" href="/student/projects/new">Create project <span aria-hidden="true">↗</span></Link> : legacy ? <Link className="ui-button ui-button-primary" href="/student/profile/claim">Manage profile claim</Link> : <Link className="ui-button ui-button-primary" href={verified ? "/student/profile/edit" : "/student/verify"}>{verified ? "Create your profile" : "Verify affiliation"} <span aria-hidden="true">↗</span></Link>}
     </header>
 
     <section className={styles.metrics} aria-label="Workspace overview">
-      <div><span>Portfolio visibility</span><strong>{profile?.publicationStatus === "published" ? "Public" : "Private"}</strong><p>{profile?.publicationStatus === "published" ? "Your saved public profile is discoverable." : "You decide when your profile goes public."}</p></div>
+      <div><span>Portfolio visibility</span><strong>{portfolioPublished ? "Public" : "Private"}</strong><p>{portfolioPublished ? "Your saved public profile is discoverable." : "You decide when your profile goes public."}</p></div>
       <div><span>My projects</span><strong>{projects.length.toString().padStart(2, "0")}</strong><p>{projects.filter(project => project.publicationStatus === "published").length} published · {projects.filter(project => project.publicationStatus !== "published").length} private</p></div>
       <div><span>Needs your attention</span><strong>{invitations.length.toString().padStart(2, "0")}</strong><p>Project invitations and maintenance offers</p></div>
     </section>
@@ -62,11 +65,13 @@ export default async function StudentDashboardPage() {
         <div className={styles.progressLabel}><span>Profile foundations</span><strong>{completed} of {checklist.length} complete</strong></div>
         <progress className={styles.progress} value={completed} max={checklist.length} aria-label="Profile foundations complete" />
         <ul className={styles.checklist}>{checklist.map(item => <li key={item.label}><span aria-hidden="true" data-complete={item.complete}>{item.complete ? "✓" : "·"}</span>{item.label}<span className={styles.srOnly}>{item.complete ? ": complete" : ": not complete"}</span></li>)}</ul>
-        {verified && <div className={styles.actions}><Link href="/student/profile/edit">{profile ? "Edit profile & privacy" : "Create private profile"} ↗</Link>{profile && <Link href="/student/profile/preview">Preview profile</Link>}{profile?.publicationStatus === "published" && <Link href={`/students/${profile.id}`}>View public portfolio</Link>}</div>}
+        {legacy && <p>{portfolioPublished ? <Link href={`/students/${legacy.id}`}>{legacy.name}</Link> : <strong>{legacy.name}</strong>} is linked to this account. <Link href="/student/profile/claim">View claim history</Link></p>}
+        {verified && !profile && !legacy && <p><Link href="/student/profile/claim">Claim an imported profile</Link></p>}
+        {verified && !legacy && <div className={styles.actions}><Link href="/student/profile/edit">{profile ? "Edit profile & privacy" : "Create private profile"} ↗</Link>{profile && <Link href="/student/profile/preview">Preview profile</Link>}{profile?.publicationStatus === "published" && <Link href={`/students/${profile.id}`}>View public portfolio</Link>}</div>}
       </section>
       <section className={styles.panel} aria-labelledby="projects-heading">
         <div className={styles.sectionHeading}><h2 id="projects-heading">My projects</h2>{verified && <Link href="/student/projects">View all ↗</Link>}</div>
-        {projects.length ? <ul className={styles.projects}>{projects.slice(0, 4).map(project => <li key={project.id}><Link href={`/student/projects/${project.id}/${project.isMaintainer ? "edit" : "team"}`}>{project.title}<span aria-hidden="true">↗</span></Link><p>{project.isMaintainer ? "Maintainer" : "Contributor"} · {project.publicationStatus === "published" ? "Published" : "Private draft"}</p></li>)}</ul> : <div className={styles.empty}><h3>Your work belongs here.</h3><p>{verified ? "Start with a private project. Add your work, invite collaborators and publish when you are ready." : "After verifying your affiliation, you can create projects and accept collaboration invitations."}</p>{verified && <Link href={profile ? "/student/projects/new" : "/student/profile/edit"}>{profile ? "Add your first project" : "Create a profile to get started"} ↗</Link>}</div>}
+        {projects.length ? <ul className={styles.projects}>{projects.slice(0, 4).map(project => <li key={project.id}><Link href={`/student/projects/${project.id}/${project.isMaintainer ? "edit" : "team"}`}>{project.title}<span aria-hidden="true">↗</span></Link><p>{project.isMaintainer ? "Maintainer" : "Contributor"} · {project.publicationStatus === "published" ? "Published" : "Private draft"}</p></li>)}</ul> : <div className={styles.empty}><h3>Your work belongs here.</h3><p>{legacy ? "Your imported projects are listed on your portfolio." : verified ? "Start with a private project. Add your work, invite collaborators and publish when you are ready." : "After verifying your affiliation, you can create projects and accept collaboration invitations."}</p>{verified && !legacy && <Link href={profile ? "/student/projects/new" : "/student/profile/edit"}>{profile ? "Add your first project" : "Create a profile to get started"} ↗</Link>}</div>}
         {verified && <div className={styles.actions}><Link href="/student/project-invitations">Invitations & collaboration</Link><Link href="/student/projects">Industry & verification requests</Link></div>}
       </section>
     </div>
