@@ -21,6 +21,8 @@ import {
   type FixtureData,
 } from "./schema";
 
+type ImportDatabase = Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
+
 export interface ImportCounts {
   students: number;
   skills: number;
@@ -35,7 +37,7 @@ export interface ImportCounts {
 }
 
 export async function importFixtureData(
-  db: Database,
+  db: ImportDatabase,
   fixtureData: FixtureData,
 ): Promise<ImportCounts> {
   const skillIds = new Map(
