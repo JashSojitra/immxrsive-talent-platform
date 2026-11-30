@@ -1,6 +1,7 @@
 import type { BackgroundEntry } from "@/profile/background";
+import { publicAvailabilityState } from "@/profile/availability";
 import { withoutPublicContacts, publicContactSafeUrl } from "@/lib/public-contact";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import {
@@ -13,6 +14,7 @@ import {
   studentAvailability,
   studentSkills,
   students,
+  studentProfiles,
 } from "@/db/schema";
 import { querySelfServiceProfileProjection } from "@/profile/public-projection";
 
@@ -44,6 +46,7 @@ export interface PublicStudentProfile {
   program: string;
   status: "current" | "alumni" | null;
   location?: string;
+  availabilityState?: import("@/profile/availability").PublicAvailabilityState;
   availability?: Array<"internship" | "full-time" | "contract">;
   skills: string[];
   links?: PublicLink[];
@@ -57,6 +60,16 @@ export interface PublicStudentProfile {
   curatedCredits?: import("@/admin/public").CuratedCredit[];
 }
 
+export async function queryRetiredStudentProfile(db: Database, studentId: string) {
+  const [legacy] = await db.select({ id: students.id }).from(students)
+    .where(and(eq(students.id, studentId), isNotNull(students.retiredAt))).limit(1);
+  if (legacy) return true;
+  if (!UUID_PATTERN.test(studentId)) return false;
+  const [profile] = await db.select({ id: studentProfiles.id }).from(studentProfiles)
+    .where(and(eq(studentProfiles.id, studentId), isNotNull(studentProfiles.retiredAt))).limit(1);
+  return Boolean(profile);
+}
+
 export async function queryPublicStudentProfile(
   db: Database,
   studentId: string,
@@ -68,6 +81,8 @@ export async function queryPublicStudentProfile(
       headline: students.headline,
       program: students.program,
       status: students.status,
+      availabilityState: students.availabilityState,
+      availabilityLastConfirmed: students.availabilityLastConfirmed,
     })
     .from(students)
     .where(and(eq(students.id, studentId), eq(students.profileStatus, "published")))
@@ -155,9 +170,12 @@ export async function queryPublicStudentProfile(
     url,
   }));
 
+  const { availabilityState, availabilityLastConfirmed, ...publicStudent } = student;
+  const availability = publicAvailabilityState(availabilityState, availabilityLastConfirmed);
   return withoutPublicContacts({
-    ...student,
-    availability: availabilityRows.map(({ value }) => value),
+    ...publicStudent,
+    availabilityState: availability,
+    ...(availability === "active-talent" ? { availability: availabilityRows.map(({ value }) => value) } : {}),
     skills: skillRows.map(({ name }) => name),
     links: linkRows.filter(link => link.type !== "linkedin" && publicContactSafeUrl(link.url)),
     projects: projectRows.map((project) => ({

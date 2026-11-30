@@ -85,7 +85,7 @@ test("verified accounts can find the claim flow and claimed accounts see their i
 
   legacy.mockResolvedValue({ id: "legacy-fixture-profile", name: "Fixture Alum", publicationStatus: "published" });
   render(await StudentDashboardPage());
-  expect(screen.getByRole("link", { name: "View claim history" })).toHaveAttribute("href", "/student/profile/claim");
+  expect(screen.getByRole("link", { name: "Manage portfolio and view claim history" })).toHaveAttribute("href", "/student/profile/claim");
   expect(screen.getByText("Fixture Alum")).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /Create.*profile/ })).not.toBeInTheDocument();
 });

@@ -2,6 +2,8 @@ import { tmpdir } from "node:os";
 
 import "./setup";
 
+import { sql } from "drizzle-orm";
+import { utcDate } from "@/profile/availability";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
@@ -51,6 +53,9 @@ describeWithDatabase("public directory API", () => {
     await clearTestData(db);
     officialFixtures = validateFixtureData(await loadFixtureSource());
     await importFixtureData(db, officialFixtures);
+    await db.update(students).set({
+      availabilityState: "active-talent", availabilityLastConfirmed: utcDate(new Date()),
+    }).where(sql`EXISTS (SELECT 1 FROM ${studentAvailability} WHERE ${studentAvailability.studentId} = ${students.id})`);
 
     process.env.DATABASE_URL = testDatabaseUrl;
     const talentRoute = await import("@/app/api/v1/talent/route");
