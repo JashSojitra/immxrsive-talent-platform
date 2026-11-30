@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { describe, expect, test } from "vitest";
 
@@ -7,6 +7,12 @@ const demoMigration = readFileSync("drizzle/20261128225046_project_demo_embeds.s
 const updatesMigration = readFileSync("drizzle/0014_special_alex_power.sql", "utf8");
 const adminMigration = readFileSync("drizzle/0012_cooing_shatterstar.sql", "utf8");
 const partnerMigration = readFileSync("drizzle/0013_r4_partners.sql", "utf8");
+// Final Release migrations (2026-11-30 onward) are checked uniformly so each
+// new migration must harden every table it creates.
+const finalReleaseMigrations = readdirSync("drizzle")
+  .filter((file) => /^2026113\d{7}_.+\.sql$/.test(file) || /^202612\d{8}_.+\.sql$/.test(file))
+  .sort()
+  .map((file) => ({ file, source: readFileSync(`drizzle/${file}`, "utf8") }));
 const schemaSource = readFileSync("src/db/schema.ts", "utf8");
 const migrationSource = readFileSync("drizzle/0007_harden_data_api.sql", "utf8");
 const joinMigration = readFileSync("drizzle/0010_r3_project_join_requests.sql", "utf8");
@@ -75,7 +81,19 @@ describe("database Data API hardening", () => {
     for (const table of demoTables) { expect(demoMigration).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`); expect(demoMigration).toContain(`public.${table}`); }
     expect(demoMigration).toContain("REVOKE ALL PRIVILEGES");
     expect(demoMigration).not.toMatch(/CREATE POLICY|GRANT .* TO (anon|authenticated)/);
-    expect([...demoTables, ...assignmentTables, ...updatesTables, ...partnerTables, ...historical, ...protectedTables(sharedMigration), ...protectedTables(joinMigration), ...protectedTables(studioMigration), ...adminTables].sort()).toEqual(expected);
+    const finalReleaseTables: string[] = [];
+    for (const { file, source } of finalReleaseMigrations) {
+      const tables = [...source.matchAll(/CREATE TABLE "([a-z_]+)"/g)].map(m => m[1]);
+      for (const table of tables) {
+        expect(source, file).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`);
+        expect(source, file).toMatch(new RegExp(`REVOKE ALL PRIVILEGES ON TABLE [^;]*public\\.${table}\\b[^;]*FROM PUBLIC`));
+        expect(source, file).toMatch(new RegExp(`REVOKE ALL PRIVILEGES ON TABLE [^;]*public\\.${table}\\b[^;]*FROM anon`));
+        expect(source, file).toMatch(new RegExp(`REVOKE ALL PRIVILEGES ON TABLE [^;]*public\\.${table}\\b[^;]*FROM authenticated`));
+      }
+      expect(source, file).not.toMatch(/CREATE POLICY|GRANT .* TO (anon|authenticated)/);
+      finalReleaseTables.push(...tables);
+    }
+    expect([...finalReleaseTables, ...demoTables,...assignmentTables, ...updatesTables, ...partnerTables, ...historical, ...protectedTables(sharedMigration), ...protectedTables(joinMigration), ...protectedTables(studioMigration), ...adminTables].sort()).toEqual(expected);
     expect(studioMigration).toMatch(/ENABLE ROW LEVEL SECURITY/);
     expect(studioMigration).toMatch(/REVOKE ALL PRIVILEGES ON TABLE/);
     expect(studioMigration).not.toMatch(/CREATE POLICY|GRANT .* TO (anon|authenticated)/);
