@@ -52,7 +52,7 @@ test.each([12, 13])("upgrade from journal prefix %i preserves populated historic
     async function historicalRows() {
       const snapshots: Record<string, unknown> = {};
       for (const { tablename } of tables) {
-        const [row] = await db.execute(sql`SELECT coalesce(jsonb_agg(to_jsonb(t) - ARRAY['management_mode','avatar_media_id','showcase_featured','showcase_display_order'] ORDER BY (to_jsonb(t) - ARRAY['management_mode','avatar_media_id','showcase_featured','showcase_display_order'])::text),'[]'::jsonb) AS rows FROM public.${sql.identifier(String(tablename))} t`);
+        const [row] = await db.execute(sql`SELECT coalesce(jsonb_agg(to_jsonb(t) - ARRAY['management_mode','avatar_media_id','showcase_featured','showcase_display_order','publication_managed_locally','availability_state','availability_last_confirmed','retired_at','retired_with_public_credit'] ORDER BY (to_jsonb(t) - ARRAY['management_mode','avatar_media_id','showcase_featured','showcase_display_order','publication_managed_locally','availability_state','availability_last_confirmed','retired_at','retired_with_public_credit'])::text),'[]'::jsonb) AS rows FROM public.${sql.identifier(String(tablename))} t`);
         snapshots[String(tablename)] = row.rows;
       }
       return snapshots;
@@ -70,6 +70,10 @@ test.each([12, 13])("upgrade from journal prefix %i preserves populated historic
     ]);
     expect(await db.execute(sql`SELECT id FROM projects WHERE showcase_featured OR showcase_display_order <> 0`)).toHaveLength(0);
     expect(await db.execute(sql`SELECT * FROM admin_project_details`)).toHaveLength(0);
+    // Lifecycle columns are additive: historical profiles stay live and showcase-only.
+    expect(await db.execute(sql`SELECT id,availability_state,availability_last_confirmed,retired_at,retired_with_public_credit FROM student_profiles`)).toEqual([
+      { id: profile, availability_state: "showcase-only", availability_last_confirmed: null, retired_at: null, retired_with_public_credit: false },
+    ]);
     // Reapplication uses the ledger and preserves all existing records too.
     await migrate(db, { migrationsFolder: "drizzle" });
     expect(await historicalRows()).toEqual(before);
