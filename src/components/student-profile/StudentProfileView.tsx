@@ -163,6 +163,8 @@ export function StudentProfileView({
         ) : null}
       </section>
 
+      {profile.featuredIn?.length ? <section className={styles.projectsSection} aria-labelledby="featured-in-title" data-profile-section><h2 id="featured-in-title">Featured in</h2><ul>{profile.featuredIn.map(post => <li key={post.href}><span>{post.category === "event" ? "Event" : "News"}</span> <Link href={post.href}>{post.title}</Link>{post.date && <time dateTime={post.date}> {new Date(post.date).toLocaleDateString("en-CA", { timeZone: "America/Toronto" })}</time>}<p>{post.excerpt}</p></li>)}</ul></section> : null}
+
       <div id="portfolio-sections" className={styles.portfolioSections}>
         {visibleSections.map((section, index) => (
           <PortfolioSection key={section} section={section} profile={profile}

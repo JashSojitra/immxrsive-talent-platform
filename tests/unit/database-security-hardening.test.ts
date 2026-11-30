@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { describe, expect, test } from "vitest";
 
+const booksMigration = readFileSync("drizzle/0020_student_story_books.sql", "utf8");
 const assignmentMigration = readFileSync("drizzle/0015_purple_hiroim.sql", "utf8");
 const demoMigration = readFileSync("drizzle/20261128225046_project_demo_embeds.sql", "utf8");
 const updatesMigration = readFileSync("drizzle/0014_special_alex_power.sql", "utf8");
@@ -75,7 +76,11 @@ describe("database Data API hardening", () => {
     for (const table of demoTables) { expect(demoMigration).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`); expect(demoMigration).toContain(`public.${table}`); }
     expect(demoMigration).toContain("REVOKE ALL PRIVILEGES");
     expect(demoMigration).not.toMatch(/CREATE POLICY|GRANT .* TO (anon|authenticated)/);
-    expect([...demoTables, ...assignmentTables, ...updatesTables, ...partnerTables, ...historical, ...protectedTables(sharedMigration), ...protectedTables(joinMigration), ...protectedTables(studioMigration), ...adminTables].sort()).toEqual(expected);
+    const bookTables = ["featured_people", "article_students"];
+    for (const table of bookTables) expect(booksMigration).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`);
+    expect(booksMigration).toContain("REVOKE ALL ON featured_people, article_students FROM PUBLIC");
+    expect(booksMigration).not.toMatch(/CREATE POLICY|GRANT .* TO (anon|authenticated)/);
+    expect([...bookTables, ...demoTables, ...assignmentTables, ...updatesTables, ...partnerTables, ...historical, ...protectedTables(sharedMigration), ...protectedTables(joinMigration), ...protectedTables(studioMigration), ...adminTables].sort()).toEqual(expected);
     expect(studioMigration).toMatch(/ENABLE ROW LEVEL SECURITY/);
     expect(studioMigration).toMatch(/REVOKE ALL PRIVILEGES ON TABLE/);
     expect(studioMigration).not.toMatch(/CREATE POLICY|GRANT .* TO (anon|authenticated)/);

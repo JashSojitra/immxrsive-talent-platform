@@ -35,6 +35,7 @@ export interface StudentProjectEvidence {
 }
 
 export interface PublicStudentProfile {
+  featuredIn?: import("@/updates/world-content").StoryHighlight[];
   avatarMediaId?: string | null;
   id: string;
   name: string;
