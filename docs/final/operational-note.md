@@ -4,7 +4,7 @@ Vercel deploys the application from `main` and uses Supabase Postgres. Confirm V
 
 GitHub OAuth supports sign-in. Gmail SMTP or Resend delivers institutional verification, depending on `EMAIL_PROVIDER`. The GitHub API supplies repository import suggestions. Company-site fetches and media/demo hosts have independent availability. Use manual entry for failed imports, retry verification after delivery recovers, and use screenshots, walkthroughs or project details when a demo fails.
 
-For failures, capture the UTC time, route, operation, error code and request ID when available. Check staff **Diagnostics** (TODO-CONFIRM exact route) and correlate with Vercel server logs. Check `/admin/activity` for staff actions. Keep database URLs, OAuth and mail credentials, Better Auth secrets, verification tokens, and private record contents out of public reports and client configuration. Use server-side Vercel variables and approved operator secret storage. [Configuration variable names](../../.env.example).
+For failures, capture the UTC time, route, operation, error code and request ID when available. Check staff **Diagnostics** at `/admin/diagnostics` (server-rendered for staff; there is no public diagnostics endpoint) and correlate with Vercel server logs. Check `/admin/activity` for staff actions. Keep database URLs, OAuth and mail credentials, Better Auth secrets, verification tokens, and private record contents out of public reports and client configuration. Use server-side Vercel variables and approved operator secret storage. [Configuration variable names](../../.env.example).
 
 ## Post-grading fixture retirement
 
