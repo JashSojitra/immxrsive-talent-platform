@@ -3,14 +3,17 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { PublicProjectAsset } from "@/db/queries/project-detail";
-import { DEMO_ALLOW, DEMO_SANDBOX, defaultDisplayMode, demoTier, mayEmbedDemo, safeEvidenceUrl, type DisplayMode } from "@/projects/evidence-url";
+import { DEMO_ALLOW, DEMO_SANDBOX, defaultDisplayMode, demoTier, mayEmbedDemo, safeEvidenceUrl } from "@/projects/evidence-url";
+import type { DemoPresentation } from "@/projects/demo-presentation";
+import { demoAvailabilityMessages } from "@/projects/demo-availability";
 import { useSmallScreen, requestFrameFullscreen } from "./demo-frame";
 import styles from "./project-demo.module.css";
 
 const WAIT_MS = 10_000;
-export function ProjectDemo({ title, assets, demo }: { title: string; assets: PublicProjectAsset[]; demo?: { displayMode: DisplayMode; trusted: boolean } }) {
+export function ProjectDemo({ title, assets, demo }: { title: string; assets: PublicProjectAsset[]; demo?: DemoPresentation }) {
   const safe = assets.flatMap(a => { const url = safeEvidenceUrl(a.url); return url ? [{ ...a, url }] : []; });
-  const playable = safe.find(a => a.type === "playable");
+  const unavailable = demo?.availability && demo.availability !== "available" ? demo.availability : null;
+  const playable = unavailable ? undefined : safe.find(a => a.type === "playable");
   const videos = safe.filter(a => a.type === "video");
   const sources = safe.filter(a => ["source", "repository"].includes(a.type));
   const fallbacks = safe.filter(a => ["fallback_image", "fallback_video", "fallback_link"].includes(a.type));
@@ -18,7 +21,7 @@ export function ProjectDemo({ title, assets, demo }: { title: string; assets: Pu
   const [session, setSession] = useState(0);
   const [state, setState] = useState<"idle" | "loading" | "loaded" | "waiting" | "stopped" | "external">(mode === "external" && playable ? "external" : "idle");
   const [failedMedia, setFailedMedia] = useState<string[]>([]);
-  const [showVideos, setShowVideos] = useState(mode === "video");
+  const [showVideos, setShowVideos] = useState(mode === "video" || Boolean(unavailable));
   const [notice, setNotice] = useState("");
   const [tier, setTier] = useState<"standard" | "trusted">("standard");
   const small = useSmallScreen();
@@ -41,12 +44,14 @@ export function ProjectDemo({ title, assets, demo }: { title: string; assets: Pu
   function stop() { setState("stopped"); setNotice(""); requestAnimationFrame(() => launch.current?.focus()); }
   async function fullscreen() { if (!(await requestFrameFullscreen(player.current))) setNotice("Full screen is not available on this device. Use Open Externally for the largest view."); }
   const failed = (url: string) => setFailedMedia(previous => previous.includes(url) ? previous : [...previous,url]);
-  if (!playable && !videos.length && !sources.length && !fallbacks.length) return null;
+  if (!unavailable && !playable && !videos.length && !sources.length && !fallbacks.length) return null;
   const play = embeddable ? <button className={small ? undefined : styles.primary} onClick={start} ref={launch} disabled={active}>Play Demo / Launch Experience</button> : null;
   const external = playable ? <a className={small || !embeddable ? styles.primaryLink : undefined} href={playable.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open Externally <span className={styles.srOnly}>(new tab)</span></a> : null;
   return <section className={styles.section} aria-labelledby="project-demo-title">
     <p className={`ui-eyebrow ${styles.eyebrow}`}>01 / Experience the work</p><h2 id="project-demo-title">A window into<br /><em>the experience.</em></h2>
     <p className={styles.intro}>Choose how to explore {title}. Interactive content starts only when you launch it. Project details and alternate evidence remain available throughout.</p>
+    {unavailable && <p>{demoAvailabilityMessages[unavailable]} Explore the project details and alternate evidence below.</p>}
+    {unavailable === "replaced" && demo?.replacementUrl && <p><a href={demo.replacementUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open replacement build (new tab)</a></p>}
     <div className={styles.actions}>
       {/* On small screens a full browser tab is the better first choice. */}
       {small ? <>{external}{play}</> : <>{play}{external}</>}
@@ -54,13 +59,13 @@ export function ProjectDemo({ title, assets, demo }: { title: string; assets: Pu
       {sources.map((a,i) => <a key={`${a.url}-${i}`} href={a.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">View Source{sources.length > 1 ? `: ${a.label}` : ""}<span className={styles.srOnly}> (new tab)</span></a>)}
       {fallbacks.length ? <button onClick={() => { fallback.current?.scrollIntoView({ behavior: "auto", block: "start" }); fallback.current?.focus(); }}>View Fallback</button> : null}
     </div>
-    {embeddable || state === "external" ? <div className={styles.playerShell}>
+    {!unavailable && (embeddable || state === "external") ? <div className={styles.playerShell}>
       <p role="status" aria-live="polite" className={styles.state}>{notice || (state === "idle" ? `Ready when you are. No interactive demo has been loaded.${small ? " On a phone, Open Externally usually works best." : ""}` : state === "loading" ? "Loading the demo frame. Availability has not been confirmed." : state === "loaded" ? "The frame navigation finished; this does not confirm the demo works. If it is blank or blocked, open externally or use fallback evidence." : state === "waiting" ? "The demo may be slow, blocked or unsupported. Its availability cannot be confirmed here. Retry, open externally, or use fallback evidence." : state === "external" ? "This experience is available through external launch. Use Open Externally or alternate evidence." : "Demo stopped. Project details and fallback evidence are still available.")}</p>
       {active && playable ? <>
         <iframe key={session} ref={player} title={`${title} playable demo`} src={playable.url} className={styles.frame}
           sandbox={DEMO_SANDBOX[tier]} referrerPolicy="no-referrer" allow={DEMO_ALLOW[tier]} allowFullScreen={tier === "trusted"}
           onLoad={() => setState(current => current === "loading" ? "loaded" : current)} />
-        <div className={styles.actions}><button onClick={() => void fullscreen()}>Fullscreen</button><button onClick={start}>Retry demo</button><button onClick={stop}>Stop / Close demo</button></div>
+        <div className={styles.actions}><button onClick={stop}>Stop / Close demo</button><button onClick={() => void fullscreen()}>Fullscreen</button><button onClick={start}>Retry demo</button></div>
       </> : embeddable && state !== "idle" ? <div className={styles.actions}><button onClick={start}>Retry demo</button></div> : null}
       <small>Some sites refuse to be shown inside other pages or need features this player does not provide. If the demo is blank or does not respond, use Open Externally. No camera, microphone, location or account access is granted here.</small>
     </div> : null}

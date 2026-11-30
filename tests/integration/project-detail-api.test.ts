@@ -68,7 +68,7 @@ describeWithDatabase("public project detail API", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(body).toEqual({
       screenshots: [],
-      demo: { displayMode: "static", trusted: false },
+      demo: { displayMode: "static", trusted: false, availability: "available", replacementUrl: null },
       id: "P01",
       title: "Industrial Safety VR Trainer",
       description: "Immersive safety training prototype for industrial onboarding.",

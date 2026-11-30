@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { authUsers, projects, projectMemberships, projectContributions, projectRoles, studentProfiles, studentAffiliations, projectRepositories, projectLinks, projectMedia } from "@/db/schema";
+import { authUsers, projects, projectMemberships, projectContributions, projectRoles, studentProfiles, studentAffiliations, projectRepositories, projectLinks, projectMedia, projectDemoSettings } from "@/db/schema";
+import { safeEvidenceUrl } from "./evidence-url";
 import type { PublicProjectAsset } from "@/db/queries/project-detail";
 
 export async function queryStructuredProjectAssets(db: Database, ids: string[]) {
@@ -11,6 +12,25 @@ export async function queryStructuredProjectAssets(db: Database, ids: string[]) 
     db.select({ projectId: projectMedia.projectId, url: projectMedia.url, label: projectMedia.label, type: projectMedia.kind, altText: projectMedia.altText }).from(projectMedia).where(inArray(projectMedia.projectId, ids)).orderBy(projectMedia.displayOrder, projectMedia.id),
   ]);
   return [...repos.map(row => ({ ...row, type: "repository", label: "Source repository" })), ...links.map(row => ({ ...row, type: "link" })), ...media.map(({ altText, ...row }) => ({ ...row, ...(altText ? { altText } : {}) }))];
+}
+
+export async function queryProfileProjectAssets(db: Database, ids: string[]) {
+  if (!ids.length) return [];
+  const [assets, settings] = await Promise.all([
+    queryStructuredProjectAssets(db, ids),
+    db.select({ projectId: projectDemoSettings.projectId, availability: projectDemoSettings.availability })
+      .from(projectDemoSettings).where(inArray(projectDemoSettings.projectId, ids)),
+  ]);
+  const retired = new Set(settings.filter(row => row.availability !== "available").map(row => row.projectId));
+  if (!retired.size) return assets;
+  const oldUrls = new Map<string, Set<string>>();
+  for (const asset of assets) {
+    if (asset.type !== "playable" || !retired.has(asset.projectId)) continue;
+    const urls = oldUrls.get(asset.projectId) ?? new Set<string>();
+    urls.add(safeEvidenceUrl(asset.url) ?? asset.url);
+    oldUrls.set(asset.projectId, urls);
+  }
+  return assets.filter(asset => !oldUrls.get(asset.projectId)?.has(safeEvidenceUrl(asset.url) ?? asset.url));
 }
 
 export function accountEvidenceConditions() {

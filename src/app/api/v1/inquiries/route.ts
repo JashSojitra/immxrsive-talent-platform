@@ -1,3 +1,4 @@
+import { recordApiFailure } from "@/lib/diagnostics";
 import { createContextualInquiry } from "@/db/queries/inquiry";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { apiErrorResponse } from "@/lib/api-errors";
@@ -51,8 +52,8 @@ export async function POST(request: Request) {
       status: 201,
       headers: { "Cache-Control": "no-store" },
     });
-  } catch {
-    console.error("Unable to submit the employer inquiry.");
+  } catch (error) {
+    await recordApiFailure("/api/v1/inquiries", error);
     return apiErrorResponse(
       500,
       "INTERNAL_ERROR",

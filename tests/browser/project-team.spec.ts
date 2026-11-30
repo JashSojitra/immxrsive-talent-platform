@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { expectFocusRing, pressControl, tabTo, typeAt } from "./keyboard";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { betterAuth } from "better-auth";
@@ -35,6 +37,98 @@ test("independent students consent, own their evidence, restore relationships an
       return data.project.id as string;
     }
     const id = await create("Phase4 Shared Studio"); const teamUrl = `/student/projects/${id}/team`;
+    await test.step("a signed-in non-owner receives no private profile or collaboration data", async () => {
+      const marker = randomUUID();
+      const privateLink = `https://linkedin.com/in/private-${marker}`;
+      const privateLocation = `Private location ${marker}`;
+      const requestNote = `Private review note ${marker}`;
+      await db.update(s.studentProfiles).set({ publicLocation: privateLocation }).where(eq(s.studentProfiles.id, profiles[0]));
+      await db.insert(s.studentProfileLinks).values({ profileId: profiles[0], linkType: "linkedin", label: "Private LinkedIn", url: privateLink, displayOrder: 0 });
+      const [company] = await db.insert(s.partnerCompanies).values({
+        status: "published", content: { name: `Privacy fixture ${marker}`, website: "", description: "Synthetic partner", sector: "XR", location: "Ontario" },
+      }).returning();
+      try {
+        await db.insert(s.partnerRequests).values({
+          projectId: id, actorUserId: a, companyId: company.id, kind: "association",
+          suggestedCompany: "", note: requestNote, evidence: `https://example.com/private-${marker}`,
+        });
+        for (const visibility of ["private", "limited"] as const) {
+          const [collaboration] = await db.insert(s.partnerCollaborations).values({
+            companyId: company.id, content: {
+              companyId: company.id, visibility, status: "current", year: 2026, date: null,
+              title: `Restricted ${visibility} title ${marker}`, description: `Restricted description ${marker}`,
+              outcome: `Restricted outcome ${marker}`, projectIds: [id], participantIds: [profiles[0]],
+            },
+          }).returning();
+          await db.insert(s.partnerCollaborationParticipants).values({ collaborationId: collaboration.id, profileId: profiles[0] });
+          await db.insert(s.partnerCollaborationProjects).values({ collaborationId: collaboration.id, projectId: id });
+        }
+        const privateProfile = await page.request.get("/api/v1/student/profile/me");
+        expect(privateProfile.status()).toBe(200);
+        expect((await privateProfile.json()).profile).toMatchObject({
+          id: profiles[0], publicLocation: privateLocation, linkedinUrl: privateLink,
+        });
+        const privateRequests = await page.request.get(`/api/v1/student/partner-requests?projectId=${id}`);
+        expect(privateRequests.status()).toBe(200);
+        expect((await privateRequests.json()).requests).toEqual(expect.arrayContaining([expect.objectContaining({ note: requestNote })]));
+
+        const profileOverride = await other.request.get(`/api/v1/student/profile/me?profileId=${profiles[0]}&ownerUserId=${a}`);
+        expect(profileOverride.status()).toBe(200);
+        const own = await profileOverride.json();
+        expect(own.profile.id).toBe(profiles[1]);
+        expect(JSON.stringify(own)).not.toContain(marker);
+
+        const publicResponse = await other.request.get(`/api/v1/students/${profiles[0]}`);
+        expect(publicResponse.status()).toBe(200);
+        const projection = await publicResponse.json();
+        expect(projection.id).toBe(profiles[0]);
+        for (const field of ["linkedinUrl", "publicLocation", "location", "institutionalEmail", "ownerUserId", "email", "links"]) {
+          expect(projection).not.toHaveProperty(field);
+        }
+        const profileHtml = await (await other.request.get(`/students/${profiles[0]}`)).text();
+        for (const secret of [privateLink, privateLocation, `${a}@algomau.ca`]) {
+          expect(JSON.stringify(projection)).not.toContain(secret);
+          expect(profileHtml).not.toContain(secret);
+        }
+
+        for (const path of [
+          `/api/v1/student/partner-requests?projectId=${id}`,
+          `/api/v1/student/projects/${id}/team`,
+          `/api/v1/student/projects/${id}`,
+          "/api/admin/partners/collaborations",
+        ]) {
+          const response = await other.request.get(path);
+          expect(response.status()).toBe(403);
+          const payload = await response.json();
+          expect(Object.keys(payload)).toEqual(["error"]);
+          expect(JSON.stringify(payload)).not.toContain(marker);
+        }
+        expect((await other.request.patch(`/api/v1/projects/${id}/demo-availability`, {
+          headers: { Origin: origin }, data: { availability: "archived", replacementUrl: null },
+        })).status()).toBe(403);
+        const partnerResponse = await other.request.get(`/partners/${company.id}`);
+        expect(partnerResponse.status()).toBe(200);
+        const html = await partnerResponse.text();
+        expect(html).toContain("Anonymized collaboration");
+        for (const secret of [profiles[0], id, requestNote, "Restricted private title", "Restricted limited title", "Restricted description", "Restricted outcome"]) {
+          expect(html).not.toContain(secret);
+        }
+        await other.goto("/admin/diagnostics");
+        await expect(other.getByRole("heading", { name: "Administrator access required" })).toBeVisible();
+        await expect(other.getByRole("link", { name: "Diagnostics" })).toHaveCount(0);
+      } finally {
+        const collaborations = await db.select({ id: s.partnerCollaborations.id }).from(s.partnerCollaborations)
+          .where(eq(s.partnerCollaborations.companyId, company.id));
+        if (collaborations.length) {
+          const ids = collaborations.map(row => row.id);
+          await db.delete(s.partnerCollaborationParticipants).where(inArray(s.partnerCollaborationParticipants.collaborationId, ids));
+          await db.delete(s.partnerCollaborationProjects).where(inArray(s.partnerCollaborationProjects.collaborationId, ids));
+          await db.delete(s.partnerCollaborations).where(inArray(s.partnerCollaborations.id, ids));
+        }
+        await db.delete(s.partnerRequests).where(eq(s.partnerRequests.companyId, company.id));
+        await db.delete(s.partnerCompanies).where(eq(s.partnerCompanies.id, company.id));
+      }
+    });
     await page.goto(`/student/projects/${id}/edit`); await page.getByRole("link", { name: "Contribution & team", exact: true }).click();
     await page.getByLabel("Student name or shared profile ID").fill(profiles[1]);
     await page.getByRole("button", { name: "Find students" }).click();
@@ -42,16 +136,22 @@ test("independent students consent, own their evidence, restore relationships an
     await page.getByRole("button", { name: "Send invitation" }).click();
     await expect(page.getByRole("status", { name: "Team feedback" })).toHaveText("Invitation sent. They decide whether to accept.");
     expect((await (await page.request.get(`/api/v1/projects/${id}`)).json()).contributors).toHaveLength(1);
-    await other.goto("/student/dashboard"); await other.getByRole("link", { name: "Invitations & collaboration", exact: true }).click();
-    await other.getByRole("link", { name: "Review invitation", exact: true }).click();
+    await other.goto("/student/dashboard"); await pressControl(other, other.getByRole("link", { name: "Invitations & collaboration", exact: true }));
+    await pressControl(other, other.getByRole("link", { name: "Review invitation", exact: true }));
     await expect(other.getByText(/featured by default/)).toBeVisible();
     await expect(other.getByText("Software Developer", { exact: true })).toBeVisible();
-    await other.getByRole("button", { name: "Accept invitation", exact: true }).focus(); await other.keyboard.press("Enter");
+    const accept = other.getByRole("button", { name: "Accept invitation", exact: true });
+    await tabTo(other, accept);
+    await expectFocusRing(accept);
+    await other.keyboard.press("Enter");
     await expect(other.getByLabel(/Your contribution statement/)).toBeVisible();
-    await other.getByLabel("Your standardized role").selectOption("ui-ux-designer");
+    const role = other.getByLabel("Your standardized role");
+    await expect(role).toBeFocused();
+    await other.keyboard.press("u");
+    await expect(role).toHaveValue("ui-ux-designer");
     const statement = "I designed the spatial interface, tested interactions and made the experience legible. " + "InteractionEvidence".repeat(16);
-    await other.getByLabel(/Your contribution statement/).fill(statement);
-    await other.getByRole("button", { name: "Save my contribution" }).click();
+    await typeAt(other, other.getByLabel(/Your contribution statement/), statement);
+    await pressControl(other, other.getByRole("button", { name: "Save my contribution" }));
     await expect(other.getByRole("status", { name: "Team feedback" })).toHaveText("Personal contribution saved.");
     for (const profile of profiles) {
       const publicProfile = await (await page.request.get(`/api/v1/students/${profile}`)).json();

@@ -7,6 +7,38 @@
     "fixture_source_mapping":  "docs/course/r4/fixture-sources.md",
     "checks":  [
                    {
+                       "requirement_or_scenario": "F.20",
+                       "entry_point": "/api/v1/students/<studentId>",
+                       "method_or_action": "GET public profile, then try /api/v1/student/profile/me?profileId=<studentId>, /api/v1/student/partner-requests?projectId=<projectId> and /api/admin/partners/collaborations",
+                       "role": "signed-in student with no ownership, membership or staff role",
+                       "setup": "Another verified account with a published profile, private location and LinkedIn link, plus a project with a private partner request and limited collaboration",
+                       "expected_behavior": "Public JSON excludes private profile fields. The self-service response remains bound to the caller. Restricted endpoints deny access and omit private records."
+                   },
+                   {
+                       "requirement_or_scenario": "F.24/F.26",
+                       "entry_point": "/student/profile/edit",
+                       "method_or_action": "Tab through and edit, save and publish the profile. Open a profile inquiry as an employer. Accept an invitation and edit a contribution under /student/project-invitations. Review a pending request at /admin/partners and launch and leave a fixture demo at /projects/<projectId>.",
+                       "role": "student, public employer, contributor and staff",
+                       "setup": "Synthetic verified student, contributor invite, pending partner request and playable project fixture",
+                       "expected_behavior": "Keyboard navigation reaches labelled controls with visible focus. Field errors are associated with their inputs. Closing the player restores focus to Launch."
+                   },
+                   {
+                       "requirement_or_scenario": "F.32",
+                       "entry_point": "/admin/diagnostics",
+                       "method_or_action": "Use a fixture GitHub import that returns a rate limit, then open Diagnostics. Repeat the page request with a non-staff account.",
+                       "role": "staff and ordinary student",
+                       "setup": "Migrated database and deterministic offline GitHub fixture transport",
+                       "expected_behavior": "Staff see an entry with a timestamp, request ID, route, integration, error class and a safe message. Data older than 30 days is pruned on read or write. Ordinary students cannot read diagnostics."
+                   },
+                   {
+                       "requirement_or_scenario": "F.37",
+                       "entry_point": "/api/v1/projects/<projectId>/demo-availability",
+                       "method_or_action": "PATCH availability directly or save Build state from /student/projects/<projectId>/edit or the administrator project library. Reload /projects/<projectId>.",
+                       "role": "project maintainer or administrator",
+                       "setup": "Published project with a live demo and fallback evidence",
+                       "expected_behavior": "Unavailable, archived and replaced states keep the project and fallback evidence visible with a clear status. The old target is omitted from public evidence and the player stays unmounted. A replacement link is optional."
+                   },
+                   {
                        "requirement_or_scenario":  "R4.01-R4.03",
                        "entry_point":  "/admin",
                        "method_or_action":  "Open dashboard and follow queue counts",

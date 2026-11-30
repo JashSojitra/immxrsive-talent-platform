@@ -1,3 +1,4 @@
+import { reportApiResponse } from "@/lib/diagnostics";
 import { requireAuthenticatedRequestUser } from "@/auth/server";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { verificationErrorResponse } from "@/verification/http";
@@ -14,6 +15,6 @@ export async function GET(request: Request) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
-    return verificationErrorResponse(error);
+    return reportApiResponse("/api/v1/student/verification/status", error, verificationErrorResponse(error), "email-verification");
   }
 }

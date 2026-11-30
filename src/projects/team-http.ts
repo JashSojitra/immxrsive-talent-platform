@@ -1,3 +1,4 @@
+import { recordApiFailure } from "@/lib/diagnostics";
 import { z } from "zod";
 import { requireVerifiedRequestStudent } from "@/auth/server";
 import { getRuntimeDatabase } from "@/db/runtime";
@@ -18,6 +19,18 @@ const schemas = {
 };
 export type TeamAction = "team" | "inbox" | "candidates" | keyof typeof schemas;
 
+const teamRoutes: Record<TeamAction, string> = {
+  team: "/api/v1/student/projects/[projectId]/team",
+  inbox: "/api/v1/student/project-invitations",
+  candidates: "/api/v1/student/projects/[projectId]/teammates",
+  invite: "/api/v1/student/projects/[projectId]/invitations",
+  response: "/api/v1/student/project-memberships/[membershipId]/response",
+  contribution: "/api/v1/student/project-memberships/[membershipId]/contribution",
+  removal: "/api/v1/student/project-memberships/[membershipId]/removal",
+  restore: "/api/v1/student/project-memberships/[membershipId]/restore",
+  offer: "/api/v1/student/projects/[projectId]/maintainer-transfer",
+  transfer: "/api/v1/student/project-transfers/[transferId]/response",
+};
 export function createTeamHandlers(deps: Dependencies) {
   return async (request: Request, action: TeamAction, id = "") => {
     try {
@@ -44,7 +57,7 @@ export function createTeamHandlers(deps: Dependencies) {
       }
       return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
     } catch (error) {
-      const response = errorResponse(error);
+      const response = errorResponse(error); if (response.status >= 500) await recordApiFailure(teamRoutes[action], error);
       response.headers.set("Cache-Control", "private, no-store");
       return response;
     }

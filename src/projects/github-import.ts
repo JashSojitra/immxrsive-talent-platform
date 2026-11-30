@@ -2,7 +2,7 @@ import { z } from "zod";
 import { githubRepository } from "./repository-url";
 
 export class GitHubImportError extends Error {
-  constructor(readonly code: string, readonly status: number, message: string) { super(message); }
+  constructor(readonly code: string, readonly status: number, message: string) { super(message); this.name = "GitHubImportError"; }
 }
 const metadata = z.object({ private: z.literal(false), name: z.string().min(1).max(160), description: z.string().max(2000).nullable(), html_url: z.string(), language: z.string().max(80).nullable() });
 export async function importGitHubRepository(value: string, fetcher: typeof fetch = fetch, timeout = 5000) {
