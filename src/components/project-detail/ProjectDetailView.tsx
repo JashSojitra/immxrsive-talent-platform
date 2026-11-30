@@ -14,7 +14,7 @@ export function ProjectDetailView({ project, preview = false }: { project: Publi
     <ProjectDetailMotion>
       <a className={styles.skipLink} href="#project-evidence">Skip to project evidence</a>
       <div className={styles.spatialBackdrop} aria-hidden="true"><span /><span /><span /></div>
-      {preview ? <aside className={styles.preview}><strong>Private preview — saved project</strong><p>This preview does not publish the project. Only published profiles appear as public contributors.</p><Link href={project.managementMode === "ADMIN_MANAGED" ? `/admin/projects/${project.id}/edit` : `/student/projects/${project.id}/edit`}>Return to editor</Link></aside> : null}
+      {preview ? <aside className={styles.preview}><strong>Private preview — saved project</strong><p>This preview does not publish the project. Contributor links are shown for published profiles.</p><Link href={project.managementMode === "ADMIN_MANAGED" ? `/admin/projects/${project.id}/edit` : `/student/projects/${project.id}/edit`}>Return to editor</Link></aside> : null}
 
       <header className={styles.siteHeader} data-project-nav>
         <nav aria-label="Breadcrumb">
@@ -89,7 +89,7 @@ export function ProjectDetailView({ project, preview = false }: { project: Publi
                     </Link>
                   ) : (
                     <div aria-label={`Public profile unavailable for contributor ${index + 1}`}>
-                      <span>{project.managementMode === "ADMIN_MANAGED" ? contributor.name : "Public profile unavailable"}</span>
+                      <span>{contributor.name || "Public profile unavailable"}</span>
                       <small>{project.managementMode === "ADMIN_MANAGED" ? "Descriptive project credit" : "Contributor relationship retained"}</small>
                     </div>
                   )}
