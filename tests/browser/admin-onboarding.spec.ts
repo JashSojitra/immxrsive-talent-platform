@@ -49,7 +49,8 @@ test("staff import, configure, credit, preview and publish without student accou
     await page.getByRole("button", { name: "Apply suggestions to empty fields" }).click();
     await expect(page.getByLabel("Summary", { exact: true })).toHaveValue("Public repository metadata for deterministic QA.");
     await expect(page.getByLabel("Full description", { exact: true })).toHaveValue("Public repository metadata for deterministic QA.");
-    await expect(page.getByLabel("Technologies (comma separated)")).toHaveValue("TypeScript, CSS");
+    await expect(page.getByRole("list", { name: "Selected technologies" })).toContainText("TypeScript");
+    await expect(page.getByRole("list", { name: "Selected technologies" })).toContainText("CSS");
     await page.getByLabel("Original GitHub repository").fill(`https://github.com/synthetic/admin-${randomUUID()}`);
     const title = `Administrator experience ${randomUUID().slice(0,8)}`;
     await page.getByLabel("Title", { exact: true }).fill(title);

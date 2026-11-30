@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import "./setup";
 
 import { migrate } from "drizzle-orm/postgres-js/migrator";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
 
 import { createDatabase, type Database } from "@/db/client";
 import type { PublicProjectDetail } from "@/db/queries/project-detail";

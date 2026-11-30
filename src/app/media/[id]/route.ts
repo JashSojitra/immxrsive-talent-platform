@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { adminIdentity } from "@/admin/service";
 import { publicArticleVisibility } from "@/updates/story-visibility";
-import { articles, mediaAssets, studentProfiles } from "@/db/schema";
+import { articles, articleStudents, mediaAssets, studentProfiles } from "@/db/schema";
 import { adminProjectDetails, projectScreenshots, projects } from "@/db/schema";
 import { getAuthenticatedRequestUser } from "@/auth/server";
 import { authorizeScreenshots } from "@/projects/screenshots";
@@ -32,7 +32,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       .leftJoin(studentProfiles, eq(studentProfiles.id, articles.studentProfileId))
       .where(and(eq(articles.featuredPersonMediaId, id), eq(articles.category, "student_success"),
         publicArticleVisibility, or(isNull(studentProfiles.id), eq(studentProfiles.publicationStatus, "unpublished")))).limit(1);
-    storyPhotoPublic = Boolean(story);
+    const [tag] = await db.select({ id: articles.id }).from(articleStudents).innerJoin(articles, eq(articles.id, articleStudents.articleId)).leftJoin(studentProfiles, eq(studentProfiles.id, articles.studentProfileId)).where(and(eq(articleStudents.mediaId, id), publicArticleVisibility)).limit(1);
+    storyPhotoPublic = Boolean(story || tag);
     if (!storyPhotoPublic) {
       const actor = await getAuthenticatedRequestUser(request);
       if (!actor) return new Response(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
