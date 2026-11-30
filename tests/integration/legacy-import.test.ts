@@ -21,6 +21,7 @@ import {
   studentProfiles, students,
 } from "@/db/schema";
 import { importLegacyExport } from "@/fixtures/legacy-import";
+import { legacyExportSchema } from "@/fixtures/legacy-schema";
 import { publicPartner } from "@/partners/service";
 
 vi.mock("server-only", () => ({}));
@@ -150,9 +151,12 @@ test("retired owner loses the portfolio link while the shared project and collab
       item => item.projects.some(related => related.id === projectId),
     )).toBe(true);
 
-    const refreshed = structuredClone(source);
+    // The course fixture omits optional fields such as headline; parse the
+    // clone so the refreshed export has the importer's full student shape.
+    const refreshed = legacyExportSchema.parse(structuredClone(source));
     refreshed.students[0].headline = "Updated historical headline";
-    await importLegacyExport(db, refreshed);
+    const reimport = await importLegacyExport(db, refreshed);
+    expect(reimport.counts.students).toMatchObject({ updated: 1 });
     expect(await queryRetiredStudentProfile(db, first)).toBe(true);
   } finally {
     await db.delete(authUsers).where(eq(authUsers.id, userId));
