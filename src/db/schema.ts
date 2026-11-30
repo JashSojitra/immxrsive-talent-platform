@@ -616,7 +616,7 @@ export const articles = pgTable("articles", {
   check("articles_offline_consent_check", sql`(${t.consentRecordedAt} IS NULL AND ${t.consentRecordedBy} IS NULL) OR (${t.consentRecordedAt} IS NOT NULL AND ${t.consentRecordedBy} IS NOT NULL AND length(trim(${t.featuredPersonName})) > 0 AND length(trim(${t.consentSource})) > 0)`),
   check("articles_excerpt_check", sql`length(${t.excerpt}) <= 200`),
   check("articles_cover_alt_check", sql`${t.coverMediaId} IS NULL OR length(trim(${t.coverAlt})) > 0`),
-  check("articles_success_approval_check", sql`${t.status} <> 'published' OR ${t.category} <> 'student_success' OR (${t.studentProfileId} IS NOT NULL AND ${t.studentApprovedAt} IS NOT NULL) OR ${t.consentRecordedAt} IS NOT NULL`),
+  check("articles_success_consent_check", sql`${t.status} <> 'published' OR ${t.category} <> 'student_success' OR ${t.studentProfileId} IS NOT NULL OR ${t.consentRecordedAt} IS NOT NULL`),
   index("articles_featured_email_idx").on(t.featuredPersonEmail),
   index("articles_public_idx").on(t.status, t.category, t.publishedAt),
 ]).enableRLS();

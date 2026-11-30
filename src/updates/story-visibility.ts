@@ -5,5 +5,5 @@ export const hasOfflineConsent = and(isNotNull(articles.consentRecordedAt), isNo
 export const publicArticleVisibility = and(eq(articles.status, "published"), or(
   sql`${articles.category} <> 'student_success'`,
   hasOfflineConsent,
-  and(eq(studentProfiles.publicationStatus, "published"), isNotNull(articles.studentApprovedAt)),
+  eq(studentProfiles.publicationStatus, "published"),
 ))!;

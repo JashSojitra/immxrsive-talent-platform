@@ -6,11 +6,15 @@ import { processImage } from "@/updates/image";
 import { Markdown } from "@/updates/Markdown";
 test("slugs normalize accents and punctuation", () => { expect(articleSlug("  Café: Students & XR! ")).toBe("cafe-students-xr"); expect(articleSlug("---")).toBe(""); expect(articleSlug("a".repeat(140))).toHaveLength(120); });
 test("an article cannot take the share-image route", () => { expect(articleInput.safeParse({ ...emptyArticle, title: "Test title", authorDisplayName: "Test author", slug: "og" }).success).toBe(false); });
-test("student stories require approval and a published linked profile", () => {
+test("linked student stories require a published profile; offline stories require recorded consent", () => {
   const story = { ...emptyArticle, title: "Test story", excerpt: "Test excerpt", bodyMarkdown: "Test body", category: "student_success" as const, studentProfileId: "00000000-0000-4000-8000-000000000001" };
-  for (const [approved,published] of [[false,false],[true,false],[false,true]]) expect(publishIssues(story,approved,published)).not.toHaveLength(0);
-  expect(publishIssues(story,true,true)).toHaveLength(0);
-  expect(publishIssues({...story,category:"event"},false,false)).toHaveLength(0);
+  expect(publishIssues(story, false)).toContain("The linked student must have a published profile.");
+  expect(publishIssues(story, false, true)).not.toHaveLength(0);
+  expect(publishIssues(story, true)).toHaveLength(0);
+  const offline = { ...story, studentProfileId: null };
+  expect(publishIssues(offline, false)).not.toHaveLength(0);
+  expect(publishIssues(offline, false, true)).toHaveLength(0);
+  expect(publishIssues({ ...story, category: "event" }, false)).toHaveLength(0);
 });
 test("copy and identity edits clear approval; event metadata does not", () => {
   for (const key of ["title","excerpt","bodyMarkdown","coverAlt"] as const) expect(approvalInvalidated(emptyArticle,{...emptyArticle,[key]:"changed"})).toBe(true);

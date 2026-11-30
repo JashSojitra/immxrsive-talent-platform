@@ -1,5 +1,5 @@
 import { approvedInstitutionalDomains } from "@/verification/config";
-import { staffArticles } from "@/updates/service";
+import { staffArticles, staffStoryProfiles } from "@/updates/service";
 import { ArticleEditor } from "@/updates/Editor";
 import { ArticleList } from "@/updates/List";
 import { staffQueue } from "@/partners/service";
@@ -39,7 +39,8 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
     if (section.length !== 2) notFound();
     if (section[1] === "new") return shell("Create a post", canManage(identity.role) ? <ArticleEditor /> : <p>Administrator access is required to create posts.</p>);
     const post = rows.find(a => a.id === section[1]); if (!post) notFound();
-    return shell("Edit post", <ArticleEditor initial={{ ...post, studentApprovedAt: post.studentApprovedAt?.toISOString() ?? null }} canEdit={canManage(identity.role)} />);
+    const [profile] = post.studentProfileId ? await staffStoryProfiles(db, user.id, { id: post.studentProfileId }) : [];
+    return shell("Edit post", <ArticleEditor key={post.id} initialProfile={profile} initial={{ ...post, studentApprovedAt: post.studentApprovedAt?.toISOString() ?? null, consentRecordedAt: post.consentRecordedAt?.toISOString() ?? null }} canEdit={canManage(identity.role)} />);
   }
   if (!section.length) {
     const [data, events, queue] = await Promise.all([adminList(db, user.id), adminActivity(db, user.id), staffQueue(db,user.id)]);

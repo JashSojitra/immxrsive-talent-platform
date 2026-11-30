@@ -20,7 +20,7 @@ export async function linkVerifiedStories(tx: Tx, userId: string) {
   for (const candidate of candidates) {
     await tx.update(articles).set({
       studentProfileId: profile.id, featuredPersonEmail: null, version: candidate.version + 1, updatedAt: new Date(),
-      // A story that was never published must go through the usual linked approval.
+      // A story that was never published will use the linked-profile publishing rules.
       ...(candidate.status === "published" ? {} : { consentRecordedAt: null, consentRecordedBy: null }),
     }).where(eq(articles.id, candidate.id));
     await tx.insert(adminEvents).values({
