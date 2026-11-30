@@ -11,7 +11,7 @@ export function AdminNavigation({ role }: { role: string }) {
     { href: "/admin/updates", label: "Updates & Stories" },
     { href: "/admin/partners", label: "Partnerships & requests" },
     { href: "/admin/projects", label: "Project library" },
-    ...(["xr_admin", "platform_super_admin"].includes(role) ? [{ href: "/admin/projects/new", label: "Create project" }, { href: "/admin/imports/legacy", label: "Legacy import" }, { href: "/admin/profile-claims", label: "Profile claims" }] : []),
+    ...(["xr_admin", "platform_super_admin"].includes(role) ? [{ href: "/admin/projects/new", label: "Create project" }, { href: "/admin/imports/legacy", label: "Legacy import" }, { href: "/admin/profile-claims", label: "Profile claims" }, { href: "/admin/profiles", label: "Portfolio lifecycle" }] : []),
     { href: "/admin/reviews", label: "Technical reviews" },
     { href: "/admin/demo-trust", label: "Demo player access" },
     { href: "/admin/activity", label: "Activity & audit" },

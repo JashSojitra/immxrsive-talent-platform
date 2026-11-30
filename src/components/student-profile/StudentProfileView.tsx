@@ -1,3 +1,4 @@
+import { availabilityLabels } from "@/profile/availability";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -68,8 +69,11 @@ export function StudentProfileView({
               <dd>{profile.program || "Not added"}</dd>
             </div>
             {profile.location ? <div><dt>Location</dt><dd>{profile.location}</dd></div> : null}
+            {profile.availabilityState && (
+              <div><dt>Availability</dt><dd>{availabilityLabels[profile.availabilityState]}</dd></div>
+            )}
             {profile.availability ? (
-              <div><dt>Availability</dt><dd>{profile.availability.map(labelValue).join(" / ") || "Not listed"}</dd></div>
+              <div><dt>Opportunity types</dt><dd>{profile.availability.map(labelValue).join(" / ") || "Not listed"}</dd></div>
             ) : null}
           </dl>
         </div>

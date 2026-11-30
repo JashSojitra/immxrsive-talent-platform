@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import {
   legacyIdentityMap, legacyStudentImport, partnerCollaborationProjects,
-  partnerCollaborations, partnerCompanies, projects,
+  partnerCollaborations, partnerCompanies, projects, students,
 } from "@/db/schema";
 import { publicContactSafeUrl, redactPublicContact } from "@/lib/public-contact";
 import { companyWebsiteUrl, normalizedDomain } from "@/partners/policy";
@@ -130,7 +130,11 @@ export async function importLegacyExport(
     }
 
     const fixture: FixtureData = { students: [], projects: [], skills: [] };
-    const metadata: (typeof legacyStudentImport.$inferInsert)[] = [];
+    const metadata: Array<{
+      source: typeof legacyStudentImport.$inferInsert;
+      seeking: boolean;
+      retired: boolean;
+    }> = [];
     for (const row of studentRows) {
       const id = studentIds.get(row.legacy_id)!;
       const student: FixtureData["students"][number] = {
@@ -144,9 +148,9 @@ export async function importLegacyExport(
         studentId: id, legacyEmail: row.email ?? null, sourceClaimed: row.claimed,
         availabilityConfirmed: row.availability_confirmed ?? null,
       };
-      if (changed("students", row.legacy_id, id, [student, privateMetadata])) {
+      if (changed("students", row.legacy_id, id, row.publication === "retired" ? [student, privateMetadata, "retired"] : [student, privateMetadata])) {
         fixture.students.push(student);
-        metadata.push(privateMetadata);
+        metadata.push({ source: privateMetadata, seeking: Boolean(row.availability), retired: row.publication === "retired" });
       }
     }
 
@@ -179,11 +183,21 @@ export async function importLegacyExport(
 
     if (!options.dryRun && (fixture.students.length || fixture.projects.length)) {
       await importFixtureData(tx, fixture);
-      for (const row of metadata) {
-        await tx.insert(legacyStudentImport).values(row).onConflictDoUpdate({
+      for (const { source: row, seeking, retired } of metadata) {
+        const [ownership] = await tx.insert(legacyStudentImport).values(row).onConflictDoUpdate({
           target: legacyStudentImport.studentId,
           set: { legacyEmail: row.legacyEmail, availabilityConfirmed: row.availabilityConfirmed, sourceClaimed: row.sourceClaimed },
-        });
+        }).returning({ owner: legacyStudentImport.ownerUserId });
+        if (!ownership.owner) {
+          await tx.update(students).set({
+            availabilityState: seeking ? "active-talent" : "showcase-only",
+            availabilityLastConfirmed: row.availabilityConfirmed,
+          }).where(eq(students.id, row.studentId));
+        }
+        if (retired) {
+          await tx.update(students).set({ retiredAt: new Date(), profileStatus: "unpublished", retiredWithPublicCredit: true })
+            .where(and(eq(students.id, row.studentId), isNull(students.retiredAt), eq(students.publicationManagedLocally, false)));
+        }
       }
     }
 

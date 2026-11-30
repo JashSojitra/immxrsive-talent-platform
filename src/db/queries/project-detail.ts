@@ -2,7 +2,7 @@ import { queryAdminPublicProject } from "@/admin/public";
 import { queryProjectScreenshots } from "@/projects/screenshot-queries";
 import { withoutPublicContacts } from "@/lib/public-contact";
 import { queryDemoPresentation, type DemoPresentation } from "@/projects/demo-presentation";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import { queryAccountContributors, queryStructuredProjectAssets, publicAssets } from "@/projects/public-evidence";
@@ -93,12 +93,13 @@ export async function queryProjectPresentation(db: Database, projectId: string, 
         role: projectContributors.role,
         name: students.name,
         headline: students.headline,
+        status: students.profileStatus,
       })
       .from(projectContributors)
       .innerJoin(students, eq(students.id, projectContributors.studentId))
       .where(and(
         eq(projectContributors.projectId, projectId),
-        eq(students.profileStatus, "published"),
+        or(eq(students.profileStatus, "published"), eq(students.retiredWithPublicCredit, true)),
       ))
       .orderBy(
         asc(projectContributors.displayOrder),
@@ -122,10 +123,16 @@ export async function queryProjectPresentation(db: Database, projectId: string, 
     id: project.id, title: project.title, description: project.description, domain: project.domain,
     ...(project.origin === "student" ? { projectDate: project.projectDate, projectStatus: project.projectStatus } : {}),
     technologies: technologyRows.map(({ name }) => name),
-    contributors: [...contributorRows.map((contributor) => ({
-      ...contributor,
-      profileUrl: `/students/${contributor.studentId}`,
-    })), ...accountRows.map(({ statement, ...contributor }) => ({ ...contributor, profileUrl: `/students/${contributor.studentId}`, ...(statement ? { statement } : {}) }))],
+    contributors: [
+      ...contributorRows.map(row => ({ ...row, statement: null })),
+      ...accountRows,
+    ].map(({ status, statement, ...credit }) => ({
+      ...credit,
+      ...(statement ? { statement } : {}),
+      ...(status === "published"
+        ? { profileUrl: `/students/${credit.studentId}` }
+        : { profileUrl: "", headline: "" }),
+    })),
     assets: [...assetRows, ...publicAssets(structuredAssets, projectId)],
     screenshots,
     demo: await queryDemoPresentation(db, projectId, [...assetRows, ...publicAssets(structuredAssets, projectId)]),

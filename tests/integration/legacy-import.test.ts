@@ -1,5 +1,8 @@
 import "./setup";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ProjectDetailView } from "@/components/project-detail/ProjectDetailView";
 import { and, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
@@ -7,7 +10,11 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import source from "../../data/fixtures/final/legacy_export.json";
 import expected from "../../data/fixtures/final/legacy_expected_results.json";
 import { createDatabase } from "@/db/client";
-import { queryPublicStudentProfile } from "@/db/queries/student-profile";
+import { queryPublicProject } from "@/db/queries/project-detail";
+import { queryTalentDirectory } from "@/db/queries/talent";
+import { parseTalentQuery } from "@/validation/talent-query";
+import { changeOwnedLifecycle } from "@/profile/lifecycle";
+import { queryRetiredStudentProfile, queryPublicStudentProfile } from "@/db/queries/student-profile";
 import {
   authUsers, legacyIdentityMap, legacyStudentImport, partnerCollaborationProjects,
   partnerCollaborations, partnerCompanies, projectAssets, projectContributors, projects,
@@ -93,12 +100,63 @@ test("dry run and import produce the supplied validation report and preserve vis
     legacyEmail: "daniel.kim@alumni.example", sourceClaimed: false, availabilityConfirmed: "2024-06-01",
   });
   const publicProfile = await queryPublicStudentProfile(db, second);
-  expect(publicProfile?.id).toBe(second);
+  expect(publicProfile).toMatchObject({ id: second, status: "alumni", availabilityState: "stale" });
+  expect(publicProfile).not.toHaveProperty("availability");
   expect(JSON.stringify(publicProfile)).not.toContain(metadata.legacyEmail);
   expect(await queryPublicStudentProfile(db, await internalId("students", "LS05"))).not.toBeNull();
-  expect(await queryPublicStudentProfile(db, await internalId("students", "LS06"))).toBeNull();
+  const retiredId = await internalId("students", "LS06");
+  expect(await queryPublicStudentProfile(db, retiredId)).toBeNull();
+  expect(await queryRetiredStudentProfile(db, retiredId)).toBe(true);
+  const retiredProject = await queryPublicProject(db, await internalId("projects", "LP03"));
+  expect(retiredProject?.contributors).toContainEqual(expect.objectContaining({ studentId: retiredId, profileUrl: "" }));
   expect(await db.select().from(authUsers)).toEqual([]);
   expect(await db.select().from(studentProfiles)).toEqual([]);
+});
+
+test("retired owner loses the portfolio link while the shared project and collaboration still render", async () => {
+  await importLegacyExport(db, source);
+  const graduated = structuredClone(source);
+  graduated.students[0].status = "alumni";
+  await importLegacyExport(db, graduated);
+  const first = await internalId("students", "LS01");
+  expect(await queryPublicStudentProfile(db, first)).toMatchObject({ id: first, status: "alumni" });
+  const second = await internalId("students", "LS02");
+  const projectId = await internalId("projects", "LP01");
+  const companyId = await internalId("companies", "LC01");
+  const userId = "final-retirement-fixture-owner";
+  await db.insert(authUsers).values({ id: userId, name: "Fixture owner", email: "retirement-fixture@example.test" });
+
+  try {
+    await db.update(legacyStudentImport).set({ ownerUserId: userId }).where(eq(legacyStudentImport.studentId, first));
+    const before = await queryPublicProject(db, projectId);
+    expect(before?.contributors.find(credit => credit.studentId === first)?.profileUrl).toBe(`/students/${first}`);
+    await changeOwnedLifecycle(db, userId, { action: "retire" });
+
+    expect(await queryPublicStudentProfile(db, first)).toBeNull();
+    expect(await queryRetiredStudentProfile(db, first)).toBe(true);
+    const directory = await queryTalentDirectory(db, parseTalentQuery(new URLSearchParams(), new Set()));
+    expect(directory.items.some(item => item.id === first)).toBe(false);
+    const project = await queryPublicProject(db, projectId);
+    if (!project) throw new Error("Shared project disappeared after retirement.");
+    expect(project.contributors).toEqual(expect.arrayContaining([
+      expect.objectContaining({ studentId: first, name: source.students[0].name, profileUrl: "" }),
+      expect.objectContaining({ studentId: second, role: "Interaction Developer", profileUrl: `/students/${second}` }),
+    ]));
+    const markup = renderToStaticMarkup(createElement(ProjectDetailView, { project }));
+    expect(markup).toContain(source.students[0].name);
+    expect(markup).not.toContain(`href="/students/${first}"`);
+    expect(markup).toContain(`href="/students/${second}"`);
+    expect((await publicPartner(db, companyId))?.collaborations.some(
+      item => item.projects.some(related => related.id === projectId),
+    )).toBe(true);
+
+    const refreshed = structuredClone(source);
+    refreshed.students[0].headline = "Updated historical headline";
+    await importLegacyExport(db, refreshed);
+    expect(await queryRetiredStudentProfile(db, first)).toBe(true);
+  } finally {
+    await db.delete(authUsers).where(eq(authUsers.id, userId));
+  }
 });
 
 test("re-import skips identical source and updates names, repository URLs and domains in place", async () => {

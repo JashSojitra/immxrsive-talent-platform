@@ -1,3 +1,5 @@
+import { StaffLifecycleControl } from "@/profile/LifecycleControls";
+import { searchLifecycleProfiles } from "@/profile/lifecycle";
 import { ClaimForm } from "@/claims/Forms";
 import { listStaffClaims } from "@/claims/service";
 import { LegacyImportPanel } from "@/admin/LegacyImportPanel";
@@ -25,7 +27,7 @@ import styles from "@/components/project-editor/project-editor.module.css";
 import admin from "@/admin/admin.module.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Administration", robots: { index: false, follow: false } };
-export default async function AdminPage({ params, searchParams }: { params: Promise<{ section?: string[] }>; searchParams: Promise<{ status?: string }> }) {
+export default async function AdminPage({ params, searchParams }: { params: Promise<{ section?: string[] }>; searchParams: Promise<{ status?: string; q?: string | string[] }> }) {
   const { section = [] } = await params;
   const path = `/admin${section.length ? `/${section.join("/")}` : ""}`;
   const user = await getAuthenticatedUser();
@@ -35,6 +37,24 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
   try { identity = await adminIdentity(db, user.id); }
   catch (e) { if (!(e instanceof ProjectError) || e.status !== 403) throw e; return <AdminShell title="Administrator access required" role="no staff role"><p>Your signed-in account has no administrator access. Ask a platform super administrator to grant an appropriate role using your internal account ID.</p><p>Internal account ID: <code>{user.id}</code></p><Link href="/student/dashboard">Return to your account</Link></AdminShell>; }
   const shell = (title: string, children: React.ReactNode) => <AdminShell title={title} role={identity.role}>{children}</AdminShell>;
+  if (section.join("/") === "profiles") {
+    if (!canManage(identity.role)) return shell("Portfolio lifecycle", <p>XR administrator or platform super administrator access is required.</p>);
+    const { q } = await searchParams;
+    const query = typeof q === "string" ? q.trim().slice(0, 120) : "";
+    const profiles = query ? await searchLifecycleProfiles(db, user.id, query) : [];
+    return shell("Portfolio lifecycle", <>
+      <form action="/admin/profiles" method="get">
+        <label>Profile name <input name="q" defaultValue={query} maxLength={120} required /></label>
+        <button className="ui-button" type="submit">Search</button>
+      </form>
+      {query && !profiles.length && <p>No matching portfolios.</p>}
+      {profiles.map(profile => <article className={styles.card} key={`${profile.kind}:${profile.id}`}>
+        <h2>{profile.name}</h2>
+        <p>{profile.kind === "legacy" ? "Imported" : "Self-service"} · {profile.retiredAt ? "Retired" : profile.publicationStatus}</p>
+        <StaffLifecycleControl id={profile.id} kind={profile.kind} retired={Boolean(profile.retiredAt)} />
+      </article>)}
+    </>);
+  }
   if (section.join("/") === "profile-claims") {
     if (!canManage(identity.role)) return shell("Profile claims", <p>XR administrator or platform super administrator access is required.</p>);
     const { pending, owned } = await listStaffClaims(db, user.id);

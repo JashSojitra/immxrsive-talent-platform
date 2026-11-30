@@ -3,6 +3,9 @@ import { readFile } from "node:fs/promises";
 
 import "./setup";
 
+import { eq } from "drizzle-orm";
+import { changeOwnedLifecycle } from "@/profile/lifecycle";
+import { utcDate } from "@/profile/availability";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -107,6 +110,51 @@ describeWithDatabase("private student profile", () => {
     const duplicate = await handlers.POST(profileRequest("POST", draft(skillId)));
     expect(duplicate.status).toBe(409);
     expect(await duplicate.json()).toMatchObject({ error: { code: "PROFILE_EXISTS" } });
+  });
+
+  test("graduation preserves a published portfolio and availability can be reconfirmed", async () => {
+    const ownerUserId = await createVerifiedUser(db, "graduate");
+    const fields = { ...draft(skillId), program: "Computer Science", studentStatus: "current" };
+    const original = await createPrivateStudentProfile({ db, ownerUserId, draft: studentProfileDraftSchema.parse(fields) });
+    const published = await changeProfilePublication({
+      db, ownerUserId, action: "publish", revision: original.updatedAt.toISOString(),
+    });
+    const alumnus = await updatePrivateStudentProfile({
+      db, ownerUserId,
+      draft: studentProfileDraftSchema.parse({
+        ...fields,
+        revision: published.updatedAt.toISOString(),
+        studentStatus: "alumni",
+        showAvailability: true,
+      }),
+    });
+    expect(alumnus.publicationStatus).toBe("published");
+    expect(await queryPublicStudentProfile(db, alumnus.id)).toMatchObject({
+      status: "alumni", availabilityState: "showcase-only",
+    });
+    await changeOwnedLifecycle(db, ownerUserId, { action: "set-availability", state: "active-talent" });
+    const activeQuery: TalentQuery = {
+      q: "", searchGroups: [], skills: [], availability: ["internship"],
+      availabilityState: ["active-talent"], status: ["alumni"],
+    };
+    expect((await queryTalentDirectory(db, activeQuery)).items.some(item => item.id === alumnus.id)).toBe(false);
+    const now = new Date();
+    for (const [days, expected] of [[364, "active-talent"], [366, "stale"]] as const) {
+      const confirmed = new Date(now);
+      confirmed.setUTCDate(confirmed.getUTCDate() - days);
+      await db.update(studentProfiles).set({ availabilityLastConfirmed: utcDate(confirmed) })
+        .where(eq(studentProfiles.id, alumnus.id));
+      expect(await queryPublicStudentProfile(db, alumnus.id)).toMatchObject({ availabilityState: expected });
+      const { items } = await queryTalentDirectory(db, activeQuery);
+      expect(items.some(item => item.id === alumnus.id)).toBe(expected === "active-talent");
+    }
+
+    await changeOwnedLifecycle(db, ownerUserId, { action: "reconfirm" });
+    const [confirmed] = await db.select().from(studentProfiles).where(eq(studentProfiles.id, alumnus.id));
+    expect(confirmed.availabilityLastConfirmed).toBe(utcDate(new Date()));
+    expect((await queryTalentDirectory(db, activeQuery)).items).toContainEqual(
+      expect.objectContaining({ id: alumnus.id, availability: ["internship"] }),
+    );
   });
 
   test("updates only the acting owner's draft and rejects stale revisions", async () => {

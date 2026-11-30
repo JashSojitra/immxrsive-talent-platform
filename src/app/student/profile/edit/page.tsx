@@ -50,6 +50,8 @@ export default async function StudentProfileEditorPage() {
       <ProfileEditor
         initialProfile={serializableProfile}
         vocabulary={vocabulary}
+        lifecycle={profile ? { retired: profile.retired, availabilityState: profile.availabilityState,
+          availabilityLastConfirmed: profile.availabilityLastConfirmed } : undefined}
         githubIdentity={{ name: user.name, email: user.email }}
       />
     </main>

@@ -1,3 +1,4 @@
+import { availabilityLabels, availabilityStates, publicAvailabilityState, type AvailabilityState, type PublicAvailabilityState } from "@/profile/availability";
 import { withoutPublicContacts } from "@/lib/public-contact";
 import {
   and,
@@ -37,6 +38,7 @@ export interface FilterOption {
 }
 
 export interface FilterMetadata {
+  availabilityState: FilterOption[];
   skills: FilterOption[];
   availability: FilterOption[];
   status: FilterOption[];
@@ -47,6 +49,7 @@ export interface TalentDirectoryItem {
   name: string;
   headline: string;
   status: "current" | "alumni";
+  availabilityState: PublicAvailabilityState;
   skills: string[];
   availability?: Array<"internship" | "full-time" | "contract">;
   projectEvidenceCount: number;
@@ -56,6 +59,7 @@ export interface TalentDirectoryResponse {
   items: TalentDirectoryItem[];
   count: number;
   filters: {
+    availabilityState?: AvailabilityState[];
     q: string;
     skill: string[];
     availability: Array<"internship" | "full-time" | "contract">;
@@ -76,6 +80,7 @@ export async function getFilterMetadata(db: Database): Promise<FilterMetadata> {
   ]);
 
   return {
+    availabilityState: availabilityStates.map(value => ({ value, label: availabilityLabels[value] })),
     skills: withoutPublicContacts(skillRows),
     availability: availabilityRows.map(({ value }) => ({
       value,
@@ -92,16 +97,17 @@ export async function queryTalentDirectory(
   db: Database,
   query: TalentQuery,
 ): Promise<TalentDirectoryResponse> {
+  const now = new Date();
   const [legacyItems, selfServiceItems] = await Promise.all([
-    queryLegacyTalentDirectory(db, query),
-    querySelfServiceTalentDirectory(db, query),
+    queryLegacyTalentDirectory(db, query, now),
+    querySelfServiceTalentDirectory(db, query, now),
   ]);
   const items = [...legacyItems, ...selfServiceItems].toSorted((a, b) =>
     a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.id.localeCompare(b.id));
   return withoutPublicContacts(responseEnvelope(items, query));
 }
 
-async function queryLegacyTalentDirectory(db: Database, query: TalentQuery) {
+async function queryLegacyTalentDirectory(db: Database, query: TalentQuery, now: Date) {
   const conditions: SQL[] = [eq(students.profileStatus, "published")];
 
   for (const group of query.searchGroups) {
@@ -138,6 +144,8 @@ async function queryLegacyTalentDirectory(db: Database, query: TalentQuery) {
       name: students.name,
       headline: students.headline,
       status: students.status,
+      availabilityState: students.availabilityState,
+      availabilityLastConfirmed: students.availabilityLastConfirmed,
     })
     .from(students)
     .where(and(...conditions))
@@ -188,17 +196,24 @@ async function queryLegacyTalentDirectory(db: Database, query: TalentQuery) {
     projectCountRows.map((row) => [row.studentId, row.count]),
   );
 
-  return studentRows.map((student) => ({
+  return studentRows.flatMap(({ availabilityState, availabilityLastConfirmed, ...student }) => {
+    const state = publicAvailabilityState(availabilityState, availabilityLastConfirmed, now);
+    if (query.availabilityState?.length && !query.availabilityState.some(value => value === state)) return [];
+    if (query.availability.length && state !== "active-talent") return [];
+    return [{
       ...student,
+      availabilityState: state,
       skills: skillsByStudent.get(student.id) ?? [],
-      availability: availabilityByStudent.get(student.id) ?? [],
+      ...(state === "active-talent" ? { availability: availabilityByStudent.get(student.id) ?? [] } : {}),
       projectEvidenceCount: projectCounts.get(student.id) ?? 0,
-    }));
+    }];
+  });
 }
 
 async function querySelfServiceTalentDirectory(
   db: Database,
   query: TalentQuery,
+  now: Date,
 ): Promise<TalentDirectoryItem[]> {
   const rows = await db.select({
     id: studentProfiles.id,
@@ -207,6 +222,8 @@ async function querySelfServiceTalentDirectory(
     headline: studentProfiles.headline,
     status: studentProfiles.studentStatus,
     showAvailability: studentProfiles.showAvailability,
+    availabilityState: studentProfiles.availabilityState,
+    availabilityLastConfirmed: studentProfiles.availabilityLastConfirmed,
   }).from(studentProfiles)
     .innerJoin(authUsers, eq(authUsers.id, studentProfiles.ownerUserId))
     .where(eq(studentProfiles.publicationStatus, "published"));
@@ -235,7 +252,9 @@ async function querySelfServiceTalentDirectory(
 
   return publishableRows.flatMap((profile) => {
     const profileSkills = skillsByProfile.get(profile.id) ?? [];
-    const publicAvailability = profile.showAvailability
+    const state = publicAvailabilityState(profile.availabilityState, profile.availabilityLastConfirmed, now);
+    if (query.availabilityState?.length && !query.availabilityState.some(value => value === state)) return [];
+    const publicAvailability = profile.showAvailability && state === "active-talent"
       ? availabilityByProfile.get(profile.id) ?? []
       : undefined;
     if (!matchesSelfServiceQuery(profile, profileSkills, publicAvailability, query)) return [];
@@ -245,6 +264,7 @@ async function querySelfServiceTalentDirectory(
       avatarMediaId: profile.avatarMediaId,
       headline: profile.headline,
       status: profile.status,
+      availabilityState: state,
       skills: profileSkills,
       ...(publicAvailability ? { availability: publicAvailability } : {}),
       projectEvidenceCount: projectEvidence.filter(project => project.profileId === profile.id).length,
@@ -291,6 +311,7 @@ function responseEnvelope(
     items,
     count: items.length,
     filters: {
+      ...(query.availabilityState?.length ? { availabilityState: query.availabilityState } : {}),
       q: query.q,
       skill: query.skills,
       availability: query.availability,
