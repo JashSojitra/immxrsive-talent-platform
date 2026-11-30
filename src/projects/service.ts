@@ -29,6 +29,12 @@ function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   if (!result.success) fail("VALIDATION_ERROR", 422, result.error.issues.map(x => x.message).join(" "));
   return result.data;
 }
+async function verifiedAffiliation(tx: Transaction, actor: string) {
+  if (!actor) fail("AUTHENTICATION_REQUIRED", 401, "Sign in to continue.");
+  const [affiliation] = await tx.select({ id: studentAffiliations.userId }).from(studentAffiliations)
+    .where(and(eq(studentAffiliations.userId, actor), eq(studentAffiliations.status, "verified"))).for("share");
+  if (!affiliation) fail("AFFILIATION_REQUIRED", 403, "A verified student affiliation is required.");
+}
 async function verified(tx: Transaction, actor: string) {
   if (!actor) fail("AUTHENTICATION_REQUIRED", 401, "Sign in to continue.");
   const [p] = await tx.select({ id: studentProfiles.id }).from(studentProfiles)
@@ -36,6 +42,16 @@ async function verified(tx: Transaction, actor: string) {
     .where(and(eq(studentProfiles.ownerUserId, actor), eq(studentAffiliations.status, "verified"))).limit(1).for("share");
   if (!p) fail("AFFILIATION_REQUIRED", 403, "A verified account-owned student profile is required.");
   return p;
+}
+async function ownProjectMemberships(tx: Transaction, projectId: string, actor: string, isMaintainer: boolean) {
+  // Maintenance comes from the project assignment. Authorship still requires
+  // the student's own profile and a membership.
+  if (isMaintainer) await verifiedAffiliation(tx, actor);
+  else await verified(tx, actor);
+  const rows = await tx.select({ membership: projectMemberships }).from(projectMemberships)
+    .innerJoin(studentProfiles, eq(studentProfiles.id, projectMemberships.profileId))
+    .where(and(eq(projectMemberships.projectId, projectId), eq(studentProfiles.ownerUserId, actor)));
+  return rows.map(row => row.membership);
 }
 async function lockProject(tx: Transaction, id: string) {
   const [p] = await tx.select().from(projects).where(eq(projects.id, id)).limit(1).for("update");
@@ -89,7 +105,7 @@ export async function createProject(input: Context & { draft: unknown; creatorRo
 export async function updateProject(input: Context & { projectId: string; version: number; draft: unknown }) {
   const draft = parse(projectDraftSchema, input.draft);
   return input.db.transaction(async tx => {
-    await verified(tx, input.actorUserId); const p = await lockProject(tx, input.projectId);
+    await verifiedAffiliation(tx, input.actorUserId); const p = await lockProject(tx, input.projectId);
     maintainer(p, input.actorUserId); revision(p.version, input.version);
     await lockRepositoryKeys(tx, draft.repositories.map(r => repositoryKey(r.url)));
     if (p.publicationStatus === "published" && !draft.description) fail("PUBLICATION_VALIDATION", 422, "Add a description before publishing.");
@@ -99,7 +115,7 @@ export async function updateProject(input: Context & { projectId: string; versio
 }
 export async function setProjectPublication(input: Context & { projectId: string; version: number; published: boolean }) {
   return input.db.transaction(async tx => {
-    await verified(tx, input.actorUserId); const p = await lockProject(tx, input.projectId);
+    await verifiedAffiliation(tx, input.actorUserId); const p = await lockProject(tx, input.projectId);
     maintainer(p, input.actorUserId); revision(p.version, input.version);
     if (typeof input.published !== "boolean") fail("VALIDATION_ERROR", 422, "Choose publication status.");
     if (input.published && !p.description.trim()) fail("PUBLICATION_VALIDATION", 422, "Add a description before publishing.");
@@ -110,7 +126,7 @@ export async function setProjectPublication(input: Context & { projectId: string
 export async function inviteContributor(input: Context & { projectId: string; version: number; profileId: string; roleId: string }) {
   if (!z.uuid().safeParse(input.profileId).success) fail("NOT_FOUND", 404, "Student profile unavailable.");
   return input.db.transaction(async tx => {
-    await verified(tx, input.actorUserId); const p = await lockProject(tx, input.projectId);
+    await verifiedAffiliation(tx, input.actorUserId); const p = await lockProject(tx, input.projectId);
     maintainer(p, input.actorUserId); revision(p.version, input.version); await role(tx, input.roleId);
     if (!(await tx.select({ id: studentProfiles.id }).from(studentProfiles).innerJoin(studentAffiliations, eq(studentAffiliations.userId, studentProfiles.ownerUserId)).where(and(eq(studentProfiles.id, input.profileId), eq(studentAffiliations.status, "verified")))).length) fail("NOT_FOUND", 404, "Student profile unavailable.");
     if ((await tx.select({ id: projectMemberships.id }).from(projectMemberships).where(and(eq(projectMemberships.projectId, p.id), eq(projectMemberships.profileId, input.profileId)))).length) fail("MEMBERSHIP_EXISTS", 409, "This relationship exists; use its response or restoration action.");
@@ -148,7 +164,7 @@ export async function updateContribution(input: Context & { membershipId: string
 }
 export async function setMembershipRemoved(input: Context & { membershipId: string; version: number; removed: boolean; reason?: string }) {
   return input.db.transaction(async tx => {
-    await verified(tx, input.actorUserId); const initial = await membership(tx, input.membershipId);
+    await verifiedAffiliation(tx, input.actorUserId); const initial = await membership(tx, input.membershipId);
     const p = await lockProject(tx, initial.projectId); maintainer(p, input.actorUserId);
     const m = await membership(tx, input.membershipId); revision(m.version, input.version);
     const [owner] = await tx.select({ id: studentProfiles.ownerUserId }).from(studentProfiles).where(eq(studentProfiles.id, m.profileId));
@@ -161,7 +177,7 @@ export async function setMembershipRemoved(input: Context & { membershipId: stri
 }
 export async function offerMaintainerTransfer(input: Context & { projectId: string; version: number; targetMembershipId: string }) {
   return input.db.transaction(async tx => {
-    await verified(tx, input.actorUserId); const p = await lockProject(tx, input.projectId);
+    await verifiedAffiliation(tx, input.actorUserId); const p = await lockProject(tx, input.projectId);
     maintainer(p, input.actorUserId); revision(p.version, input.version);
     const m = await membership(tx, input.targetMembershipId);
     const [target] = await tx.select({ owner: studentProfiles.ownerUserId }).from(studentProfiles).innerJoin(studentAffiliations, eq(studentAffiliations.userId, studentProfiles.ownerUserId)).where(and(eq(studentProfiles.id, m.profileId), eq(studentAffiliations.status, "verified")));
@@ -192,11 +208,10 @@ export async function respondToMaintainerTransfer(input: Context & { transferId:
 }
 export async function getProjectWorkspace(input: Context & { projectId: string }) {
   return input.db.transaction(async tx => {
-    const actor = await verified(tx, input.actorUserId);
     const [p] = await tx.select().from(projects).where(eq(projects.id, input.projectId)).for("share");
     if (!p) fail("NOT_FOUND", 404, "Project unavailable.");
     const isMaintainer = p.origin === "student" && p.maintainerUserId === input.actorUserId;
-    const own = await tx.select().from(projectMemberships).where(and(eq(projectMemberships.projectId, p.id), eq(projectMemberships.profileId, actor.id)));
+    const own = await ownProjectMemberships(tx, p.id, input.actorUserId, isMaintainer);
     if (!isMaintainer && !own.length) fail("FORBIDDEN", 403, "This private project is unavailable.");
     return { project: p, memberships: isMaintainer ? await tx.select().from(projectMemberships).where(eq(projectMemberships.projectId, p.id)) : own,
       technologies: await tx.select({ name: projectTechnologies.technologyName }).from(projectTechnologies).where(eq(projectTechnologies.projectId, p.id)).orderBy(projectTechnologies.displayOrder),
@@ -208,7 +223,7 @@ export async function getProjectWorkspace(input: Context & { projectId: string }
 
 export async function listMaintainedProjects(input: Context) {
   return input.db.transaction(async tx => {
-    await verified(tx, input.actorUserId);
+    await verifiedAffiliation(tx, input.actorUserId);
     return tx.select({ id: projects.id, title: projects.title, publicationStatus: projects.publicationStatus, version: projects.version })
       .from(projects).where(and(eq(projects.origin, "student"), eq(projects.maintainerUserId, input.actorUserId)))
       .orderBy(projects.title, projects.id);
@@ -243,11 +258,10 @@ export async function getProjectRoles(db: Pick<Database, "select">) {
 // invitation/removal metadata or transfer offers.
 export async function getProjectTeam(input: Context & { projectId: string }) {
   return input.db.transaction(async tx => {
-    const actor = await verified(tx, input.actorUserId);
     const [p] = await tx.select().from(projects).where(eq(projects.id, input.projectId)).for("share");
     if (!p || p.origin !== "student") fail("NOT_FOUND", 404, "Project team unavailable.");
     const isMaintainer = p.maintainerUserId === input.actorUserId;
-    const own = await tx.select().from(projectMemberships).where(and(eq(projectMemberships.projectId, p.id), eq(projectMemberships.profileId, actor.id)));
+    const own = await ownProjectMemberships(tx, p.id, input.actorUserId, isMaintainer);
     if (!isMaintainer && !own.length) fail("FORBIDDEN", 403, "This private project team is unavailable.");
     const rows = await tx.select({ id: projectMemberships.id, profileId: projectMemberships.profileId, name: authUsers.name,
       state: projectMemberships.state, version: projectMemberships.version, proposedRoleId: projectMemberships.proposedRoleId,
@@ -257,7 +271,7 @@ export async function getProjectTeam(input: Context & { projectId: string }) {
       .from(projectMemberships).innerJoin(studentProfiles, eq(studentProfiles.id, projectMemberships.profileId))
       .innerJoin(authUsers, eq(authUsers.id, studentProfiles.ownerUserId))
       .leftJoin(projectContributions, eq(projectContributions.membershipId, projectMemberships.id))
-      .where(and(eq(projectMemberships.projectId, p.id), isMaintainer ? undefined : eq(projectMemberships.profileId, actor.id)))
+      .where(and(eq(projectMemberships.projectId, p.id), isMaintainer ? undefined : eq(projectMemberships.id, own[0].id)))
       .orderBy(projectMemberships.createdAt, projectMemberships.id);
     const transfers = await tx.select({ id: projectMaintainerTransfers.id, toMembershipId: projectMaintainerTransfers.toMembershipId,
       state: projectMaintainerTransfers.state, projectVersion: projectMaintainerTransfers.projectVersion })
@@ -285,7 +299,7 @@ export async function listProjectRelationships(input: Context) {
 export async function findEligibleTeammates(input: Context & { projectId: string; query: string }) {
   const query = parse(z.string().trim().min(2).max(160), input.query);
   return input.db.transaction(async tx => {
-    await verified(tx, input.actorUserId);
+    await verifiedAffiliation(tx, input.actorUserId);
     const [p] = await tx.select().from(projects).where(eq(projects.id, input.projectId)).for("share");
     if (!p) fail("NOT_FOUND", 404, "Project unavailable.");
     maintainer(p, input.actorUserId);
@@ -322,7 +336,7 @@ export async function requestToJoinProject(input: Context & { projectId: string 
 export async function respondToJoinRequest(input: Context & { joinRequestId: string; version: number; projectVersion: number; approve: boolean; roleId?: string }) {
   if (!z.uuid().safeParse(input.joinRequestId).success) fail("NOT_FOUND", 404, "Request unavailable.");
   return input.db.transaction(async tx => {
-    await verified(tx, input.actorUserId);
+    await verifiedAffiliation(tx, input.actorUserId);
     const [initial] = await tx.select().from(projectJoinRequests).where(eq(projectJoinRequests.id, input.joinRequestId));
     if (!initial) fail("NOT_FOUND", 404, "Request unavailable.");
     const p = await lockProject(tx, initial.projectId); maintainer(p, input.actorUserId);
