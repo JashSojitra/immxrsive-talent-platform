@@ -157,6 +157,30 @@
             "role": "project maintainer or administrator",
             "setup": "Published project with a live demo and fallback evidence",
             "expected_behavior": "Unavailable, archived and replaced states keep the project and fallback evidence visible with a clear status. The old target is omitted from public evidence and the player stays unmounted. A replacement link is optional."
+        },
+        {
+            "requirement_or_scenario": "F.17",
+            "entry_point": "/admin/merge-duplicates",
+            "method_or_action": "Select survivor and duplicate, review the preview, and confirm. POST /api/admin/merge-duplicates with action preview or merge. Review /admin/activity.",
+            "role": "XR administrator or platform super administrator",
+            "setup": "Import legacy_export.json in a disposable database. Use LS01 as survivor for LS04 and LC01 as survivor for LC02.",
+            "expected_behavior": "The preview lists affected records. The survivor retains contributor credits, claims, collaborations and project associations; the duplicate remains a tombstone. Each merge records an audit event."
+        },
+        {
+            "requirement_or_scenario": "F.18",
+            "entry_point": "/students/{studentId} and /partners/{companyId}",
+            "method_or_action": "Open the pre-merge internal URLs and the original IDs /students/LS04 and /partners/LC02 after merging.",
+            "role": "Public",
+            "setup": "Capture the imported internal IDs before completing the F.17 merges.",
+            "expected_behavior": "Each old link returns HTTP 308 to the corresponding survivor’s canonical public URL."
+        },
+        {
+            "requirement_or_scenario": "F.19",
+            "entry_point": "/admin/maintainer-recovery",
+            "method_or_action": "Choose a student-managed project, enter an eligible account reference and a reason, then assign. POST /api/admin/maintainer-recovery. Review /admin/activity.",
+            "role": "XR administrator or platform super administrator",
+            "setup": "Create a student-managed project with an accepted contributor, and have a separate verified student account.",
+            "expected_behavior": "The project keeps its ID, URL, memberships and contribution history. The assignee can find the project in My projects and open the editor. The previous maintainer cannot administer it and staff activity records the reassignment."
         }
     ],
     "regression_checks": [

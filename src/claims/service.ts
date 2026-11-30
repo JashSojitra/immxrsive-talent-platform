@@ -46,9 +46,12 @@ async function lockImported(tx: Tx, studentId: string, publishedOnly = false) {
     ownerUserId: legacyStudentImport.ownerUserId,
     legacyEmail: legacyStudentImport.legacyEmail,
   }).from(legacyStudentImport).innerJoin(students, eq(students.id, legacyStudentImport.studentId))
-    .where(and(eq(legacyStudentImport.studentId, studentId), publishedOnly ? eq(students.profileStatus, "published") : undefined))
+    .where(and(eq(legacyStudentImport.studentId, studentId), isNull(students.mergedIntoId), publishedOnly ? eq(students.profileStatus, "published") : undefined))
     .for("update", { of: legacyStudentImport });
-  if (!row) throw new ProjectError("PROFILE_NOT_FOUND", 404, "Imported profile not found.");
+  const [current] = row ? await tx.select({ id: students.id }).from(students)
+    .where(and(eq(students.id, studentId), isNull(students.mergedIntoId),
+      publishedOnly ? eq(students.profileStatus, "published") : undefined)).for("share") : [];
+  if (!current) throw new ProjectError("PROFILE_NOT_FOUND", 404, "Imported profile not found.");
   return row;
 }
 
