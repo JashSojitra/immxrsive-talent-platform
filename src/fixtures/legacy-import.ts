@@ -4,7 +4,7 @@ import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import {
   legacyIdentityMap, legacyStudentImport, partnerCollaborationProjects,
-  partnerCollaborations, partnerCompanies, projects, students,
+  partnerCollaborations, partnerCompanies, projects, skills, students,
 } from "@/db/schema";
 import { publicContactSafeUrl, redactPublicContact } from "@/lib/public-contact";
 import { companyWebsiteUrl, normalizedDomain } from "@/partners/policy";
@@ -12,7 +12,7 @@ import { safeEvidenceUrl } from "@/projects/evidence-url";
 
 import { importFixtureData } from "./import";
 import { legacyExportSchema } from "./legacy-schema";
-import type { FixtureData } from "./schema";
+import { normalizeSkillName, type FixtureData } from "./schema";
 
 type Entity = typeof legacyIdentityMap.$inferSelect.entityType;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -141,6 +141,18 @@ export async function importLegacyExport(
       seeking: boolean;
       retired: boolean;
     }> = [];
+    // Resolve imported spelling against the existing vocabulary before reconciling associations.
+    const requestedSkills = studentRows.flatMap(row => row.skills.map(redactPublicContact)).filter(Boolean);
+    const normalizedSkills = [...new Set(requestedSkills.map(normalizeSkillName))];
+    const existingSkills = normalizedSkills.length
+      ? await tx.select({ id: skills.id, name: skills.name, normalizedName: skills.normalizedName }).from(skills)
+        .where(inArray(skills.normalizedName, normalizedSkills))
+      : [];
+    const namesBySkill = new Map(existingSkills.map(row => [row.normalizedName, row.name]));
+    for (const name of requestedSkills) {
+      const normalized = normalizeSkillName(name);
+      if (!namesBySkill.has(normalized)) namesBySkill.set(normalized, name);
+    }
     for (const row of studentRows) {
       const id = originalStudentIds.get(row.legacy_id)!;
       if (mergedStudents.has(id)) {
@@ -151,7 +163,10 @@ export async function importLegacyExport(
         id, name: redactPublicContact(row.name), headline: redactPublicContact(row.headline),
         program: redactPublicContact(row.program), status: row.status,
         profile_status: row.publication === "published" ? "published" : "unpublished",
-        availability: row.availability ? [row.availability] : [], skills: [], project_ids: [],
+        availability: row.availability,
+        skills: [...new Set(row.skills.map(redactPublicContact).filter(Boolean).map(name =>
+          namesBySkill.get(normalizeSkillName(name))!))],
+        project_ids: [],
         links: publicLinks("students", row.legacy_id, row.links),
       };
       const privateMetadata = {
@@ -160,7 +175,7 @@ export async function importLegacyExport(
       };
       if (changed("students", row.legacy_id, id, row.publication === "retired" ? [student, privateMetadata, "retired"] : [student, privateMetadata])) {
         fixture.students.push(student);
-        metadata.push({ source: privateMetadata, seeking: Boolean(row.availability), retired: row.publication === "retired" });
+        metadata.push({ source: privateMetadata, seeking: row.availability.length > 0, retired: row.publication === "retired" });
       }
     }
 
@@ -190,13 +205,15 @@ export async function importLegacyExport(
         id, title: redactPublicContact(row.title), description: redactPublicContact(row.description),
         domain: redactPublicContact(row.domain), contributors,
         technologies: [...new Set(row.technologies.map(redactPublicContact))].filter(Boolean),
-        links: publicLinks("projects", row.legacy_id, { ...row.links, ...(row.repository ? { repository: row.repository } : {}) }),
+        links: publicLinks("projects", row.legacy_id, { ...row.links, ...(row.demo_url ? { playable: row.demo_url } : {}), ...(row.repository ? { repository: row.repository } : {}) }),
       };
       if (changed("projects", row.legacy_id, id, project)) fixture.projects.push(project);
     }
 
     if (!options.dryRun && (fixture.students.length || fixture.projects.length)) {
-      await importFixtureData(tx, fixture);
+      fixture.skills = [...new Set(fixture.students.flatMap(row => row.skills))];
+      const existingSkillIds = new Map(existingSkills.map(row => [row.name, row.id]));
+      await importFixtureData(tx, fixture, existingSkillIds);
       for (const { source: row, seeking, retired } of metadata) {
         const [ownership] = await tx.insert(legacyStudentImport).values(row).onConflictDoUpdate({
           target: legacyStudentImport.studentId,

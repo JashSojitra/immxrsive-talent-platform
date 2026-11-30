@@ -92,3 +92,5 @@
 
 .avatarMark { flex: 0 0 48px; aspect-ratio: 1; overflow: hidden; }
 .avatarMark img { width: 48px; height: 48px; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 24px; }
+.pager button[aria-disabled="true"] { opacity: .65; cursor: default; }

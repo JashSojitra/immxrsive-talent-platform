@@ -25,9 +25,11 @@ export interface TalentDirectoryItem {
 export interface TalentDirectoryResponse {
   items: TalentDirectoryItem[];
   count: number;
+  page?: number;
 }
 
 export interface TalentFilters {
+  page?: number;
   q: string;
   skill: string[];
   availabilityState?: string[];

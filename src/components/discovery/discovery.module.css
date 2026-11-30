@@ -30,3 +30,5 @@
 @media(max-width:650px) { .page { padding-top:32px; } .grid,.paths,.filters { grid-template-columns:1fr; } .filters { padding:20px; } .summary { align-items:flex-start; } .projectCard { padding:24px; } }
 
 .projectThumbnail { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: .75rem; margin-bottom: 1rem; }
+.projectPlaceholder { aspect-ratio:16 / 10; margin-bottom:1rem; border:1px solid var(--line); border-radius:.75rem; background:var(--ink); }
+.pager { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-block:24px; }
