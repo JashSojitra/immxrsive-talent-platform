@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, max, sql } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import {
@@ -42,10 +42,12 @@ export interface ImportCounts {
 export async function importFixtureData(
   db: ImportDatabase,
   fixtureData: FixtureData,
+  existingSkillIds?: ReadonlyMap<string, string>,
 ): Promise<ImportCounts> {
   const skillIds = new Map(
-    fixtureData.skills.map((skillName) => [skillName, skillIdForName(skillName)]),
+    fixtureData.skills.map((skillName) => [skillName, existingSkillIds?.get(skillName) ?? skillIdForName(skillName)]),
   );
+  const newSkillNames = fixtureData.skills.filter(name => !existingSkillIds?.has(name));
   const studentIds = fixtureData.students.map((student) => student.id);
   const projectIds = fixtureData.projects.map((project) => project.id);
   let importedProjectIds: string[] = [];
@@ -111,15 +113,20 @@ export async function importFixtureData(
         set: { displayOrder: sql.raw('excluded."display_order"') },
       });
 
-    if (fixtureData.skills.length > 0) {
+    if (newSkillNames.length > 0) {
+      // Legacy exports can add skills to a populated vocabulary with unique sort positions.
+      const [{ lastOrder }] = existingSkillIds
+        ? await tx.select({ lastOrder: max(skills.displayOrder) }).from(skills)
+        : [{ lastOrder: null }];
+      const firstOrder = (lastOrder ?? -1) + 1;
       await tx
         .insert(skills)
         .values(
-          fixtureData.skills.map((name, displayOrder) => ({
+          newSkillNames.map((name, displayOrder) => ({
             id: requiredMapValue(skillIds, name),
             name,
             normalizedName: normalizeSkillName(name),
-            displayOrder,
+            displayOrder: firstOrder + displayOrder,
           })),
         )
         .onConflictDoUpdate({

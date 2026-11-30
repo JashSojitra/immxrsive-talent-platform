@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, or, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { authUsers, projects, projectMemberships, projectContributions, projectRoles, studentProfiles, studentAffiliations, projectRepositories, projectLinks, projectMedia, projectDemoSettings } from "@/db/schema";
 import { safeEvidenceUrl } from "./evidence-url";
@@ -46,6 +46,23 @@ export async function queryAccountContributors(db: Database, projectId: string) 
     .where(and(eq(projectMemberships.projectId, projectId), accountEvidenceConditions(),
       or(eq(studentProfiles.publicationStatus, "published"), eq(studentProfiles.retiredWithPublicCredit, true)))).orderBy(asc(authUsers.name), asc(studentProfiles.id));
 }
+function featuredProjectConditions(profileIds: string[]) {
+  return and(inArray(studentProfiles.id, profileIds), accountEvidenceConditions(),
+    eq(studentProfiles.publicationStatus, "published"), eq(projectContributions.featured, true),
+    eq(projects.publicationStatus, "published"));
+}
+
+export async function queryFeaturedProjectCounts(db: Database, profileIds: string[]) {
+  if (!profileIds.length) return [];
+  return db.select({ profileId: studentProfiles.id, count: count() })
+    .from(projectMemberships)
+    .innerJoin(projectContributions, eq(projectContributions.membershipId, projectMemberships.id))
+    .innerJoin(projects, eq(projects.id, projectMemberships.projectId))
+    .innerJoin(studentProfiles, eq(studentProfiles.id, projectMemberships.profileId))
+    .innerJoin(studentAffiliations, eq(studentAffiliations.userId, studentProfiles.ownerUserId))
+    .where(featuredProjectConditions(profileIds)).groupBy(studentProfiles.id);
+}
+
 export async function queryFeaturedProjectRows(db: Database, profileIds: string[]) {
   if (!profileIds.length) return [];
   return db.select({ profileId: studentProfiles.id, id: projects.id, title: projects.title, description: projects.description, domain: projects.domain, role: projectRoles.name })
@@ -54,7 +71,7 @@ export async function queryFeaturedProjectRows(db: Database, profileIds: string[
     .innerJoin(projects, eq(projects.id, projectMemberships.projectId))
     .innerJoin(studentProfiles, eq(studentProfiles.id, projectMemberships.profileId))
     .innerJoin(studentAffiliations, eq(studentAffiliations.userId, studentProfiles.ownerUserId))
-    .where(and(inArray(studentProfiles.id, profileIds), accountEvidenceConditions(), eq(studentProfiles.publicationStatus, "published"), eq(projectContributions.featured, true), eq(projects.publicationStatus, "published")))
+    .where(featuredProjectConditions(profileIds))
     .orderBy(asc(projects.title), asc(projects.id));
 }
 export function publicAssets(rows: Array<PublicProjectAsset & { projectId: string }>, projectId: string): PublicProjectAsset[] {
