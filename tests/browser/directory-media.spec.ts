@@ -42,12 +42,14 @@ test("talent and project listings request bounded thumbnails and defer full medi
     page.on("request", request => {
       const url = new URL(request.url());
       const thumbnail = url.pathname.startsWith("/media/") && url.searchParams.get("variant") === "directory";
+      // Site chrome (the header logo) is a static same-origin brand asset, not listing media.
+      const brandAsset = url.origin === "http://127.0.0.1:3100" && url.pathname.startsWith("/branding/");
       if (request.resourceType() === "media"
         || (request.resourceType() === "document" && !["/talent", "/projects"].includes(url.pathname))
         || url.hostname === "directory-media.example.org"
         || url.pathname === DEMO_FIXTURE
         || /\.(?:mp4|webm|wasm|pdf)(?:$|\/)/i.test(url.pathname)
-        || (request.resourceType() === "image" && /^https?:/.test(url.protocol) && !thumbnail && !url.pathname.endsWith("/favicon.ico"))
+        || (request.resourceType() === "image" && /^https?:/.test(url.protocol) && !thumbnail && !brandAsset && !url.pathname.endsWith("/favicon.ico"))
         || (url.pathname.startsWith("/media/") && !thumbnail)) unexpected.push(url.href);
     });
 
