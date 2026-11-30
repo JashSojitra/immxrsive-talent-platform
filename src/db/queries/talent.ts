@@ -72,7 +72,7 @@ export interface TalentDirectoryResponse {
 }
 
 export async function getFilterMetadata(db: Database): Promise<FilterMetadata> {
-  const [skillRows, availabilityRows, projectCountRows] = await Promise.all([
+  const [skillRows, availabilityRows] = await Promise.all([
     db
       .select({ value: skills.name, label: skills.name })
       .from(skills)
