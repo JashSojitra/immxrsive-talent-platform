@@ -3,12 +3,13 @@ import "./setup";
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
-const { requireAuthenticatedUser, verification, profile, relationships, credits } = vi.hoisted(() => ({
-  requireAuthenticatedUser: vi.fn(), verification: vi.fn(), profile: vi.fn(), relationships: vi.fn(), credits: vi.fn(),
+const { requireAuthenticatedUser, verification, profile, relationships, credits, legacy } = vi.hoisted(() => ({
+  legacy: vi.fn(), requireAuthenticatedUser: vi.fn(), verification: vi.fn(), profile: vi.fn(), relationships: vi.fn(), credits: vi.fn(),
 }));
 vi.mock("@/auth/server", () => ({ requireAuthenticatedUser, getStudentVerificationStatus: verification, getInternalUserId: (user: { id: string }) => user.id }));
 vi.mock("@/db/runtime", () => ({ getRuntimeDatabase: () => ({}) }));
 vi.mock("@/updates/service", () => ({ studentStoriesForApproval: async () => [] }));
+vi.mock("@/profile/legacy-ownership", () => ({ getOwnedLegacyProfile: legacy }));
 vi.mock("@/profile/service", () => ({ getPrivateStudentProfile: profile }));
 vi.mock("@/projects/service", () => ({ listProjectRelationships: relationships }));
 vi.mock("@/admin/public", () => ({ queryCuratedCredits: credits }));
@@ -20,6 +21,7 @@ beforeEach(() => {
   requireAuthenticatedUser.mockResolvedValue({ id: "account-1", name: "Synthetic Student", email: "student@example.com" });
   verification.mockResolvedValue({ status: "verified", institutionalEmail: "student@algomau.ca" });
   profile.mockResolvedValue({ id: "profile-1", headline: "Creative developer", biography: "My work", skillIds: ["skill-1"], publicationStatus: "unpublished" });
+  legacy.mockResolvedValue(null);
   relationships.mockResolvedValue([]);
   credits.mockResolvedValue([]);
 });
@@ -73,4 +75,17 @@ test("unverified accounts never query curated credits", async () => {
   render(await StudentDashboardPage());
   expect(credits).not.toHaveBeenCalled();
   expect(screen.queryByRole("region", { name: "Projects you're credited on" })).not.toBeInTheDocument();
+});
+
+test("verified accounts can find the claim flow and claimed accounts see their imported portfolio", async () => {
+  profile.mockResolvedValue(null);
+  const view = render(await StudentDashboardPage());
+  expect(screen.getByRole("link", { name: "Claim an imported profile" })).toHaveAttribute("href", "/student/profile/claim");
+  view.unmount();
+
+  legacy.mockResolvedValue({ id: "legacy-fixture-profile", name: "Fixture Alum", publicationStatus: "published" });
+  render(await StudentDashboardPage());
+  expect(screen.getByRole("link", { name: "View claim history" })).toHaveAttribute("href", "/student/profile/claim");
+  expect(screen.getByText("Fixture Alum")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /Create.*profile/ })).not.toBeInTheDocument();
 });

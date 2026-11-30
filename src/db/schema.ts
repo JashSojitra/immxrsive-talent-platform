@@ -74,9 +74,23 @@ export const legacyIdentityMap = pgTable("legacy_identity_map", {
 export const legacyStudentImport = pgTable("legacy_student_import", {
   studentId: text("student_id").primaryKey().references(() => students.id, { onDelete: "cascade" }),
   legacyEmail: text("legacy_email"),
+  ownerUserId: text("owner_user_id").unique().references(() => authUsers.id, { onDelete: "set null" }),
   sourceClaimed: boolean("source_claimed").notNull(),
   availabilityConfirmed: date("availability_confirmed"),
 }, (table) => [index("legacy_student_import_email_idx").on(table.legacyEmail)]).enableRLS();
+
+export const profileClaims = pgTable("profile_claims", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  studentId: text("student_id").notNull().references(() => legacyStudentImport.studentId, { onDelete: "cascade" }),
+  claimantUserId: text("claimant_user_id").notNull().references(() => authUsers.id, { onDelete: "cascade" }),
+  status: text("status", { enum: ["pending", "approved", "rejected"] }).default("pending").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  check("profile_claims_status_check", sql`${table.status} IN ('pending', 'approved', 'rejected')`),
+  uniqueIndex("profile_claims_pending_unique").on(table.studentId, table.claimantUserId).where(sql`${table.status} = 'pending'`),
+  index("profile_claims_queue_idx").on(table.status, table.createdAt),
+  index("profile_claims_claimant_idx").on(table.claimantUserId),
+]).enableRLS();
 
 export const skills = pgTable(
   "skills",
