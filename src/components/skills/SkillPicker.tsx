@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { canonicalSkill, skillKey, validSkillName, STANDARD_SKILLS } from "@/skills/vocabulary";
 import styles from "./skill-picker.module.css";
 type Skill = { id: string; name: string };
-export function SkillPicker({ options, value, onChange, label = "Skills", customIds = false, max = 20 }: { options?: Skill[]; value: string[]; onChange: (value: string[]) => void; label?: string; customIds?: boolean; max?: number }) {
+export function SkillPicker({ options, value, onChange, label = "Skills", customIds = false, max = 20, "aria-invalid": ariaInvalid, "aria-describedby": errorId, "aria-errormessage": errorMessage }: { options?: Skill[]; value: string[]; onChange: (value: string[]) => void; label?: string; customIds?: boolean; max?: number; "aria-invalid"?: boolean; "aria-describedby"?: string; "aria-errormessage"?: string }) {
   const id = useId();
   const vocabulary = options ?? STANDARD_SKILLS.map(name => ({ id: name, name }));
   const [query, setQuery] = useState(""); const [open, setOpen] = useState(false); const [active, setActive] = useState(0);
@@ -22,7 +22,7 @@ export function SkillPicker({ options, value, onChange, label = "Skills", custom
   return <div className={styles.picker} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
     <label htmlFor={id}>{label}</label>
     <ul className={styles.chips} aria-label={`Selected ${label.toLowerCase()}`}>{value.map((item, index) => <li key={item}>{nameOf(item)}<button type="button" aria-label={`Remove ${nameOf(item)}`} onClick={() => onChange(value.filter((_, i) => i !== index))}>&times;</button></li>)}</ul>
-    <input id={id} role="combobox" aria-autocomplete="list" aria-expanded={open && value.length < max} aria-controls={`${id}-list`} aria-activedescendant={open && value.length < max && choices[active] ? `${id}-${active}` : undefined} aria-describedby={`${id}-help`} value={query} maxLength={40} placeholder="Type to search or add a skill" readOnly={value.length >= max} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setActive(0); setOpen(true); }} onKeyDown={e => {
+    <input id={id} role="combobox" aria-autocomplete="list" aria-expanded={open && value.length < max} aria-controls={`${id}-list`} aria-activedescendant={open && value.length < max && choices[active] ? `${id}-${active}` : undefined} aria-invalid={ariaInvalid} aria-errormessage={errorMessage} aria-describedby={errorId ? `${id}-help ${errorId}` : `${id}-help`} value={query} maxLength={40} placeholder="Type to search or add a skill" readOnly={value.length >= max} onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setActive(0); setOpen(true); }} onKeyDown={e => {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); const next = Math.max(0, Math.min(choices.length - 1, active + (e.key === "ArrowDown" ? 1 : -1))); setActive(next); document.getElementById(`${id}-${next}`)?.scrollIntoView?.({ block: "nearest" }); }
       else if (e.key === "Enter") { e.preventDefault(); if (alreadySelected) { setQuery(""); setOpen(false); return; } const choice = choices[active]; if (choice) add(choice); }
       else if (e.key === "Escape") { e.preventDefault(); setOpen(false); }

@@ -169,6 +169,13 @@
       "when": 1796004000000,
       "tag": "20261130020000_profile_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796062257618,
+      "tag": "20261130181057_demo_availability_diagnostics",
+      "breakpoints": true
     }
   ]
 }

@@ -972,10 +972,14 @@ export const partnerInquiries = pgTable("partner_inquiries", {
 export const projectDemoSettings = pgTable("project_demo_settings", {
   projectId: text("project_id").primaryKey().references(() => projects.id, { onDelete: "cascade" }),
   displayMode: text("display_mode", { enum: ["embed", "external", "video", "static"] }),
+  availability: text("availability", { enum: ["available", "unavailable", "archived", "replaced"] }).default("available").notNull(),
+  replacementUrl: text("replacement_url"),
   trustedUrl: text("trusted_url"),
   trustedBy: text("trusted_by").references(() => authUsers.id, { onDelete: "restrict" }),
   trustedAt: timestamp("trusted_at", { withTimezone: true }),
 }, t => [
+  check("project_demo_availability_check", sql`${t.availability} IN ('available','unavailable','archived','replaced')`),
+  check("project_demo_replacement_check", sql`${t.replacementUrl} IS NULL OR (${t.availability} = 'replaced' AND ${t.replacementUrl} LIKE 'https://%' AND length(${t.replacementUrl}) <= 2048)`),
   check("project_demo_display_mode_check", sql`${t.displayMode} IS NULL OR ${t.displayMode} IN ('embed','external','video','static')`),
   check("project_demo_trust_complete", sql`(${t.trustedUrl} IS NULL AND ${t.trustedBy} IS NULL AND ${t.trustedAt} IS NULL) OR (${t.trustedUrl} LIKE 'https://%' AND ${t.trustedBy} IS NOT NULL AND ${t.trustedAt} IS NOT NULL)`),
 ]).enableRLS();
@@ -992,3 +996,12 @@ export const projectDemoTrustEvents = pgTable("project_demo_trust_events", {
   check("project_demo_trust_action_check", sql`${t.action} IN ('granted','revoked','auto_reset')`),
   check("project_demo_trust_note_check", sql`length(${t.note}) <= 2000`),
 ]).enableRLS();
+
+export const operationalDiagnostics = pgTable("operational_diagnostics", {
+  requestId: uuid("request_id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  route: text("route").notNull(),
+  integration: text("integration").notNull(),
+  errorClass: text("error_class").notNull(),
+  message: text("message").notNull(),
+}, t => [index("operational_diagnostics_created_at_idx").on(t.createdAt)]).enableRLS();

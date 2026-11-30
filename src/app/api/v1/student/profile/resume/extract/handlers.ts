@@ -1,3 +1,4 @@
+import { reportApiResponse } from "@/lib/diagnostics";
 import { requireVerifiedRequestStudent } from "@/auth/server";
 import type { Database } from "@/db/client";
 import { getRuntimeDatabase } from "@/db/runtime";
@@ -50,7 +51,7 @@ export function createResumeExtractionHandler(dependencies: ResumeRouteDependenc
     } catch (error) {
       const authResponse = studentProfileErrorResponse(error);
       if (authResponse.status !== 500) return authResponse;
-      return resumeErrorResponse(error);
+      return reportApiResponse("/api/v1/student/profile/resume/extract", error, resumeErrorResponse(error));
     }
   };
 }

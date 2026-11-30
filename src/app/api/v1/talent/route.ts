@@ -1,3 +1,4 @@
+import { recordApiFailure } from "@/lib/diagnostics";
 import { getFilterMetadata, queryTalentDirectory } from "@/db/queries/talent";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { apiErrorResponse } from "@/lib/api-errors";
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
       );
     }
 
-    console.error("Unable to load the public talent directory.");
+    await recordApiFailure("/api/v1/talent", error);
     return apiErrorResponse(
       500,
       "INTERNAL_ERROR",

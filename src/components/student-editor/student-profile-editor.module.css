@@ -141,6 +141,8 @@
 .field textarea:focus-visible,
 .linkRow input:focus-visible {
   border-color: var(--electric);
+  outline: 2px solid var(--electric);
+  outline-offset: 3px;
 }
 
 .hint {
