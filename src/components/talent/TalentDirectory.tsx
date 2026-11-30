@@ -1,4 +1,5 @@
 "use client";
+import { DIRECTORY_PAGE_SIZE, directoryPageCount, parseDirectoryPage } from "@/lib/directory-pagination";
 import { availabilityLabels } from "@/profile/availability";
 import Image from "next/image";
 
@@ -22,7 +23,9 @@ const FILTER_KEYS = ["skill", "availability", "availabilityState", "status"] as 
 
 export function parseTalentFilters(search: string): TalentFilters {
   const params = new URLSearchParams(search);
+  const page = parseDirectoryPage(params.get("page"));
   return {
+    ...(page > 1 ? { page } : {}),
     q: params.get("q")?.trim() ?? "",
     skill: params.getAll("skill"),
     availability: params.getAll("availability"),
@@ -37,6 +40,7 @@ export function serializeTalentFilters(filters: TalentFilters) {
   for (const key of FILTER_KEYS) {
     for (const value of filters[key] ?? []) params.append(key, value);
   }
+  if (filters.page && filters.page > 1) params.set("page", String(filters.page));
   return params.toString();
 }
 
@@ -184,6 +188,7 @@ export function TalentDirectory({ initialSearch = "" }: { initialSearch?: string
       setSearchError("");
       setFilters((current) => ({
         ...current,
+        page: 1,
         [key]: checked
           ? Array.from(new Set([...(current[key] ?? []), value]))
           : (current[key] ?? []).filter((item) => key === "skill" ? item.trim().toLowerCase() !== value.trim().toLowerCase() : item !== value),
@@ -205,7 +210,18 @@ export function TalentDirectory({ initialSearch = "" }: { initialSearch?: string
     setLoading(true);
     setError("");
     setSearchError("");
-    setFilters((current) => ({ ...current, q: searchDraft.trim() }));
+    setFilters((current) => ({ ...current, page: 1, q: searchDraft.trim() }));
+  };
+
+  const currentPage = results?.page ?? filters.page ?? 1;
+  const pageCount = directoryPageCount(results?.count ?? 0);
+
+  const goToPage = (page: number) => {
+    if (loading || page < 1 || page > pageCount) return;
+    setLoading(true);
+    setSearchError("");
+    setFilters(current => ({ ...current, page }));
+    resultSummaryRef.current?.focus();
   };
 
   const activeFilters = [
@@ -220,7 +236,7 @@ export function TalentDirectory({ initialSearch = "" }: { initialSearch?: string
       setLoading(true);
       setError("");
       setSearchError("");
-      setFilters((current) => ({ ...current, q: "" }));
+      setFilters((current) => ({ ...current, page: 1, q: "" }));
       setSearchDraft("");
       return;
     }
@@ -348,9 +364,18 @@ export function TalentDirectory({ initialSearch = "" }: { initialSearch?: string
               ) : (
                 <div className={styles.cardGrid}>
                   {(results?.items ?? []).map((student, index) => (
-                    <StudentCard key={student.id} student={student} index={index} />
+                    <StudentCard key={student.id} student={student} index={(currentPage - 1) * DIRECTORY_PAGE_SIZE + index} />
                   ))}
                 </div>
+              )}
+              {!error && pageCount > 1 && (
+                <nav className={styles.pager} aria-label="Talent pages">
+                  <button className="ui-button" type="button" aria-disabled={loading || currentPage <= 1}
+                    onClick={() => goToPage(currentPage - 1)}>Previous</button>
+                  <span aria-live="polite">Page {currentPage} of {pageCount}</span>
+                  <button className="ui-button" type="button" aria-disabled={loading || currentPage >= pageCount}
+                    onClick={() => goToPage(currentPage + 1)}>Next</button>
+                </nav>
               )}
               {loading && !results ? <LoadingCards /> : null}
             </div>
@@ -530,13 +555,13 @@ function StudentCard({ student, index }: { student: TalentDirectoryItem; index: 
       className={styles.studentCard}
       data-student-id={student.id}
     >
-      <Link href={`/students/${student.id}`} aria-label={`View ${student.name}'s profile`}>
+      <Link prefetch={false} href={`/students/${student.id}`} aria-label={`View ${student.name}'s profile`}>
         <div className={styles.cardTopline}>
           <span>Portfolio {String(index + 1).padStart(2, "0")}</span>
           <span>{prettyValue(student.status)}</span>
         </div>
         <div className={styles.cardIdentity}>
-          <span className={styles.avatarMark} aria-hidden="true">{student.avatarMediaId ? <Image src={`/media/${student.avatarMediaId}`} alt="" width={64} height={64} unoptimized style={{ borderRadius: "50%", objectFit: "cover" }} /> : student.name.charAt(0)}</span>
+          <span className={styles.avatarMark} aria-hidden="true">{student.avatarMediaId ? <Image src={`/media/${student.avatarMediaId}?variant=directory`} alt="" width={64} height={64} unoptimized style={{ borderRadius: "50%", objectFit: "cover" }} /> : student.name.charAt(0)}</span>
           <div><h3 className="ui-card-title">{student.name}</h3><p>{student.headline}</p></div>
         </div>
         <ul className={styles.skillList} aria-label={`${student.name}'s key skills`}>

@@ -101,7 +101,7 @@ const Carousel_001 = ({
       >
         {images.map((image, index) => (
           <SwiperSlide key={index} className={styles.slide}>
-<Link href={image.href} className={styles.projectSlide}>
+<Link prefetch={false} href={image.href} className={styles.projectSlide}>
               <span className={styles.projectGraphic} data-media-fallback={!image.src || failedMedia[image.src] ? "true" : "false"}>
                 <span className={styles.graphicCaption}>Field study / {String(index + 1).padStart(2, "0")}</span>
                 <span className={styles.projectNumber} aria-hidden="true">{image.domain.split(/[\s/]+/).filter(Boolean).slice(0, 2).map(word => word[0]).join("").toUpperCase()}</span>
