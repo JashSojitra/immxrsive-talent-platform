@@ -588,12 +588,22 @@ export const studentProfiles = pgTable(
 
 export const articleCategoryEnum = pgEnum("article_category", ["student_success", "event", "news"]);
 export const articleStatusEnum = pgEnum("article_status", ["draft", "in_review", "published", "archived"]);
+export const featuredPeople = pgTable("featured_people", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  identityKey: text("identity_key").notNull().unique(),
+  name: text("name").notNull(), role: text("role").default("").notNull(),
+  mediaId: uuid("media_id").references(() => mediaAssets.id, { onDelete: "restrict" }),
+  email: text("email"),
+  profileId: uuid("profile_id").references(() => studentProfiles.id, { onDelete: "restrict" }),
+}, t => [index("featured_people_email_idx").on(t.email), check("featured_people_name_check", sql`length(trim(${t.name})) BETWEEN 1 AND 120`)]).enableRLS();
+
 export const articles = pgTable("articles", {
   id: uuid("id").defaultRandom().primaryKey(), slug: text("slug").notNull().unique(),
   category: articleCategoryEnum("category").notNull(), status: articleStatusEnum("status").default("draft").notNull(),
   title: text("title").notNull(), excerpt: text("excerpt").default("").notNull(), bodyMarkdown: text("body_markdown").default("").notNull(),
   coverMediaId: uuid("cover_media_id").references(() => mediaAssets.id, { onDelete: "restrict" }), coverAlt: text("cover_alt").default("").notNull(),
   studentProfileId: uuid("student_profile_id").references(() => studentProfiles.id, { onDelete: "restrict" }),
+  featuredPersonId: uuid("featured_person_id").references(() => featuredPeople.id, { onDelete: "restrict" }),
   featuredPersonName: text("featured_person_name").default("").notNull(),
   featuredPersonRole: text("featured_person_role").default("").notNull(),
   featuredPersonMediaId: uuid("featured_person_media_id").references(() => mediaAssets.id, { onDelete: "restrict" }),
@@ -620,6 +630,25 @@ export const articles = pgTable("articles", {
   check("articles_success_approval_check", sql`${t.status} <> 'published' OR ${t.category} <> 'student_success' OR (${t.studentProfileId} IS NOT NULL AND ${t.studentApprovedAt} IS NOT NULL) OR ${t.consentRecordedAt} IS NOT NULL`),
   index("articles_featured_email_idx").on(t.featuredPersonEmail),
   index("articles_public_idx").on(t.status, t.category, t.publishedAt),
+]).enableRLS();
+
+export const articleStudents = pgTable("article_students", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  articleId: uuid("article_id").notNull().references(() => articles.id, { onDelete: "cascade" }),
+  profileId: uuid("profile_id").references(() => studentProfiles.id, { onDelete: "restrict" }),
+  featuredPersonId: uuid("featured_person_id").references(() => featuredPeople.id, { onDelete: "restrict" }),
+  name: text("name").default("").notNull(), role: text("role").default("").notNull(),
+  mediaId: uuid("media_id").references(() => mediaAssets.id, { onDelete: "restrict" }),
+  consentSource: text("consent_source").default("").notNull(),
+  recordedBy: text("recorded_by").notNull().references(() => authUsers.id, { onDelete: "restrict" }),
+  displayOrder: integer("display_order").notNull(),
+}, t => [
+  check("article_students_subject_check", sql`(${t.profileId} IS NOT NULL)::int + (${t.featuredPersonId} IS NOT NULL)::int = 1`),
+  check("article_students_consent_check", sql`${t.featuredPersonId} IS NULL OR length(trim(${t.consentSource})) > 0`),
+  uniqueIndex("article_students_profile_unique").on(t.articleId, t.profileId),
+  uniqueIndex("article_students_person_unique").on(t.articleId, t.featuredPersonId),
+  index("article_students_profile_idx").on(t.profileId),
+  index("article_students_person_idx").on(t.featuredPersonId),
 ]).enableRLS();
 
 export const studentProfileSkills = pgTable(

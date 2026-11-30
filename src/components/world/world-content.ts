@@ -11,7 +11,7 @@ export type PlaceId = "hub" | "queen" | "stories" | "showcase" | "dock" | "launc
 export type WorldLink = { label: string; href: string; external?: boolean };
 
 export type StoryCard =
-  | { kind: "student"; name: string; role: string; initials: string; photo?: string; preview: string; profileHref?: string; href?: string }
+  | { kind: "student"; name: string; role: string; initials: string; photo?: string; preview: string; highlights?: import("@/updates/world-content").StoryHighlight[]; profileHref?: string; href?: string }
   | { kind: "coming-soon" };
 
 export type ShowcaseCard =

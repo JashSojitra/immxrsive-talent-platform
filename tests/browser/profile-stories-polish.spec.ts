@@ -70,7 +70,7 @@ test("profile geometry, circular avatars, skill entry and published story frames
     for (const [index, status] of (["published", "published", "draft"] as const).entries()) {
       const [article] = await c.db.insert(s.articles).values({ slug: `polish-story-${index}-${suffix}`, title: `Fixture success story ${index}`, category: "student_success", status, excerpt: "Building useful immersive experiences.", bodyMarkdown: "A synthetic story for browser verification.", studentProfileId: profile.id, studentApprovedAt: new Date(), publishedAt: new Date(Date.now() + index * 1000), authorDisplayName: "Fixture editor", createdBy: owner, updatedBy: owner }).returning(); articleIds.push(article.id);
     }
-    const volumes = await (await page.request.get("/api/world/stories")).json(); expect(volumes[0].href).toBe(`/updates/polish-story-1-${suffix}`); expect(volumes[1].href).toBe(`/updates/polish-story-0-${suffix}`); expect(JSON.stringify(volumes)).not.toContain(`polish-story-2-${suffix}`);
+    const volumes = await (await page.request.get("/api/world/stories")).json(); expect(volumes[0].href).toBe(`/updates/polish-story-1-${suffix}`); expect(volumes[0].highlights.map((h: { href: string }) => h.href)).toEqual([`/updates/polish-story-1-${suffix}`, `/updates/polish-story-0-${suffix}`]); expect(volumes[1].href).toBeNull(); expect(JSON.stringify(volumes)).not.toContain(`polish-story-2-${suffix}`);
     await page.goto("/world");
     const enter = page.getByRole("button", { name: "Enter the world" }); const fallback = page.getByRole("heading", { level: 1, name: "ImmXrsive World" });
     await expect(enter.or(fallback)).toBeVisible({ timeout: 60_000 });

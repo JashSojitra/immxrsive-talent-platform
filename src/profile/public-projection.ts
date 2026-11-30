@@ -1,3 +1,4 @@
+import { featuredIn } from "@/updates/featured-in";
 import { backgroundEntry } from "@/profile/background";
 import { withoutPublicContacts, publicContactSafeUrl } from "@/lib/public-contact";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -92,10 +93,11 @@ export async function querySelfServiceProfileProjection(
 
   const projectRows = await queryFeaturedProjectRows(db, [profile.id]);
   const ids = projectRows.map(project => project.id);
-  const [projectAssets, technologies, curatedCredits] = await Promise.all([
+  const [projectAssets, technologies, curatedCredits, featuredArticles] = await Promise.all([
     queryStructuredProjectAssets(db, ids),
     ids.length ? db.select({ projectId: projectTechnologies.projectId, name: projectTechnologies.technologyName }).from(projectTechnologies).where(inArray(projectTechnologies.projectId, ids)).orderBy(projectTechnologies.displayOrder) : Promise.resolve([]),
     queryCuratedCredits(db, profile.id),
+    requirePublished ? featuredIn(db, profile.id) : Promise.resolve([]),
   ]);
   return withoutPublicContacts({
     id: profile.id,
@@ -108,6 +110,7 @@ export async function querySelfServiceProfileProjection(
     skills: skillRows.map(({ name }) => name),
     projects: projectRows.map(project => ({ id: project.id, title: project.title, description: project.description, domain: project.domain, role: project.role, technologies: technologies.filter(t => t.projectId === project.id).map(t => t.name), links: publicAssets(projectAssets, project.id) })),
     curatedCredits,
+    featuredIn: featuredArticles,
     presentationPreset: profile.presentationPreset as PublicStudentProfile["presentationPreset"],
     heroMedia: profile.heroMedia as PublicStudentProfile["heroMedia"],
     sectionOrder: profile.sectionOrder,

@@ -4,6 +4,7 @@ export default defineConfig({
   dialect: "postgresql",
   schema: "./src/db/schema.ts",
   out: "./drizzle",
+  migrations: { prefix: "timestamp" },
   strict: true,
   verbose: true,
 });
