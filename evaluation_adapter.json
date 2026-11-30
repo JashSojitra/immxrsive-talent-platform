@@ -1,14 +1,14 @@
 {
-    "release":  "R4",
-    "status":  "R4_STAFF_AND_STUDENT_ACCEPTANCE_COMPLETED_FREEZE_PENDING",
-    "deployment_url":  "https://immxrsive-talent-platform.vercel.app",
-    "repository_url":  "https://github.com/JashSojitra/immxrsive-talent-platform",
-    "chosen_challenge":  "R4.14 - Duplicate Domain Warning",
-    "fixture_source_mapping":  "docs/course/r4/fixture-sources.md",
+    "release": "FINAL",
+    "status": "FINAL_CANDIDATE_VERIFICATION_PENDING",
+    "deployment_url": "https://immxrsive-talent-platform.vercel.app",
+    "repository_url": "https://github.com/JashSojitra/immxrsive-talent-platform",
+    "chosen_challenge": "R4.14 - Duplicate Domain Warning",
+    "fixture_source_mapping": "docs/course/r4/fixture-sources.md",
     "checks":  [
                    {
                        "requirement_or_scenario":  "F.01-F.07",
-                       "entry_point":  "/admin/imports/legacy",
+                       "entry_point":  "/admin/imports/legacy, /api/admin/imports/legacy",
                        "method_or_action":  "Dry run and import the final legacy fixture, then repeat. CLI: npm run import:legacy -- data/fixtures/final/legacy_export.json [--dry-run]",
                        "role":  "XR administrator or platform super administrator; CLI database operator",
                        "setup":  "Use a disposable database with the legacy import migration applied and the supplied legacy_export.json",
@@ -16,7 +16,7 @@
                    },
                    {
                        "requirement_or_scenario":  "F.08-F.09",
-                       "entry_point":  "/student/profile/claim",
+                       "entry_point":  "/student/profile/claim, /api/v1/student/profile/claims",
                        "method_or_action":  "Find an unclaimed profile from the student dashboard and select Claim this profile. POST /api/v1/student/profile/claims with studentId.",
                        "role":  "Signed-in student with verified Algoma affiliation",
                        "setup":  "Import legacy_export.json into a disposable database. Use synthetic verified accounts for both an exact legacy address (algoma.example in the fixture) and a different address. Include an unverified account and an already-owned profile.",
@@ -24,7 +24,7 @@
                    },
                    {
                        "requirement_or_scenario":  "F.10",
-                       "entry_point":  "/admin/profile-claims",
+                       "entry_point":  "/admin/profile-claims, /api/admin/profile-claims",
                        "method_or_action":  "POST /api/admin/profile-claims with approve or reject, claimId and reason. To recover ownership, submit reassign with studentId, expectedOwnerUserId, targetUserId and reason.",
                        "role":  "XR administrator or platform super administrator",
                        "setup":  "One pending claim, one owned imported profile and a separate verified recovery account with no existing profile. The recovery account reference is shown in its student dashboard.",
@@ -48,7 +48,7 @@
                    },
                    {
                        "requirement_or_scenario":  "F.15-F.16",
-                       "entry_point":  "/student/profile/edit, /student/profile/claim and /admin/profiles",
+                       "entry_point":  "/student/profile/edit, /student/profile/claim and /admin/profiles, /api/admin/profiles, /api/admin/profiles/lifecycle, /api/v1/student/profile/lifecycle",
                        "method_or_action":  "Retire a portfolio, open its public URL and a shared project, then restore via staff (POST /api/admin/profiles/lifecycle with kind, id and action).",
                        "role":  "Verified portfolio owner and XR administrator or platform super administrator",
                        "setup":  "A published portfolio with a public contribution to a published project shared with another student.",
@@ -125,6 +125,118 @@
                        "role":  "release operator",
                        "setup":  "Existing R1-R3 tests; ld; authorized deployment",
                        "expected_behavior":  "Full Windows cycle 4 engineering gates PASS; caller review/local commit authorized. Hosted/manual acceptance, production deployment complete; immutable R4-submission tag and manual acceptance PENDING; no tag created."
+                   },
+                   {
+                       "requirement_or_scenario":  "Updates and stories",
+                       "entry_point":  "/updates, /updates/{slug}, /stories, /updates/rss.xml, /updates/og",
+                       "method_or_action":  "Filter updates, open an article, inspect RSS and the share image, and follow the Stories redirect.",
+                       "role":  "Public visitor",
+                       "setup":  "Published update and approved student story.",
+                       "expected_behavior":  "Public content loads and private drafts stay excluded."
+                   },
+                   {
+                       "requirement_or_scenario":  "Staff publishing and student story approval",
+                       "entry_point":  "/admin/updates, /admin/updates/new, /admin/updates/{id}, /api/admin/articles, /api/student/stories, /student/dashboard",
+                       "method_or_action":  "Create a draft, approve a linked story through the signed-in student flow, then publish through staff.",
+                       "role":  "XR administrator and relevant student",
+                       "setup":  "Separate authorized accounts and a draft linked to the student.",
+                       "expected_behavior":  "Publishing honors editorial permissions and student approval."
+                   },
+                   {
+                       "requirement_or_scenario":  "World and curated showcase",
+                       "entry_point":  "/world, /api/world/stories, /showcase, /api/admin/projects/{projectId}/showcase, /student/projects/{projectId}/showcase",
+                       "method_or_action":  "Browse World and the showcase, then exercise authorized project showcase controls.",
+                       "role":  "Public visitor, verified maintainer and XR administrator",
+                       "setup":  "Published curated project and approved story.",
+                       "expected_behavior":  "Visitors see published material and actors can use their own controls."
+                   },
+                   {
+                       "requirement_or_scenario":  "Project help",
+                       "entry_point":  "/help, /help/projects",
+                       "method_or_action":  "Follow project help and locate evidence and publication instructions.",
+                       "role":  "Public visitor or student",
+                       "setup":  "None.",
+                       "expected_behavior":  "Project guidance is reachable."
+                   },
+                   {
+                       "requirement_or_scenario":  "F.33-F.38 Demo trust and availability",
+                       "entry_point":  "/admin/demo-trust, /api/admin/demo-trust, /api/v1/embed-check, /admin/projects/{projectId}/demo, /student/projects/{projectId}/edit, /projects/{projectId}",
+                       "method_or_action":  "Review a typed demo URL as staff, test trusted launch and exit, then try unavailable, archived and replaced builds. TODO-CONFIRM build availability control and mutation route.",
+                       "role":  "XR administrator, verified maintainer and public visitor",
+                       "setup":  "Published demo project with fallback and eligible external host.",
+                       "expected_behavior":  "Launch is explicit and isolated. Build states and failures preserve fallback and project history."
+                   },
+                   {
+                       "requirement_or_scenario":  "F.17-F.18 Duplicate merge",
+                       "entry_point":  "TODO-CONFIRM staff Merge duplicates page and mutation route; /students/{studentId}, /partners/{companyId}",
+                       "method_or_action":  "Merge a fixture duplicate and request its previously public URL.",
+                       "role":  "XR administrator and public visitor",
+                       "setup":  "Two previously public records with relationships and separate IDs.",
+                       "expected_behavior":  "Relationships resolve to the survivor and old public URLs return 308 to that record."
+                   },
+                   {
+                       "requirement_or_scenario":  "F.19 Maintainer recovery",
+                       "entry_point":  "TODO-CONFIRM staff project reassignment control and mutation route",
+                       "method_or_action":  "Assign an eligible new maintainer as staff and reopen the original project.",
+                       "role":  "XR administrator with a separate eligible new maintainer",
+                       "setup":  "Managed project with prior contributors.",
+                       "expected_behavior":  "Project identity and contributor history persist while write access moves to the new maintainer."
+                   },
+                   {
+                       "requirement_or_scenario":  "F.20-F.26 Privacy and usability regression",
+                       "entry_point":  "/talent, /students/{studentId}, /projects/{projectId}, /partners/{companyId}, /student/dashboard, /admin",
+                       "method_or_action":  "Inspect responses as public and signed-in non-owner users, then complete the core workflows by keyboard and check visible focus and labels.",
+                       "role":  "Public visitor, student, contributor and staff",
+                       "setup":  "Private fields, limited collaboration and representative published records.",
+                       "expected_behavior":  "Server projections omit unauthorized content and primary controls remain keyboard usable."
+                   },
+                   {
+                       "requirement_or_scenario":  "F.27-F.29 Scale fixture and bounded listings",
+                       "entry_point":  "/admin/imports/legacy, /api/admin/imports/legacy, /talent, /api/v1/talent, /projects",
+                       "method_or_action":  "Use the legacy importer for scale_fixture.json and compare first-load results and network traffic with a small baseline. TODO-CONFIRM pagination parameters.",
+                       "role":  "XR administrator and public visitor",
+                       "setup":  "Disposable migrated database and supplied scale fixture.",
+                       "expected_behavior":  "Listings page their results, use thumbnails or placeholders and defer heavy assets."
+                   },
+                   {
+                       "requirement_or_scenario":  "F.30-F.32 Diagnostics",
+                       "entry_point":  "TODO-CONFIRM staff Diagnostics route and endpoint; /admin/activity",
+                       "method_or_action":  "Cause a controlled failure, find sanitized context and correlate with server logs by request ID where available.",
+                       "role":  "Authorized staff and deployment operator",
+                       "setup":  "Disposable candidate with a controlled failing dependency.",
+                       "expected_behavior":  "Staff can investigate the failure while unrelated browsing remains usable."
+                   },
+                   {
+                       "requirement_or_scenario":  "Post-grading fixture retirement",
+                       "entry_point":  "npm run fixtures:retire-grading -- --dry-run; /admin/activity",
+                       "method_or_action":  "Preview and apply using --actor <staff-account-id>, then repeat the preview.",
+                       "role":  "Database operator with an XR administrator or platform super administrator audit actor",
+                       "setup":  "Import both grading fixtures and add an unmapped control record.",
+                       "expected_behavior":  "Mapped grading students, projects and companies lose public availability. The audit ledger and history remain available."
+                   },
+                   {
+                       "requirement_or_scenario":  "Stored media and project screenshots",
+                       "entry_point":  "/api/media, /media/{id}, /api/projects/{id}/screenshots",
+                       "method_or_action":  "Upload eligible media and reorder screenshots in the project editor. Read back public media.",
+                       "role":  "Authorized editor and public visitor",
+                       "setup":  "Owned editable project and image fixture.",
+                       "expected_behavior":  "Editor permissions govern mutations and public media is served only when eligible."
+                   },
+                   {
+                       "requirement_or_scenario":  "Contextual story inquiries",
+                       "entry_point":  "/contact, /contact?story={slug}",
+                       "method_or_action":  "Open Contact from an approved public story and inspect the inquiry's source.",
+                       "role":  "Public visitor",
+                       "setup":  "Published student success story.",
+                       "expected_behavior":  "The inquiry opens with story context. Ordinary Contact links lead to talent, projects and partners."
+                   },
+                   {
+                       "requirement_or_scenario":  "GitHub sign-in entry",
+                       "entry_point":  "/auth/github/start, /student/sign-in, /admin/sign-in",
+                       "method_or_action":  "Start OAuth from each sign-in page through the same-origin link and complete the callback.",
+                       "role":  "Student or staff",
+                       "setup":  "Configured GitHub OAuth and matching callback origin.",
+                       "expected_behavior":  "GitHub sign-in starts from the application and the returned session retains the applicable role checks."
                    }
                ],
     "regression_checks":  [
@@ -345,62 +457,23 @@
                                   "expected_behavior":  "Tag exists and identifies exact assessed deployed commit"
                               }
                           ],
-    "evidence_limits":  "Official R4 brief, deadline email, assignment instructions and supplied generic templates reviewed. Checks map routes and expected behavior; they are not pass assertions. Live student request/review, reviewer access, tag and Moodle receipt remain pending.",
-    "validation":  {
-                       "status":  "LIVE_STAFF_AND_STUDENT_REVIEW_OPERATOR_CONFIRMED_TAG_PENDING",
-                       "report":  "docs/course/r4/validation-report.md",
-                       "acceptance_matrix":  "docs/course/r4/acceptance-matrix.md",
-                       "candidate_fingerprint_record":  "docs/course/r4/validation-evidence/candidate.json",
-                       "executed_browser_cases":  149,
-                       "browser_discovered_cases":  154,
-                       "full_unit_frontend_suite_executed":  true,
-                       "full_integration_suite_executed":  true,
-                       "production_build_executed":  true,
-                       "fixture_urls_verified":  true,
-                       "premerge_ready":  true,
-                       "browser_passed_cases":  149,
-                       "browser_failed_cases":  0,
-                       "browser_existing_skipped_cases":  5,
-                       "browser_flaky_cases":  0,
-                       "executed_unit_cases":  293,
-                       "executed_frontend_cases":  117,
-                       "executed_integration_cases":  216,
-                       "exact_seed_cli_executed":  true,
-                       "staff_student_browser_authorization_executed":  true,
-                       "latest_windows_rerun":  "PASS",
-                       "windows_evidence":  "docs/course/r4/validation-evidence/windows-cycle4",
-                       "external_course_acceptance_complete":  true,
-                       "production_release_ready":  true,
-                       "candidate_fingerprint":  "6f6dde98f90e129106386ba45f731890aa230bebd1d1ec5cb52b0c32d31b7ca4",
-                       "production_deployed":  true,
-                       "production_migration_count":  14,
-                       "production_http_checks_passed":  29,
-                       "production_browser_checks_passed":  20,
-                       "authenticated_production_staff_acceptance":  true,
-                       "production_evidence":  "docs/course/r4/production-evidence/closeout-2026-11-18/closeout.json",
-                       "latest_closeout_unit_frontend_passed":  411,
-                       "latest_closeout_http_passed":  23,
-                       "latest_closeout_browser_passed":  20,
-                       "live_student_request_review":  false,
-                       "release_tag_created":  false,
-                       "candidate_fingerprint_scope":  "Historical Windows cycle 4, before PR #12"
-                   },
-    "deployed_commit":  "34426d89060b500ceeb7f7c9be866fc49cfb09cc",
-    "fixture_setup":  "Four unchanged instructor HTML pages are hosted at /fixtures/r4/\u003cfilename\u003e. Use staff import/review/apply/save; publish separately. Exact URLs/hashes and installed IDs are in docs/course/r4/fixture-sources.md. Do not run disposable seeding scripts against production.",
-    "test_access":  "Staff: /admin/sign-in with own GitHub account; share internal account ID privately for independent identity verification and approved staff assignment. Owner staff access is verified; reviewer access remains pending. Student: existing legitimately verified maintainer, separate from reviewing staff. Never commit credentials.",
-    "installed_fixtures":  {
-                               "published_company_id":  "4912f68c-6ca7-403f-8f9e-6c9e713b02bd",
-                               "partner_url":  "https://immxrsive-talent-platform.vercel.app/partners/4912f68c-6ca7-403f-8f9e-6c9e713b02bd",
-                               "sparse_draft_id":  "8fa3db85-3ec5-4530-9585-1cd269dac3b0",
-                               "COL01":  "3719463f-6832-426f-a112-9dc4a3b0eeb7",
-                               "COL02":  "af393cdc-3da9-4b90-b394-bf13f01f3fb6",
-                               "student_request_id":  null
-                           },
-    "live_student_review_evidence":  {
-                                         "student_project_id":  "610a8803-f7e0-4b59-a97b-b7f6aa393367",
-                                         "partner_id":  "4912f68c-6ca7-403f-8f9e-6c9e713b02bd",
-                                         "student_request":  "submitted and pending state observed",
-                                         "staff_decision":  "approved by separate authorized reviewer, operator-confirmed November 18 2026",
-                                         "evidence_scope":  "operator confirmation; no independent DB readback provided"
-                                     }
+    "evidence_limits": "Route and setup evidence. TODO-CONFIRM marks exact routes or controls pending integration. Production migration output, scale measurements, team regression results and the assessed deployment remain pending.",
+    "validation": {
+        "status": "FINAL_VERIFICATION_PENDING",
+        "report": "docs/final/regression-checklist.md",
+        "acceptance_matrix": "docs/final/requirements-matrix.md",
+        "migration_report": "docs/final/migration-report.md",
+        "scale_evidence": "docs/final/scale-evidence.md",
+        "release_tag_created": null
+    },
+    "deployed_commit": null,
+    "fixture_setup": "Import data/fixtures/final/legacy_export.json and data/fixtures/final/scale_fixture.json using the ordinary legacy import path on a migrated disposable database. See docs/course/r4/fixture-sources.md for historical R4 fixture setup.",
+    "test_access": "See docs/final/reviewer-access.md for the verified student, contributor, claims and staff setup. Put actual access details in Moodle Online text.",
+    "installed_fixtures": {
+        "final_status": "TODO: record verified final fixture IDs and links"
+    },
+    "live_student_review_evidence": {
+        "final_status": "TODO: record final verified student and staff journey evidence"
+    },
+    "release_tag": "FINAL-submission"
 }
