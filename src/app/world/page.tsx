@@ -1,5 +1,5 @@
 import { getRuntimeDatabase } from "@/db/runtime";
-import { worldUpdates } from "@/updates/world";
+import { worldShowcase, worldUpdates } from "@/updates/world";
 import type { Metadata } from "next";
 
 import { WorldExperience } from "@/components/world/WorldExperience";
@@ -11,6 +11,7 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 export default async function WorldPage() {
-  const data = await worldUpdates(getRuntimeDatabase());
-  return <WorldExperience {...data} />;
+  const db = getRuntimeDatabase();
+  const [updates, showcase] = await Promise.all([worldUpdates(db), worldShowcase(db)]);
+  return <WorldExperience {...updates} showcase={showcase} />;
 }

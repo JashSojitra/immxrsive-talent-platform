@@ -14,9 +14,24 @@ export type StoryCard =
   | { kind: "student"; name: string; role: string; initials: string; photo?: string; preview: string; highlights?: import("@/updates/world-content").StoryHighlight[]; profileHref?: string; href?: string }
   | { kind: "coming-soon" };
 
-export type ShowcaseCard =
-  | { kind: "project"; name: string; summary?: string; tags: string[]; href?: string }
-  | { kind: "coming-soon" };
+export const SHOWCASE_SLOTS = 4;
+
+export type ShowcaseProject = {
+  id: string;
+  title: string;
+  summary: string;
+  domain: string;
+  tags: string[];
+  thumbnail: { url: string; alt: string } | null;
+};
+
+export function showcaseProjectHref(id: string) {
+  return `/projects/${encodeURIComponent(id)}`;
+}
+
+export function exhibitLabel(index: number) {
+  return `Exhibit ${String(index + 1).padStart(2, "0")}`;
+}
 
 export type Place = {
   id: PlaceId;
@@ -31,7 +46,7 @@ export type Place = {
   links: WorldLink[];
   stories?: StoryCard[];
   papers?: import("@/updates/world-content").NewsPaper[];
-  showcase?: ShowcaseCard[];
+  showcase?: ShowcaseProject[];
 };
 
 export const WORLD_TITLE = "ImmXrsive World";
@@ -80,27 +95,6 @@ export const places: readonly Place[] = [
     lat: 36,
     lon: 144,
     links: [{ label: "Browse all projects", href: "/projects" }, { label: "XR showcase", href: "/showcase" }],
-    showcase: [
-      {
-        kind: "project",
-        name: "SYNC",
-        summary: "Security workforce scheduling and dispatch, with a vision for XR training. 2026 hackathon grand-prize project.",
-        tags: ["Software", "Operations", "XR vision"],
-      },
-      {
-        kind: "project",
-        name: "Canon DNA",
-        summary: "A reuse-driven application design studio concept, built for a Canon hackathon challenge.",
-        tags: ["Software", "Design systems"],
-      },
-      {
-        kind: "project",
-        name: "Project Nexus",
-        summary: "An AI-assisted employee onboarding platform that turns a fragmented onboarding process into a smoother, more efficient start for new employees.",
-        tags: ["AI", "Software", "Onboarding"],
-      },
-      { kind: "coming-soon" },
-    ],
   },
   {
     id: "dock",

@@ -22,16 +22,13 @@ test("world links are either internal routes or HTTPS pages opened as external",
   }
 });
 
-test("stories and showcase never invent content: unknown slots are explicit placeholders", () => {
+test("static world content has a story placeholder and no bundled showcase projects", () => {
   const stories = places.find(place => place.id === "stories")!.stories!;
   const students = stories.filter(story => story.kind === "student");
   expect(students).toHaveLength(0);
   expect(stories.filter(story => story.kind === "coming-soon").length).toBeGreaterThan(0);
 
-  const showcase = places.find(place => place.id === "showcase")!.showcase!;
-  const projects = showcase.filter(item => item.kind === "project");
-  expect(projects.map(item => item.name)).toEqual(["SYNC", "Canon DNA", "Project Nexus"]);
-  for (const project of projects) expect(project.summary).toBeTruthy();
+  expect(places.find(place => place.id === "showcase")).not.toHaveProperty("showcase");
 });
 
 test("latitude/longitude map to unit vectors with the hub on the north pole", () => {

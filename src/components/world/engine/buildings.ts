@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
 
-import type { PlaceId } from "../world-content";
+import { exhibitLabel, SHOWCASE_SLOTS, showcaseProjectHref, type PlaceId, type ShowcaseProject } from "../world-content";
 import { accent, brand } from "./palette";
 import { mulberry32 } from "./noise";
 import { XR_ICON_PATHS, XR_ICON_VIEWBOX } from "./xr-icon";
@@ -388,25 +388,28 @@ export function buildStories(volumes: import("@/updates/world-content").StoryVol
 
 /* ---------- Showcase Lab ---------- */
 
-function holoTexture(title: string, subtitle: string) {
+function holoTexture(title: string | undefined, subtitle: string) {
   return canvasTexture(512, 320, ctx => {
+    const accentColor = title ? "#8ef0d4" : "#acb6c3";
+    const text = title ?? "Coming soon";
     ctx.fillStyle = "rgba(10,30,48,.55)";
     ctx.fillRect(0, 0, 512, 320);
-    ctx.strokeStyle = "#8ef0d4";
+    ctx.strokeStyle = accentColor;
     ctx.lineWidth = 6;
     ctx.strokeRect(6, 6, 500, 308);
-    ctx.fillStyle = "#8ef0d4";
+    ctx.fillStyle = accentColor;
     ctx.font = `500 26px ${FONT}`;
     ctx.fillText(subtitle.toUpperCase(), 32, 60);
     ctx.fillStyle = "#f4f0e8";
-    ctx.font = `700 ${title.length > 9 ? 64 : 84}px ${FONT}`;
-    ctx.fillText(title, 30, 190);
-    ctx.fillStyle = "rgba(142,240,212,.5)";
+    ctx.font = `700 ${text.length > 9 ? 64 : 84}px ${FONT}`;
+    ctx.fillText(text.replace(/\s+/g, " "), 30, 190, 452);
+    ctx.fillStyle = accentColor;
+    ctx.globalAlpha = 0.5;
     for (let i = 0; i < 5; i++) ctx.fillRect(32, 236 + i * 14, 120 + ((i * 73) % 260), 5);
   });
 }
 
-function buildShowcase(): Omit<Building, "id"> {
+export function buildShowcase(projects: readonly ShowcaseProject[] = []): Omit<Building, "id"> {
   const group = new THREE.Group();
   group.add(mesh(new THREE.CylinderGeometry(4.7, 4.9, 0.6, 24), solid(0x1d2244), 0, 0.3, 0));
   const domeGeometry = new THREE.SphereGeometry(4.3, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -430,20 +433,26 @@ function buildShowcase(): Omit<Building, "id"> {
   // Orbiting holo exhibits.
   const orbit = new THREE.Group();
   orbit.position.y = 3.6;
-  const exhibits: Array<[string, string]> = [["SYNC", "Exhibit 01"], ["Canon DNA", "Exhibit 02"], ["Nexus", "Exhibit 03"], ["Soon", "Exhibit 04"]];
-  exhibits.forEach(([title, subtitle], index) => {
-    const angle = (index / exhibits.length) * Math.PI * 2;
+  for (let index = 0; index < SHOWCASE_SLOTS; index++) {
+    const project = projects[index];
+    const angle = (index / SHOWCASE_SLOTS) * Math.PI * 2;
     // Two back-to-back faces so the text never reads mirrored.
-    const material = new THREE.MeshBasicMaterial({ map: holoTexture(title, subtitle), transparent: true, toneMapped: false, depthWrite: false });
+    const material = new THREE.MeshBasicMaterial({ map: holoTexture(project?.title, exhibitLabel(index)), transparent: true, toneMapped: false, depthWrite: false });
     const panel = new THREE.Group();
     const face = mesh(new THREE.PlaneGeometry(2.8, 1.75), material);
     const back = mesh(new THREE.PlaneGeometry(2.8, 1.75), material);
     back.rotation.y = Math.PI;
+    panel.name = `showcase-exhibit:${index}`;
+    if (project) {
+      const href = showcaseProjectHref(project.id);
+      face.userData.projectHref = href;
+      back.userData.projectHref = href;
+    }
     panel.add(face, back);
     panel.position.set(Math.sin(angle) * 6.6, (index % 2) * 0.6, Math.cos(angle) * 6.6);
     panel.rotation.y = angle;
     orbit.add(panel);
-  });
+  }
   group.add(orbit);
   group.add(light(accent.ion, 45, 22, 4));
 
@@ -681,19 +690,22 @@ export function buildNewsstand(papers: import("@/updates/world-content").NewsPap
   return { group, extras: [], height: 6, footprint: 4.2, update: () => {} };
 }
 
-const builders: Record<PlaceId, () => Omit<Building, "id">> = {
-  hub: buildHub,
-  queen: buildQueen,
-  stories: buildStories,
-  showcase: buildShowcase,
-  dock: buildDock,
-  launchpad: buildLaunchpad,
-  newsstand: () => buildNewsstand([]),
-};
-
-export function buildBuildings(papers: import("@/updates/world-content").NewsPaper[] = [], volumes: import("@/updates/world-content").StoryVolume[] = []): Building[] {
+export function buildBuildings(
+  papers: import("@/updates/world-content").NewsPaper[] = [],
+  volumes: import("@/updates/world-content").StoryVolume[] = [],
+  showcase: readonly ShowcaseProject[] = [],
+): Building[] {
+  const builders: Record<PlaceId, () => Omit<Building, "id">> = {
+    hub: buildHub,
+    queen: buildQueen,
+    stories: () => buildStories(volumes),
+    showcase: () => buildShowcase(showcase),
+    dock: buildDock,
+    launchpad: buildLaunchpad,
+    newsstand: () => buildNewsstand(papers.slice(0, 5)),
+  };
   return (Object.keys(builders) as PlaceId[]).map(id => {
-    const built = id === "newsstand" ? buildNewsstand(papers.slice(0, 5)) : id === "stories" ? buildStories(volumes) : builders[id]();
+    const built = builders[id]();
     const frame = frames[id];
     placeOnSurface(built.group, frame.n, frame.front);
     built.group.name = `place:${id}`;

@@ -8,7 +8,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties,
 import type { FocusLayout, WorldHandle, WorldMode } from "./engine/world";
 import { PlaceContent } from "./PlaceContent";
 import { DockIcons, WorldDock } from "./WorldDock";
-import { placeById, places as staticPlaces, STORIES_SHELF_URL, tourOrder, WORLD_TITLE, type PlaceId, type Place } from "./world-content";
+import { exhibitLabel, showcaseProjectHref, type ShowcaseProject, placeById, places as staticPlaces, STORIES_SHELF_URL, tourOrder, WORLD_TITLE, type PlaceId, type Place } from "./world-content";
 import styles from "./world.module.css";
 
 type Phase = "loading" | "intro" | "explore" | "fallback";
@@ -28,14 +28,23 @@ function hasWebGL() {
 
 const emptyVolumes = padStoryVolumes([]);
 const emptyPapers: NewsPaper[] = [];
-export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }: { volumes?: StoryVolume[]; papers?: NewsPaper[] }) {
+const emptyShowcase: ShowcaseProject[] = [];
+
+export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers, showcase = emptyShowcase }: {
+  volumes?: StoryVolume[];
+  papers?: NewsPaper[];
+  showcase?: ShowcaseProject[];
+}) {
   const router = useRouter();
   const [storyVolumes, setStoryVolumes] = useState(volumes);
   const openStory = useCallback((href: string) => {
     const safe = safeStoryMessage(window.location.origin, window.location.origin, { type: "immxrsive:open-story", href });
     if (safe) router.push(safe);
   }, [router]);
-  const places = staticPlaces.map(place => place.id === "stories" ? { ...place, stories: storyVolumes.map(v => v.href ? { kind: "student" as const, name: v.name, role: v.role, initials: v.name.split(" ").map(w => w[0]).slice(0, 2).join(""), photo: v.photoUrl ?? undefined, preview: v.excerpt, highlights: v.highlights, href: v.href, profileHref: v.profileHref ?? undefined } : { kind: "coming-soon" as const }) } : place.id === "newsstand" ? { ...place, papers } : place);
+  const openProject = useCallback((href: string) => {
+    if (showcase.some(project => showcaseProjectHref(project.id) === href)) router.push(href);
+  }, [router, showcase]);
+  const places = staticPlaces.map(place => place.id === "stories" ? { ...place, stories: storyVolumes.map(v => v.href ? { kind: "student" as const, name: v.name, role: v.role, initials: v.name.split(" ").map(w => w[0]).slice(0, 2).join(""), photo: v.photoUrl ?? undefined, preview: v.excerpt, highlights: v.highlights, href: v.href, profileHref: v.profileHref ?? undefined } : { kind: "coming-soon" as const }) } : place.id === "newsstand" ? { ...place, papers } : place.id === "showcase" ? { ...place, showcase } : place);
   const labelEls = useRef(new Map<PlaceId, HTMLElement>());
   const worldElRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -142,8 +151,9 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
         if (params.has("list") || !hasWebGL()) { setPhase("fallback"); return; }
         const { createWorld } = await import("./engine/world");
         if (disposed || !canvasRef.current) return;
-        handle = createWorld(canvasRef.current, { reducedMotion: reduce.matches, fixedQuality: params.has("hq"), papers, volumes: currentVolumes }, {
+        handle = createWorld(canvasRef.current, { reducedMotion: reduce.matches, fixedQuality: params.has("hq"), papers, volumes: currentVolumes, showcase }, {
           onStory: openStory,
+          onProject: openProject,
           onNear: id => {
             setNear(id);
             if (id) setAnnouncement(`${placeById(id).name} is nearby. Press E or Enter to go inside.`);
@@ -184,7 +194,7 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
       handle?.dispose();
       worldRef.current = null;
     };
-  }, [noteInput, openPanel, openStory, papers, volumes]);
+  }, [noteInput, openPanel, openProject, openStory, papers, showcase, volumes]);
 
   /* The world fills the viewport below the site header. The header is sticky with a portal bar
      that scrolls away, so measure its real height instead of hard-coding it. */
@@ -341,6 +351,13 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
               </li>
             ))}
             {storyVolumes.filter(v => v.href).slice(0, 2).map((story, index) => <li key={story.href}><Link href={story.href!} onClick={e => { e.preventDefault(); noteInput(); openStory(story.href!); }}>Stories House frame {index + 1}: {story.name}</Link></li>)}
+            {showcase.map((project, index) => (
+              <li key={project.id}>
+                <Link href={showcaseProjectHref(project.id)} onNavigate={noteInput}>
+                  Showcase Lab {exhibitLabel(index)}: {project.title}
+                </Link>
+              </li>
+            ))}
           </ul>
         </nav>
       )}
