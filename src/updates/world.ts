@@ -3,9 +3,9 @@ import type { Database } from "@/db/client";
 import { listPublicProjects } from "@/projects/public-directory";
 import { SHOWCASE_SLOTS, type ShowcaseProject } from "@/components/world/world-content";
 import { publicArticles } from "./service";
-import { padStoryVolumes, newsstandPapers, studentBooks } from "./world-content";
+import { NEWSSTAND_SLOTS, padStoryVolumes, newsstandPapers, studentBooks } from "./world-content";
 export async function worldUpdates(db: Database) {
-  const [posts, updates] = await Promise.all([publicArticles(db), publicArticles(db, "updates", 5)]);
+  const [posts, updates] = await Promise.all([publicArticles(db), publicArticles(db, "updates", NEWSSTAND_SLOTS)]);
   return { volumes: padStoryVolumes(studentBooks(posts)), papers: newsstandPapers(updates) };
 }
 

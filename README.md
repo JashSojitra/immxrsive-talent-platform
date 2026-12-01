@@ -72,3 +72,5 @@ If `TEST_DATABASE_URL` is absent, the PostgreSQL suite is reported as skipped. U
 - `GET /api/v1/skills` returns database-backed skills plus availability and status metadata.
 
 Skill filters use AND semantics. Repeated availability and status values use OR semantics within their category, while all categories combine with AND. Invalid filter values return a structured `400` response.
+
+See [third-party notices](third_party/NOTICES.md) for the Newsstand reader source and bundled runtime.

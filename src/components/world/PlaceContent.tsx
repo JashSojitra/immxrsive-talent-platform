@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { formatPaperDate, NEWSSTAND_SLOTS } from "@/updates/world-content";
 
 import { exhibitLabel, showcaseProjectHref, type Place, type WorldLink } from "./world-content";
 import styles from "./world.module.css";
@@ -12,7 +13,10 @@ function WorldAnchor({ link }: { link: WorldLink }) {
 }
 
 /** Content for one place. Shared by the in-world panel and the accessible list view. */
-export function PlaceContent({ place, headingId, headingLevel = 2 }: { place: Place; headingId?: string; headingLevel?: 2 | 3 }) {
+export function PlaceContent({ place, headingId, headingLevel = 2, onPaper, onPaperFocus }: {
+  place: Place; headingId?: string; headingLevel?: 2 | 3;
+  onPaper?: (href: string) => void; onPaperFocus?: (href: string | null) => void;
+}) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
     <div className={styles.placeContent} data-place={place.id}>
@@ -45,7 +49,28 @@ export function PlaceContent({ place, headingId, headingLevel = 2 }: { place: Pl
         </ul>
       )}
 
-      {place.papers && <section aria-label="Newsstand papers">{place.papers.length ? place.papers.slice(0, 5).map(paper => <article key={paper.href} className={styles.projectCard}><h3><Link href={paper.href}>{paper.title}</Link></h3><time dateTime={paper.date}>{paper.date}</time><p>{paper.excerpt}</p></article>) : <p>News coming soon</p>}</section>}
+      {place.papers && (
+        <section className={styles.cardGrid} aria-label="Newsstand papers">
+          {place.papers.length ? place.papers.slice(0, NEWSSTAND_SLOTS).map(paper => (
+            <article key={paper.href} className={`${styles.projectCard} ${styles.newsCard}`}>
+              {paper.cover && <Image className={styles.newsCover} src={paper.cover.url}
+                alt={paper.cover.alt} width={320} height={180} unoptimized />}
+              <div className={styles.newsMeta}>
+                <span className={styles.newsChip}>{paper.category.toUpperCase()}</span>
+                {paper.date && <time dateTime={paper.date}>{formatPaperDate(paper.date)}</time>}
+              </div>
+              <h3><Link className={styles.newsLink} href={paper.href}
+                onFocus={() => onPaperFocus?.(paper.href)} onBlur={() => onPaperFocus?.(null)}
+                onClick={event => {
+                  if (!onPaper || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  onPaper(paper.href);
+                }}>{paper.title}</Link></h3>
+              <p className={styles.newsExcerpt}>{paper.excerpt}</p>
+            </article>
+          )) : <p>News coming soon</p>}
+        </section>
+      )}
       {place.id === "showcase" && (place.showcase?.length ? (
         <ul className={styles.cardGrid} aria-label="Showcase projects">
           {place.showcase.map((project, index) => (

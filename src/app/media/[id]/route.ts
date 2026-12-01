@@ -43,7 +43,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }
   }
   const thumbnail = new URL(request.url).searchParams.get("variant") === "directory";
-  if (thumbnail && m.kind !== "avatar" && m.kind !== "project_screenshot") {
+  if (thumbnail && m.kind !== "avatar" && m.kind !== "project_screenshot" && m.kind !== "article_cover") {
     return new Response(null, { status: 404 });
   }
   const etag = `"${m.sha256}${thumbnail ? "-directory-v1" : ""}"`;

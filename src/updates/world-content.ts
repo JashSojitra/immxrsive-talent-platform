@@ -1,11 +1,33 @@
 import type { PublicArticle } from "./service";
 export type StoryHighlight = { title: string; date: string; excerpt: string; href: string; category: "student_success" | "news" | "event" };
 export type StoryVolume = { key?: string; highlights?: StoryHighlight[]; name: string; role: string; photoUrl: string | null; excerpt: string; href: string | null; profileHref?: string | null };
-export type NewsPaper = { title: string; date: string; excerpt: string; href: string };
+export const NEWSSTAND_SLOTS = 5;
+export type NewsPaper = {
+  title: string;
+  date: string;
+  excerpt: string;
+  href: string;
+  category: "news" | "event";
+  cover: { url: string; alt: string } | null;
+};
+const paperDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Toronto", year: "numeric", month: "long", day: "numeric",
+});
+export function formatPaperDate(date: string): string {
+  return date ? paperDate.format(new Date(date)) : "";
+}
+
 export const comingSoonVolume: StoryVolume = { name: "Coming Soon", role: "Student story", photoUrl: null, excerpt: "A student story is being prepared.", href: null, highlights: [] };
 export function padStoryVolumes(volumes: StoryVolume[]): StoryVolume[] { return Array.from({ length: 7 }, (_, index) => volumes[index] ?? { ...comingSoonVolume }); }
 export function newsstandPapers(posts: PublicArticle[]): NewsPaper[] {
-  return posts.filter(p => p.category === "event" || p.category === "news").slice(0, 5).map(p => ({ title: p.title, date: p.publishedAt ? new Date(p.publishedAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }) : "", excerpt: p.excerpt, href: `/updates/${p.slug}` }));
+  return posts.flatMap(p => {
+    if (p.category !== "event" && p.category !== "news") return [];
+    return [{
+      title: p.title, date: p.publishedAt ? new Date(p.publishedAt).toISOString() : "",
+      excerpt: p.excerpt, href: `/updates/${p.slug}`, category: p.category,
+      cover: p.coverMediaId ? { url: `/media/${p.coverMediaId}?variant=directory`, alt: p.coverAlt } : null,
+    }];
+  }).slice(0, NEWSSTAND_SLOTS);
 }
 export function studentKey(student: NonNullable<PublicArticle["student"]>) {
   return student.id ? `profile:${student.id}` : student.featuredPersonId ? `person:${student.featuredPersonId}` : `legacy:${student.name.toLowerCase()}|${student.avatarMediaId ?? ""}`;

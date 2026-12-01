@@ -562,3 +562,15 @@
 @media (max-width: 620px) { .shelfBack { top: 92px; left: 22px; min-height: 38px; padding: 0 14px; font-size: .8rem; translate: none; } }
 @keyframes shelfIn { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .shelf { animation: none; } }
+
+.newsCard { position: relative; gap: 10px; }
+.newsCard:focus-within { border-color: var(--w-pink); }
+.newsCard h3 { margin: 0; font: 600 var(--step-0)/1.25 var(--font-display); }
+.newsCover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; }
+.newsMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: .875rem; }
+.newsChip { background: rgb(227 28 121 / .18); color: #ffb0d0; border-radius: 6px; padding: 3px 7px; font-weight: 700; letter-spacing: .05em; }
+.newsLink:any-link { color: inherit; text-decoration: none; }
+.newsLink::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.newsCard:hover .newsLink, .newsLink:focus-visible { text-decoration: underline; text-underline-offset: .2em; }
+.newsExcerpt { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; line-height: 1.45; color: rgb(244 240 232 / .82); }
+.paperDialog { position: fixed; inset: 0; margin: 0; padding: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; background: #08080a; overscroll-behavior: contain; }
