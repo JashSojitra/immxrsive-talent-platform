@@ -11,7 +11,7 @@ A standalone, explorable 3D world for events and first meetings. It lives at `/w
   - **24 Queen St E**: Algoma University's Brampton campus with Garden Square, modelled from Google Street View: a cream 11-storey tower with a full-height blue glass bay, a two-storey podium, a green glass canopy and the Algoma University sign band. Other tenants' signs are left blank on purpose.
   - **Stories House**: opens the **student shelf** full screen (see below). The list view keeps the story cards.
   - **Newsstand** (latitude -10, longitude 36): a pink/purple striped kiosk with five folded papers, the latest published event/news headlines and an Updates sign. Arrival opens its paper list.
-  - **Showcase Lab**: SYNC, Canon DNA, Project Nexus, plus a "coming soon" slot.
+  - **Showcase Lab**: the first four published projects staff mark Featured, in display order. Empty exhibit slots say "Coming soon".
   - **Industry Dock**: partners and inquiries (bay, ferry, lighthouse).
   - **Launchpad**: join and sign in, with a real QR code (`public/world/join-qr.svg`).
 - **Layout:** the world is a block inside the main site: the normal site header above it (its real height is measured, since the header is sticky with a 32 px portal bar), the site footer below it on scroll. It fills the viewport below the header. The intro uses the site's content column, type tokens (`--step-*`) and `.ui-button` dimensions. The intro offers "Enter the world" and "Back to main site".
@@ -93,3 +93,12 @@ The kiosk uses simple box geometry and five folded paper planes, below 300 trian
 ## Published Stories House exterior
 
 The exterior reads `/api/world/stories`, sharing the shelf's publication and consent filtering. Its first two front frames use the two most recent published stories; empty or photo-less slots display the official neutral XR mark. A failed fetch retains the server-provided snapshot. Clicking a filled frame, or focusing its matching link in Places and pressing Enter, navigates through the same same-origin story validation as the shelf. The no-WebGL list and software-rendered shelf still expose the published stories. See [profile-and-stories-polish.md](profile-and-stories-polish.md) for migration and regression evidence.
+
+
+## Featured Showcase Lab
+
+The world route uses the public project directory's Featured fields and publication gates, shared with the homepage WorkIndex and `/showcase`. The server selects up to four projects by display order, with ties resolved in directory order (title, then ID). Each project includes a title, a summary of up to 240 characters, its domain and technology tags, and its first directory screenshot thumbnail if available. The thumbnail variant is a WebP bounded to 640 pixels per side.
+
+The lab draws the project title and exhibit number onto the existing four canvas textures, with text-only placeholders for unused slots. The textures are created once and shared by each panel's two faces. The 3D scene makes no project image requests. Clicking or tapping a filled panel opens the same-origin project detail page. Each filled exhibit has a keyboard-accessible link in Places. The Showcase panel and list fallback show the same projects and links, with “Featured work coming soon” for an empty collection.
+
+`tests/integration/public-directory.test.ts` covers publication, staff ordering and the four-project limit. The world controls, Showcase exhibit and list view tests cover the 3D link destinations, canvas labels and accessible fallback.

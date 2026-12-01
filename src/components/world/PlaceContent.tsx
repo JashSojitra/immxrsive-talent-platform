@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import type { Place, WorldLink } from "./world-content";
+import { exhibitLabel, showcaseProjectHref, type Place, type WorldLink } from "./world-content";
 import styles from "./world.module.css";
 
 function WorldAnchor({ link }: { link: WorldLink }) {
@@ -46,24 +46,21 @@ export function PlaceContent({ place, headingId, headingLevel = 2 }: { place: Pl
       )}
 
       {place.papers && <section aria-label="Newsstand papers">{place.papers.length ? place.papers.slice(0, 5).map(paper => <article key={paper.href} className={styles.projectCard}><h3><Link href={paper.href}>{paper.title}</Link></h3><time dateTime={paper.date}>{paper.date}</time><p>{paper.excerpt}</p></article>) : <p>News coming soon</p>}</section>}
-      {place.showcase && (
+      {place.id === "showcase" && (place.showcase?.length ? (
         <ul className={styles.cardGrid} aria-label="Showcase projects">
-          {place.showcase.map((item, index) => item.kind === "project" ? (
-            <li key={item.name} className={styles.projectCard}>
-              <p className={styles.cardIndex}>Exhibit {String(index + 1).padStart(2, "0")}</p>
-              <p className={styles.cardName}>{item.name}</p>
-              <p className={styles.cardMeta}>{item.summary ?? "Project details are coming soon."}</p>
-              <ul className={styles.tags} aria-label={`${item.name} tags`}>{item.tags.map(tag => <li key={tag}>{tag}</li>)}</ul>
-            </li>
-          ) : (
-            <li key={`soon-${index}`} className={`${styles.projectCard} ${styles.soon}`}>
-              <p className={styles.cardIndex}>Exhibit {String(index + 1).padStart(2, "0")}</p>
-              <p className={styles.cardName}>Coming soon</p>
-              <p className={styles.cardMeta}>The next exhibit is being prepared.</p>
+          {place.showcase.map((project, index) => (
+            <li key={project.id} className={styles.projectCard}>
+              <p className={styles.cardIndex}>{exhibitLabel(index)}</p>
+              {project.thumbnail && <Image src={project.thumbnail.url} alt={project.thumbnail.alt} width={160} height={100} unoptimized style={{ objectFit: "contain", maxWidth: "100%" }} />}
+              <p className={styles.cardName}><Link href={showcaseProjectHref(project.id)}>{project.title}</Link></p>
+              <p className={styles.cardMeta}>{project.summary}</p>
+              <ul className={styles.tags} aria-label={`${project.title} tags`}>
+                {[...new Set([project.domain, ...project.tags].filter(Boolean))].map(tag => <li key={tag}>{tag}</li>)}
+              </ul>
             </li>
           ))}
         </ul>
-      )}
+      ) : <p>Featured work coming soon</p>)}
 
       {place.id === "launchpad" && (
         <figure className={styles.qr}>
