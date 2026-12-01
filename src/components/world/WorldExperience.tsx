@@ -97,12 +97,17 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers, 
   const closePaper = useCallback(() => {
     noteInput();
     worldRef.current?.setPaused(false);
+    const trigger = paperReturnFocus.current;
     setOpenEdition(null);
-    requestAnimationFrame(() => {
-      const trigger = paperReturnFocus.current;
-      if (trigger && trigger !== document.body) trigger.focus({ preventScroll: true });
+    // Wait until the dialog and its sandboxed frame are gone. When focus was inside the
+    // frame, the top window must take focus back before the trigger can be focused.
+    const restore = () => {
+      window.focus();
+      if (trigger && trigger !== document.body && trigger.isConnected) trigger.focus({ preventScroll: true });
       else canvasRef.current?.focus({ preventScroll: true });
-    });
+    };
+    requestAnimationFrame(() => requestAnimationFrame(restore));
+    window.setTimeout(restore, 120);
   }, [noteInput]);
   const readPaper = useCallback((href: string) => {
     closePaper();

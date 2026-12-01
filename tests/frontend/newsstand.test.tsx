@@ -71,13 +71,13 @@ test("Highlight lifts the selected edition and respects reduced motion", () => {
 test("A bounded cover loads after the text and updates the sheet once", () => {
   const context = { fillRect: vi.fn(), fillText: vi.fn(), drawImage: vi.fn(), measureText: () => ({ width: 300 }) };
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
-  let image: CoverImage | undefined;
+  const images: CoverImage[] = [];
   class CoverImage {
     naturalWidth = 640;
     naturalHeight = 360;
     onload: (() => void) | null = null;
     src = "";
-    constructor() { image = this; }
+    constructor() { images.push(this); }
   }
   vi.stubGlobal("Image", CoverImage);
   const url = "/media/1632fa61-9d79-42e8-9cd2-08d3fb80a7dd?variant=directory";
@@ -88,9 +88,10 @@ test("A bounded cover loads after the text and updates the sheet once", () => {
   const version = texture.version;
   expect(context.fillText).toHaveBeenCalledWith("THE XR TIMES", expect.any(Number), expect.any(Number), expect.any(Number));
   expect(context.drawImage).not.toHaveBeenCalled();
-  expect(image!.src).toBe(url);
-  image!.onload?.();
+  const image = images[0];
+  expect(image.src).toBe(url);
+  image.onload?.();
   expect(context.drawImage).toHaveBeenCalledTimes(1);
   expect(texture.version).toBe(version + 1);
-  expect(image!.onload).toBeNull();
+  expect(image.onload).toBeNull();
 });
