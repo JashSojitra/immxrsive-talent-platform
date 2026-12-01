@@ -96,10 +96,10 @@ test("the Stories House shelf renders the student volumes (3D, or the static she
   await expect(tabs.first().or(fallback)).toBeVisible({ timeout: SLOW_3D_MS });
   if (await fallback.count()) {
     // CI runners often have no WebGL: the shelf must still list every volume.
-    await expect(fallback.locator(".fallback-book")).toHaveCount(launch.showPartnersInWorld ? 7 : 6);
+    await expect(fallback.locator(".fallback-book")).toHaveCount(7);
     await expect(fallback).toContainText("Coming Soon");
   } else {
-    await expect(tabs).toHaveCount(launch.showPartnersInWorld ? 7 : 6);
+    await expect(tabs).toHaveCount(7);
     await expect(page.locator("#selection-title")).toHaveText("Coming Soon");
   }
   await page.screenshot({ path: `test-results/shelf-${test.info().project.name}.png`, fullPage: true });

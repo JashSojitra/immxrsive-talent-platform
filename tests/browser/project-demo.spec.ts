@@ -35,7 +35,7 @@ test("official playable fixture interacts inside an isolated frame while fallbac
     const play=page.getByRole("button",{name:"Play Demo / Launch Experience",exact:true});await tabTo(page, play);await expectFocusRing(play);await page.keyboard.press("Enter");
     const iframe=page.getByTitle("R3 Demo and Fallback QA playable demo");await expect(iframe).toHaveAttribute("sandbox","allow-scripts");await expect(iframe).toHaveAttribute("referrerpolicy","no-referrer");
     await expect(page.getByRole("region", { name: "R3 Demo and Fallback QA playable demo" })).toBeFocused();
-    await expect(page.getByText(/inside the demo/i)).toBeVisible();
+    await expect(page.getByText(/inside the demo/i).filter({ visible: true }).first()).toBeVisible();
     const embedded=page.frameLocator('iframe[title="R3 Demo and Fallback QA playable demo"]');await pressControl(page, embedded.getByRole("button",{name:"Interact",exact:true}));await expect(embedded.locator("#status")).toHaveText("Interactions: 1");await page.keyboard.press("Enter");await expect(embedded.locator("#status")).toHaveText("Interactions: 2");
     expect(await iframe.evaluate((element)=>{try{return (element as HTMLIFrameElement).contentWindow!.document.body.textContent;}catch{return "parent-access-denied";}})).toBe("parent-access-denied");
     await expect(page.getByRole("status").filter({hasText:"Demo is live"})).toBeVisible();
