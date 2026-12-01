@@ -310,7 +310,7 @@ function approvedText(
   return candidates.filter(({ id }) => accepted[id]).map(({ id }) => edits[id]?.trim()).filter(Boolean) as string[];
 }
 
-function combine(existing: string[], approved: string[], mode: "merge" | "replace", represented: boolean) {
+function combine<T>(existing: T[], approved: T[], mode: "merge" | "replace", represented: boolean) {
   return [...new Set(mode === "merge" || !represented ? [...existing, ...approved] : approved)];
 }
 

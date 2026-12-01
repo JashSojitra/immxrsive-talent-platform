@@ -1,5 +1,7 @@
+import { availabilityLabels } from "@/profile/availability";
 import Image from "next/image";
 import Link from "next/link";
+import { structuredEntry, type BackgroundEntry } from "@/profile/background";
 
 import type { PublicStudentProfile } from "@/db/queries/student-profile";
 
@@ -55,7 +57,7 @@ export function StudentProfileView({
             <span>{statusLabel}</span>
             <span>{profile.program || "Program not added"}</span>
           </p>
-          {profile.avatarMediaId && <Image src={`/media/${profile.avatarMediaId}`} alt="" width={144} height={144} unoptimized style={{ borderRadius: "50%", objectFit: "cover" }} />}
+          {profile.avatarMediaId && <Image src={`/media/${profile.avatarMediaId}`} alt="" width={144} height={144} className="ui-avatar" unoptimized style={{ borderRadius: "50%", objectFit: "cover" }} />}
           <h1 id="student-name" data-profile-name className="ui-display">{profile.name}</h1>
           <p className={styles.headline} data-profile-lead>{profile.headline}</p>
           <dl className={styles.heroMeta} data-profile-meta>
@@ -68,8 +70,11 @@ export function StudentProfileView({
               <dd>{profile.program || "Not added"}</dd>
             </div>
             {profile.location ? <div><dt>Location</dt><dd>{profile.location}</dd></div> : null}
+            {profile.availabilityState && (
+              <div><dt>Availability</dt><dd>{availabilityLabels[profile.availabilityState]}</dd></div>
+            )}
             {profile.availability ? (
-              <div><dt>Availability</dt><dd>{profile.availability.map(labelValue).join(" / ") || "Not listed"}</dd></div>
+              <div><dt>Opportunity types</dt><dd>{profile.availability.map(labelValue).join(" / ") || "Not listed"}</dd></div>
             ) : null}
           </dl>
         </div>
@@ -162,6 +167,8 @@ export function StudentProfileView({
         ) : null}
       </section>
 
+      {profile.featuredIn?.length ? <section className={styles.projectsSection} aria-labelledby="featured-in-title" data-profile-section><h2 id="featured-in-title">Featured in</h2><ul>{profile.featuredIn.map(post => <li key={post.href}><span>{post.category === "event" ? "Event" : "News"}</span> <Link href={post.href}>{post.title}</Link>{post.date && <time dateTime={post.date}> {new Date(post.date).toLocaleDateString("en-CA", { timeZone: "America/Toronto" })}</time>}<p>{post.excerpt}</p></li>)}</ul></section> : null}
+
       <div id="portfolio-sections" className={styles.portfolioSections}>
         {visibleSections.map((section, index) => (
           <PortfolioSection key={section} section={section} profile={profile}
@@ -231,7 +238,7 @@ function PortfolioSection({
         <SectionHeading index={index} label="Capabilities" id="capabilities-title">
           Structured skills.<br /><em>Clear signal.</em>
         </SectionHeading>
-        <ul className={styles.skillMatrix} aria-label={`${profile.name}'s standardized skills`} data-profile-reveal>
+        <ul className={styles.skillMatrix} aria-label={`${profile.name}'s skills`} data-profile-reveal>
           {profile.skills.map((skill, skillIndex) => (
             <li key={skill}><span>{String(skillIndex + 1).padStart(2, "0")}</span>{skill}</li>
           ))}
@@ -241,15 +248,15 @@ function PortfolioSection({
   }
   if (section === "background") {
     return (
-      <section className={styles.linksSection} aria-labelledby="background-title" data-profile-section>
+      <section className={`${styles.linksSection} ${styles.backgroundSection}`} aria-labelledby="background-title" data-profile-section>
         <SectionHeading index={index} label="Background" id="background-title">
           Education and<br /><em>experience.</em>
         </SectionHeading>
         <div className={styles.backgroundColumns} data-profile-reveal>
-          {profile.education?.length ? <div><h3>Education</h3><ul>{profile.education.map((entry) =>
-            <li key={entry}>{entry}</li>)}</ul></div> : null}
-          {profile.experience?.length ? <div><h3>Experience</h3><ul>{profile.experience.map((entry) =>
-            <li key={entry}>{entry}</li>)}</ul></div> : null}
+          {profile.education?.length ? <div><h3>Education</h3><ul>{profile.education.map((entry, i) =>
+            <li key={i}><BackgroundEntryView value={entry} /></li>)}</ul></div> : null}
+          {profile.experience?.length ? <div><h3>Experience</h3><ul>{profile.experience.map((entry, i) =>
+            <li key={i}><BackgroundEntryView value={entry} /></li>)}</ul></div> : null}
         </div>
       </section>
     );
@@ -297,4 +304,24 @@ function labelValue(value: string) {
     .split("-")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
+}
+
+function BackgroundEntryView({ value }: { value: BackgroundEntry }) {
+  const entry = structuredEntry(value);
+  const date = (month: string) => month === "Present" ? month : month ? new Date(`${month}-01T12:00:00Z`).toLocaleDateString("en-CA", { month: "short", year: "numeric", timeZone: "UTC" }) : "";
+  const dates = [date(entry.start), date(entry.end)].filter(Boolean).join(" \u2013 ");
+  const blocks: Array<{ bullet: boolean; lines: string[] }> = [];
+  for (const line of entry.description.split(/\r?\n/)) {
+    if (!line) continue;
+    const bullet = /^\s*[-\u2022]\s*/.test(line);
+    const text = bullet ? line.replace(/^\s*[-\u2022]\s*/, "") : line;
+    const previous = blocks.at(-1);
+    if (bullet && previous?.bullet) previous.lines.push(text);
+    else blocks.push({ bullet, lines: [text] });
+  }
+  return <article className={styles.backgroundEntry}>
+    {(entry.title || entry.organisation || dates) && <p><strong>{entry.title}</strong>{entry.organisation && <> &middot; {entry.organisation}</>}{dates && <> &middot; {dates}</>}</p>}
+    {entry.location && <p>{entry.location}</p>}
+    {blocks.map((block, i) => block.bullet ? <ul key={i}>{block.lines.map((line, j) => <li key={j}>{line}</li>)}</ul> : <p key={i}>{block.lines.join("\n")}</p>)}
+  </article>;
 }

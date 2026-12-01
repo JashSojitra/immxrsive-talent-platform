@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   customType,
   date,
@@ -21,6 +22,7 @@ export const profileStatusEnum = pgEnum("profile_status", [
   "published",
   "unpublished",
 ]);
+export const availabilityStateEnum = pgEnum("availability_state", ["active-talent", "showcase-only"]);
 export const availabilityValueEnum = pgEnum("availability_value", [
   "internship",
   "full-time",
@@ -53,12 +55,53 @@ export const students = pgTable(
     program: text("program").notNull(),
     status: studentStatusEnum("status").notNull(),
     profileStatus: profileStatusEnum("profile_status").notNull(),
+    publicationManagedLocally: boolean("publication_managed_locally").default(false).notNull(),
+    availabilityState: availabilityStateEnum("availability_state").default("showcase-only").notNull(),
+    availabilityLastConfirmed: date("availability_last_confirmed"),
+    retiredAt: timestamp("retired_at", { withTimezone: true }),
+    retiredWithPublicCredit: boolean("retired_with_public_credit").default(false).notNull(),
+    mergedIntoId: text("merged_into_id").references((): AnyPgColumn => students.id),
   },
   (table) => [
+    check("students_retirement_check", sql`${table.retiredAt} IS NULL OR ${table.profileStatus} = 'unpublished'`),
+    check("students_merge_check", sql`${table.mergedIntoId} IS NULL OR (${table.mergedIntoId} <> ${table.id} AND ${table.profileStatus} = 'unpublished')`),
+    index("students_merged_into_idx").on(table.mergedIntoId),
     index("students_profile_status_idx").on(table.profileStatus),
     index("students_status_idx").on(table.status),
   ],
 );
+
+export const legacyIdentityMap = pgTable("legacy_identity_map", {
+  entityType: text("entity_type", { enum: ["students", "projects", "companies", "collaborations"] }).notNull(),
+  legacyId: text("legacy_id").notNull(),
+  internalId: text("internal_id").notNull(),
+  sourceDigest: text("source_digest").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.entityType, table.legacyId] }),
+  uniqueIndex("legacy_identity_map_internal_idx").on(table.entityType, table.internalId),
+  check("legacy_identity_map_entity_check", sql`${table.entityType} IN ('students','projects','companies','collaborations')`),
+]).enableRLS();
+
+export const legacyStudentImport = pgTable("legacy_student_import", {
+  studentId: text("student_id").primaryKey().references(() => students.id, { onDelete: "cascade" }),
+  legacyEmail: text("legacy_email"),
+  ownerUserId: text("owner_user_id").unique().references(() => authUsers.id, { onDelete: "set null" }),
+  sourceClaimed: boolean("source_claimed").notNull(),
+  availabilityConfirmed: date("availability_confirmed"),
+}, (table) => [index("legacy_student_import_email_idx").on(table.legacyEmail)]).enableRLS();
+
+export const profileClaims = pgTable("profile_claims", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  studentId: text("student_id").notNull().references(() => legacyStudentImport.studentId, { onDelete: "cascade" }),
+  claimantUserId: text("claimant_user_id").notNull().references(() => authUsers.id, { onDelete: "cascade" }),
+  status: text("status", { enum: ["pending", "approved", "rejected"] }).default("pending").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  check("profile_claims_status_check", sql`${table.status} IN ('pending', 'approved', 'rejected')`),
+  uniqueIndex("profile_claims_pending_unique").on(table.studentId, table.claimantUserId).where(sql`${table.status} = 'pending'`),
+  index("profile_claims_queue_idx").on(table.status, table.createdAt),
+  index("profile_claims_claimant_idx").on(table.claimantUserId),
+]).enableRLS();
 
 export const skills = pgTable(
   "skills",
@@ -66,6 +109,7 @@ export const skills = pgTable(
     id: text("id").primaryKey(),
     name: text("name").notNull(),
     normalizedName: text("normalized_name").notNull(),
+    isStandard: boolean("is_standard").default(true).notNull(),
     displayOrder: integer("display_order").notNull(),
   },
   (table) => [
@@ -562,6 +606,10 @@ export const studentProfiles = pgTable(
     program: text("program").default("").notNull(),
     studentStatus: studentStatusEnum("student_status"),
     showAvailability: boolean("show_availability").default(false).notNull(),
+    availabilityState: availabilityStateEnum("availability_state").default("showcase-only").notNull(),
+    availabilityLastConfirmed: date("availability_last_confirmed"),
+    retiredAt: timestamp("retired_at", { withTimezone: true }),
+    retiredWithPublicCredit: boolean("retired_with_public_credit").default(false).notNull(),
     showProfessionalLinks: boolean("show_professional_links").default(false).notNull(),
     showPublicLocation: boolean("show_public_location").default(false).notNull(),
     showEducation: boolean("show_education").default(false).notNull(),
@@ -581,18 +629,29 @@ export const studentProfiles = pgTable(
   },
   (table) => [
     index("student_profiles_owner_idx").on(table.ownerUserId),
+    check("student_profiles_retirement_check", sql`${table.retiredAt} IS NULL OR ${table.publicationStatus} = 'unpublished'`),
     index("student_profiles_publication_idx").on(table.publicationStatus),
   ],
 );
 
 export const articleCategoryEnum = pgEnum("article_category", ["student_success", "event", "news"]);
 export const articleStatusEnum = pgEnum("article_status", ["draft", "in_review", "published", "archived"]);
+export const featuredPeople = pgTable("featured_people", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  identityKey: text("identity_key").notNull().unique(),
+  name: text("name").notNull(), role: text("role").default("").notNull(),
+  mediaId: uuid("media_id").references(() => mediaAssets.id, { onDelete: "restrict" }),
+  email: text("email"),
+  profileId: uuid("profile_id").references(() => studentProfiles.id, { onDelete: "restrict" }),
+}, t => [index("featured_people_email_idx").on(t.email), check("featured_people_name_check", sql`length(trim(${t.name})) BETWEEN 1 AND 120`)]).enableRLS();
+
 export const articles = pgTable("articles", {
   id: uuid("id").defaultRandom().primaryKey(), slug: text("slug").notNull().unique(),
   category: articleCategoryEnum("category").notNull(), status: articleStatusEnum("status").default("draft").notNull(),
   title: text("title").notNull(), excerpt: text("excerpt").default("").notNull(), bodyMarkdown: text("body_markdown").default("").notNull(),
   coverMediaId: uuid("cover_media_id").references(() => mediaAssets.id, { onDelete: "restrict" }), coverAlt: text("cover_alt").default("").notNull(),
   studentProfileId: uuid("student_profile_id").references(() => studentProfiles.id, { onDelete: "restrict" }),
+  featuredPersonId: uuid("featured_person_id").references(() => featuredPeople.id, { onDelete: "restrict" }),
   featuredPersonName: text("featured_person_name").default("").notNull(),
   featuredPersonRole: text("featured_person_role").default("").notNull(),
   featuredPersonMediaId: uuid("featured_person_media_id").references(() => mediaAssets.id, { onDelete: "restrict" }),
@@ -619,6 +678,25 @@ export const articles = pgTable("articles", {
   check("articles_success_approval_check", sql`${t.status} <> 'published' OR ${t.category} <> 'student_success' OR (${t.studentProfileId} IS NOT NULL AND ${t.studentApprovedAt} IS NOT NULL) OR ${t.consentRecordedAt} IS NOT NULL`),
   index("articles_featured_email_idx").on(t.featuredPersonEmail),
   index("articles_public_idx").on(t.status, t.category, t.publishedAt),
+]).enableRLS();
+
+export const articleStudents = pgTable("article_students", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  articleId: uuid("article_id").notNull().references(() => articles.id, { onDelete: "cascade" }),
+  profileId: uuid("profile_id").references(() => studentProfiles.id, { onDelete: "restrict" }),
+  featuredPersonId: uuid("featured_person_id").references(() => featuredPeople.id, { onDelete: "restrict" }),
+  name: text("name").default("").notNull(), role: text("role").default("").notNull(),
+  mediaId: uuid("media_id").references(() => mediaAssets.id, { onDelete: "restrict" }),
+  consentSource: text("consent_source").default("").notNull(),
+  recordedBy: text("recorded_by").notNull().references(() => authUsers.id, { onDelete: "restrict" }),
+  displayOrder: integer("display_order").notNull(),
+}, t => [
+  check("article_students_subject_check", sql`(${t.profileId} IS NOT NULL)::int + (${t.featuredPersonId} IS NOT NULL)::int = 1`),
+  check("article_students_consent_check", sql`${t.featuredPersonId} IS NULL OR length(trim(${t.consentSource})) > 0`),
+  uniqueIndex("article_students_profile_unique").on(t.articleId, t.profileId),
+  uniqueIndex("article_students_person_unique").on(t.articleId, t.featuredPersonId),
+  index("article_students_profile_idx").on(t.profileId),
+  index("article_students_person_idx").on(t.featuredPersonId),
 ]).enableRLS();
 
 export const studentProfileSkills = pgTable(
@@ -690,6 +768,11 @@ export const studentProfileEducation = pgTable(
       .notNull()
       .references(() => studentProfiles.id, { onDelete: "cascade" }),
     description: text("description").notNull(),
+    title: text("title").default("").notNull(),
+    organisation: text("organisation").default("").notNull(),
+    location: text("location").default("").notNull(),
+    start: text("start_month").default("").notNull(),
+    end: text("end_month").default("").notNull(),
     displayOrder: integer("display_order").notNull(),
   },
   (table) => [
@@ -709,6 +792,11 @@ export const studentProfileExperience = pgTable(
       .notNull()
       .references(() => studentProfiles.id, { onDelete: "cascade" }),
     description: text("description").notNull(),
+    title: text("title").default("").notNull(),
+    organisation: text("organisation").default("").notNull(),
+    location: text("location").default("").notNull(),
+    start: text("start_month").default("").notNull(),
+    end: text("end_month").default("").notNull(),
     displayOrder: integer("display_order").notNull(),
   },
   (table) => [
@@ -828,10 +916,11 @@ export const partnerCompanies = pgTable("partner_companies", {
   content: jsonb("content").$type<import("@/partners/policy").CompanyContent>().notNull(),
   normalizedDomain: text("normalized_domain"),
   sources: jsonb("sources").$type<{sourceUrl:string;timestamp:string}[]>().default([]).notNull(),
-  status: text("status", { enum: ["draft", "published"] }).default("draft").notNull(),
+  status: text("status", { enum: ["draft", "published", "merged"] }).default("draft").notNull(),
+  mergedIntoId: uuid("merged_into_id").references((): AnyPgColumn => partnerCompanies.id),
   version: integer("version").default(1).notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-}, t => [index("partner_companies_domain_idx").on(t.normalizedDomain), check("partner_companies_status_check",sql`${t.status} IN ('draft','published')`), check("partner_companies_version_check",sql`${t.version} > 0`)]).enableRLS();
+}, t => [index("partner_companies_domain_idx").on(t.normalizedDomain), check("partner_companies_status_check",sql`${t.status} IN ('draft','published','merged')`), check("partner_companies_merge_check", sql`(${t.status} = 'merged') = (${t.mergedIntoId} IS NOT NULL) AND ${t.mergedIntoId} IS DISTINCT FROM ${t.id}`), index("partner_companies_merged_into_idx").on(t.mergedIntoId), check("partner_companies_version_check",sql`${t.version} > 0`)]).enableRLS();
 export const partnerCollaborations = pgTable("partner_collaborations", {
   id: uuid("id").defaultRandom().primaryKey(),
   companyId: uuid("company_id").notNull().references(() => partnerCompanies.id, { onDelete: "restrict" }),
@@ -888,10 +977,14 @@ export const partnerInquiries = pgTable("partner_inquiries", {
 export const projectDemoSettings = pgTable("project_demo_settings", {
   projectId: text("project_id").primaryKey().references(() => projects.id, { onDelete: "cascade" }),
   displayMode: text("display_mode", { enum: ["embed", "external", "video", "static"] }),
+  availability: text("availability", { enum: ["available", "unavailable", "archived", "replaced"] }).default("available").notNull(),
+  replacementUrl: text("replacement_url"),
   trustedUrl: text("trusted_url"),
   trustedBy: text("trusted_by").references(() => authUsers.id, { onDelete: "restrict" }),
   trustedAt: timestamp("trusted_at", { withTimezone: true }),
 }, t => [
+  check("project_demo_availability_check", sql`${t.availability} IN ('available','unavailable','archived','replaced')`),
+  check("project_demo_replacement_check", sql`${t.replacementUrl} IS NULL OR (${t.availability} = 'replaced' AND ${t.replacementUrl} LIKE 'https://%' AND length(${t.replacementUrl}) <= 2048)`),
   check("project_demo_display_mode_check", sql`${t.displayMode} IS NULL OR ${t.displayMode} IN ('embed','external','video','static')`),
   check("project_demo_trust_complete", sql`(${t.trustedUrl} IS NULL AND ${t.trustedBy} IS NULL AND ${t.trustedAt} IS NULL) OR (${t.trustedUrl} LIKE 'https://%' AND ${t.trustedBy} IS NOT NULL AND ${t.trustedAt} IS NOT NULL)`),
 ]).enableRLS();
@@ -908,3 +1001,12 @@ export const projectDemoTrustEvents = pgTable("project_demo_trust_events", {
   check("project_demo_trust_action_check", sql`${t.action} IN ('granted','revoked','auto_reset')`),
   check("project_demo_trust_note_check", sql`length(${t.note}) <= 2000`),
 ]).enableRLS();
+
+export const operationalDiagnostics = pgTable("operational_diagnostics", {
+  requestId: uuid("request_id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  route: text("route").notNull(),
+  integration: text("integration").notNull(),
+  errorClass: text("error_class").notNull(),
+  message: text("message").notNull(),
+}, t => [index("operational_diagnostics_created_at_idx").on(t.createdAt)]).enableRLS();

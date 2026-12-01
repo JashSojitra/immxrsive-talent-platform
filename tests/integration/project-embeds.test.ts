@@ -50,9 +50,9 @@ suite("project demo embeds: display mode, staff trust and audit", () => {
   test("a student picks a display mode; legacy projects keep their previous behaviour", async () => {
     const external = await studentProject(sync, "external");
     expect((await service.getProjectEditorData({ db, actorUserId: maintainer, projectId: external.id })).draft.displayMode).toBe("external");
-    expect((await queryPublicProject(db, external.id))?.demo).toEqual({ displayMode: "external", trusted: false });
+    expect((await queryPublicProject(db, external.id))?.demo).toEqual({ displayMode: "external", trusted: false, availability: "available", replacementUrl: null });
     const legacy = await studentProject(sync);
-    expect((await queryPublicProject(db, legacy.id))?.demo).toEqual({ displayMode: "embed", trusted: false });
+    expect((await queryPublicProject(db, legacy.id))?.demo).toEqual({ displayMode: "embed", trusted: false, availability: "available", replacementUrl: null });
     const none = await studentProject(null);
     expect((await queryPublicProject(db, none.id))?.demo?.displayMode).toBe("static");
     // An older client that omits the mode keeps the saved one.

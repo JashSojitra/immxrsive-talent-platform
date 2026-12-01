@@ -15,7 +15,11 @@ import {
   authSessions,
   authUsers,
   authVerifications,
+  studentAffiliations,
+  studentProfiles,
 } from "@/db/schema";
+
+import { getStudentVerificationStatus } from "@/verification/service";
 
 vi.mock("server-only", () => ({}));
 
@@ -121,6 +125,31 @@ describeWithDatabase("authentication identity and session integration", () => {
 
     const signedOutSession = await testAuth.handler(authRequest("/get-session", undefined, cookie, "GET"));
     expect(await signedOutSession.json()).toBeNull();
+  });
+
+  test("an alumnus can sign in with an older verified affiliation", async () => {
+    const credentials = { email: "alumni-fixture@example.test", password: "alumni-fixture-test-password" };
+    const registration = await testAuth.handler(authRequest("/sign-up/email", {
+      name: "Alumni fixture", ...credentials,
+    }));
+    expect(registration.status).toBe(200);
+    const body = await registration.json() as { user: { id: string } };
+    const { id } = body.user;
+    const verifiedAt = new Date("2019-01-01T00:00:00Z");
+    await db.insert(studentAffiliations).values({ userId: id, institutionalEmail: "alumni-fixture@algomau.ca", verifiedAt });
+    await db.insert(studentProfiles).values({ ownerUserId: id, studentStatus: "alumni" });
+
+    try {
+      const signedIn = await testAuth.handler(authRequest("/sign-in/email", credentials));
+      expect(signedIn.status).toBe(200);
+      const session = await testAuth.handler(authRequest("/get-session", undefined, responseCookie(signedIn), "GET"));
+      const activeSession = await session.json() as { user: { id: string } };
+      expect(activeSession.user.id).toBe(id);
+      expect(await getStudentVerificationStatus(db, activeSession.user.id)).toMatchObject({ status: "verified", verifiedAt });
+    } finally {
+      await db.delete(studentProfiles).where(eq(studentProfiles.ownerUserId, id));
+      await db.delete(studentAffiliations).where(eq(studentAffiliations.userId, id));
+    }
   });
 
   test("production GitHub start flow emits only the intended scope and no secret", async () => {

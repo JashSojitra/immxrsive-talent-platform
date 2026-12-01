@@ -1,3 +1,5 @@
+import { availabilityLabels, availabilityStates, publicAvailabilityState, utcDate, type AvailabilityState, type PublicAvailabilityState } from "@/profile/availability";
+import { DIRECTORY_PAGE_SIZE } from "@/lib/directory-pagination";
 import { withoutPublicContacts } from "@/lib/public-contact";
 import {
   and,
@@ -5,13 +7,14 @@ import {
   countDistinct,
   eq,
   inArray,
+  isNotNull,
   or,
   type SQL,
   sql,
 } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
-import { queryFeaturedProjectRows } from "@/projects/public-evidence";
+import { queryFeaturedProjectCounts } from "@/projects/public-evidence";
 import {
   availabilityOptions,
   authUsers,
@@ -37,6 +40,7 @@ export interface FilterOption {
 }
 
 export interface FilterMetadata {
+  availabilityState: FilterOption[];
   skills: FilterOption[];
   availability: FilterOption[];
   status: FilterOption[];
@@ -44,9 +48,11 @@ export interface FilterMetadata {
 
 export interface TalentDirectoryItem {
   id: string;
+  avatarMediaId?: string | null;
   name: string;
   headline: string;
   status: "current" | "alumni";
+  availabilityState: PublicAvailabilityState;
   skills: string[];
   availability?: Array<"internship" | "full-time" | "contract">;
   projectEvidenceCount: number;
@@ -55,7 +61,9 @@ export interface TalentDirectoryItem {
 export interface TalentDirectoryResponse {
   items: TalentDirectoryItem[];
   count: number;
+  page: number;
   filters: {
+    availabilityState?: AvailabilityState[];
     q: string;
     skill: string[];
     availability: Array<"internship" | "full-time" | "contract">;
@@ -76,6 +84,7 @@ export async function getFilterMetadata(db: Database): Promise<FilterMetadata> {
   ]);
 
   return {
+    availabilityState: availabilityStates.map(value => ({ value, label: availabilityLabels[value] })),
     skills: withoutPublicContacts(skillRows),
     availability: availabilityRows.map(({ value }) => ({
       value,
@@ -92,56 +101,113 @@ export async function queryTalentDirectory(
   db: Database,
   query: TalentQuery,
 ): Promise<TalentDirectoryResponse> {
+  const now = new Date();
+  const cutoff = new Date(now);
+  cutoff.setUTCDate(cutoff.getUTCDate() - 365);
+  const dateRange = [utcDate(cutoff), utcDate(now)] as const;
+  const legacy = talentConditions(query, dateRange, false);
+  const selfService = talentConditions(query, dateRange, true);
+
+  // Select one globally ordered page before loading any card relationships.
+  const rows = await db.execute<{
+    id: string | null; source: "legacy" | "self-service" | null; total: number; page: number;
+  }>(sql`
+    WITH candidates AS (
+      SELECT ${students.id}::text AS id, lower(${students.name}) AS sort_name, 'legacy' AS source
+      FROM ${students} WHERE ${legacy}
+      UNION ALL
+      SELECT ${studentProfiles.id}::text, lower(${authUsers.name}), 'self-service'
+      FROM ${studentProfiles} INNER JOIN ${authUsers} ON ${authUsers.id} = ${studentProfiles.ownerUserId}
+      WHERE ${selfService}
+    ), totals AS (
+      SELECT count(*)::int AS total,
+        least(${query.page ?? 1}::bigint, greatest(1, ceil(count(*)::numeric / ${DIRECTORY_PAGE_SIZE})))::int AS page
+      FROM candidates
+    )
+    SELECT selected.id, selected.source, totals.total, totals.page
+    FROM totals LEFT JOIN LATERAL (
+      SELECT * FROM candidates ORDER BY sort_name, id, source
+      LIMIT ${DIRECTORY_PAGE_SIZE}
+      OFFSET (SELECT (page::bigint - 1) * ${DIRECTORY_PAGE_SIZE} FROM totals)
+    ) AS selected ON true
+    ORDER BY selected.sort_name, selected.id, selected.source
+  `);
+  const idsFor = (source: "legacy" | "self-service") =>
+    rows.flatMap(row => row.source === source && row.id !== null ? [row.id] : []);
   const [legacyItems, selfServiceItems] = await Promise.all([
-    queryLegacyTalentDirectory(db, query),
-    querySelfServiceTalentDirectory(db, query),
+    queryLegacyTalentDirectory(db, idsFor("legacy"), now, legacy),
+    querySelfServiceTalentDirectory(db, idsFor("self-service"), now, selfService),
   ]);
-  const items = [...legacyItems, ...selfServiceItems].toSorted((a, b) =>
-    a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.id.localeCompare(b.id));
-  return withoutPublicContacts(responseEnvelope(items, query));
+  const legacyById = new Map(legacyItems.map(item => [item.id, item]));
+  const selfServiceById = new Map(selfServiceItems.map(item => [item.id, item]));
+  const items = rows.flatMap(({ id, source }) => {
+    const item = id && (source === "legacy" ? legacyById : selfServiceById).get(id);
+    return item ? [item] : [];
+  });
+  return withoutPublicContacts(responseEnvelope(items, query, rows[0]?.total ?? 0, rows[0]?.page ?? 1));
 }
 
-async function queryLegacyTalentDirectory(db: Database, query: TalentQuery) {
-  const conditions: SQL[] = [eq(students.profileStatus, "published")];
+function talentConditions(query: TalentQuery, dateRange: readonly [string, string], selfService: boolean) {
+  const name = selfService ? authUsers.name : students.name;
+  const headline = selfService ? studentProfiles.headline : students.headline;
+  const status = selfService ? studentProfiles.studentStatus : students.status;
+  const state = selfService ? studentProfiles.availabilityState : students.availabilityState;
+  const confirmed = selfService ? studentProfiles.availabilityLastConfirmed : students.availabilityLastConfirmed;
+  const skillTable = selfService ? studentProfileSkills : studentSkills;
+  const skillOwner = selfService ? studentProfileSkills.profileId : studentSkills.studentId;
+  const availabilityTable = selfService ? studentProfileAvailability : studentAvailability;
+  const availabilityOwner = selfService ? studentProfileAvailability.profileId : studentAvailability.studentId;
+  const owner = selfService ? studentProfiles.id : students.id;
+  const active = sql`(${state} = 'active-talent' AND ${confirmed} BETWEEN ${dateRange[0]} AND ${dateRange[1]})`;
+  const conditions: SQL[] = selfService
+    ? [eq(studentProfiles.publicationStatus, "published"), isNotNull(studentProfiles.studentStatus)]
+    : [eq(students.profileStatus, "published")];
+  const hasSkill = (match: SQL) => sql`EXISTS (
+    SELECT 1 FROM ${skillTable} INNER JOIN ${skills} ON ${skills.id} = ${skillTable.skillId}
+    WHERE ${skillOwner} = ${owner} AND ${match}
+  )`;
 
   for (const group of query.searchGroups) {
-    const groupCondition = or(...group.map(searchTermCondition));
-    if (groupCondition) conditions.push(groupCondition);
+    const matches = or(...group.map(term => {
+      const pattern = `%${escapeLikeLiteral(term)}%`;
+      return or(sql`${name} ILIKE ${pattern} ESCAPE '!'`,
+        sql`${headline} ILIKE ${pattern} ESCAPE '!'`,
+        hasSkill(sql`${skills.name} ILIKE ${pattern} ESCAPE '!'`));
+    }));
+    if (matches) conditions.push(matches);
   }
-
-  for (const skillName of query.skills) {
+  for (const skill of query.skills) conditions.push(hasSkill(eq(skills.name, skill)));
+  if (query.status.length) conditions.push(inArray(status, query.status));
+  if (query.availabilityState?.length) {
+    const matches = or(...query.availabilityState.map(value =>
+      value === "active-talent" ? active : eq(state, value)));
+    if (matches) conditions.push(matches);
+  }
+  if (query.availability.length) {
+    conditions.push(active);
+    if (selfService) conditions.push(eq(studentProfiles.showAvailability, true));
     conditions.push(sql`EXISTS (
-      SELECT 1
-      FROM ${studentSkills}
-      INNER JOIN ${skills} ON ${skills.id} = ${studentSkills.skillId}
-      WHERE ${studentSkills.studentId} = ${students.id}
-        AND ${skills.name} = ${skillName}
+      SELECT 1 FROM ${availabilityTable}
+      WHERE ${availabilityOwner} = ${owner}
+        AND ${inArray(availabilityTable.availabilityValue, query.availability)}
     )`);
   }
+  return and(...conditions)!;
+}
 
-  if (query.availability.length > 0) {
-    conditions.push(sql`EXISTS (
-      SELECT 1
-      FROM ${studentAvailability}
-      WHERE ${studentAvailability.studentId} = ${students.id}
-        AND ${inArray(studentAvailability.availabilityValue, query.availability)}
-    )`);
-  }
-
-  if (query.status.length > 0) {
-    conditions.push(inArray(students.status, query.status));
-  }
-
+async function queryLegacyTalentDirectory(db: Database, ids: string[], now: Date, conditions: SQL) {
+  if (!ids.length) return [];
   const studentRows = await db
     .select({
       id: students.id,
       name: students.name,
       headline: students.headline,
       status: students.status,
+      availabilityState: students.availabilityState,
+      availabilityLastConfirmed: students.availabilityLastConfirmed,
     })
     .from(students)
-    .where(and(...conditions))
-    .orderBy(asc(sql`lower(${students.name})`), asc(students.id));
+    .where(and(inArray(students.id, ids), conditions));
 
   if (studentRows.length === 0) {
     return [];
@@ -188,18 +254,25 @@ async function queryLegacyTalentDirectory(db: Database, query: TalentQuery) {
     projectCountRows.map((row) => [row.studentId, row.count]),
   );
 
-  return studentRows.map((student) => ({
+  return studentRows.map(({ availabilityState, availabilityLastConfirmed, ...student }) => {
+    const state = publicAvailabilityState(availabilityState, availabilityLastConfirmed, now);
+    return {
       ...student,
+      availabilityState: state,
       skills: skillsByStudent.get(student.id) ?? [],
-      availability: availabilityByStudent.get(student.id) ?? [],
+      ...(state === "active-talent" ? { availability: availabilityByStudent.get(student.id) ?? [] } : {}),
       projectEvidenceCount: projectCounts.get(student.id) ?? 0,
-    }));
+    };
+  });
 }
 
 async function querySelfServiceTalentDirectory(
   db: Database,
-  query: TalentQuery,
+  ids: string[],
+  now: Date,
+  conditions: SQL,
 ): Promise<TalentDirectoryItem[]> {
+  if (!ids.length) return [];
   const rows = await db.select({
     id: studentProfiles.id,
     name: authUsers.name,
@@ -207,16 +280,18 @@ async function querySelfServiceTalentDirectory(
     headline: studentProfiles.headline,
     status: studentProfiles.studentStatus,
     showAvailability: studentProfiles.showAvailability,
+    availabilityState: studentProfiles.availabilityState,
+    availabilityLastConfirmed: studentProfiles.availabilityLastConfirmed,
   }).from(studentProfiles)
     .innerJoin(authUsers, eq(authUsers.id, studentProfiles.ownerUserId))
-    .where(eq(studentProfiles.publicationStatus, "published"));
+    .where(and(inArray(studentProfiles.id, ids), conditions));
   const publishableRows = rows.filter((row): row is typeof row & {
     status: "current" | "alumni";
   } => row.status !== null);
   if (publishableRows.length === 0) return [];
 
   const profileIds = publishableRows.map(({ id }) => id);
-  const [skillRows, availabilityRows] = await Promise.all([
+  const [skillRows, availabilityRows, projectCountRows] = await Promise.all([
     db.select({ profileId: studentProfileSkills.profileId, name: skills.name })
       .from(studentProfileSkills)
       .innerJoin(skills, eq(skills.id, studentProfileSkills.skillId))
@@ -228,69 +303,44 @@ async function querySelfServiceTalentDirectory(
     }).from(studentProfileAvailability)
       .where(inArray(studentProfileAvailability.profileId, profileIds))
       .orderBy(asc(studentProfileAvailability.displayOrder)),
+    queryFeaturedProjectCounts(db, profileIds),
   ]);
   const skillsByProfile = groupValuesByKey(skillRows, "profileId", "name");
   const availabilityByProfile = groupValuesByKey(availabilityRows, "profileId", "value");
-  const projectEvidence = await queryFeaturedProjectRows(db, profileIds);
+  const projectCounts = new Map(projectCountRows.map(row => [row.profileId, row.count]));
 
-  return publishableRows.flatMap((profile) => {
+  return publishableRows.map((profile) => {
     const profileSkills = skillsByProfile.get(profile.id) ?? [];
-    const publicAvailability = profile.showAvailability
+    const state = publicAvailabilityState(profile.availabilityState, profile.availabilityLastConfirmed, now);
+    const publicAvailability = profile.showAvailability && state === "active-talent"
       ? availabilityByProfile.get(profile.id) ?? []
       : undefined;
-    if (!matchesSelfServiceQuery(profile, profileSkills, publicAvailability, query)) return [];
-    return [{
+    return {
       id: profile.id,
       name: profile.name,
       avatarMediaId: profile.avatarMediaId,
       headline: profile.headline,
       status: profile.status,
+      availabilityState: state,
       skills: profileSkills,
       ...(publicAvailability ? { availability: publicAvailability } : {}),
-      projectEvidenceCount: projectEvidence.filter(project => project.profileId === profile.id).length,
-    }];
+      projectEvidenceCount: projectCounts.get(profile.id) ?? 0,
+    };
   });
-}
-
-function matchesSelfServiceQuery(
-  profile: { name: string; headline: string; status: "current" | "alumni" },
-  profileSkills: string[],
-  availability: Array<"internship" | "full-time" | "contract"> | undefined,
-  query: TalentQuery,
-) {
-  const searchable = [profile.name, profile.headline, ...profileSkills].map((value) => value.toLowerCase());
-  if (!query.searchGroups.every((group) => group.some((term) =>
-    searchable.some((value) => value.includes(term.toLowerCase()))))) return false;
-  if (!query.skills.every((skill) => profileSkills.includes(skill))) return false;
-  if (query.availability.length > 0 && !query.availability.some((value) =>
-    availability?.includes(value))) return false;
-  if (query.status.length > 0 && !query.status.includes(profile.status)) return false;
-  return true;
-}
-
-function searchTermCondition(term: string): SQL {
-  const pattern = `%${escapeLikeLiteral(term)}%`;
-  return sql`(
-    ${students.name} ILIKE ${pattern} ESCAPE '!'
-    OR ${students.headline} ILIKE ${pattern} ESCAPE '!'
-    OR EXISTS (
-      SELECT 1
-      FROM ${studentSkills}
-      INNER JOIN ${skills} ON ${skills.id} = ${studentSkills.skillId}
-      WHERE ${studentSkills.studentId} = ${students.id}
-        AND ${skills.name} ILIKE ${pattern} ESCAPE '!'
-    )
-  )`;
 }
 
 function responseEnvelope(
   items: TalentDirectoryItem[],
   query: TalentQuery,
+  count: number,
+  page: number,
 ): TalentDirectoryResponse {
   return {
     items,
-    count: items.length,
+    count,
+    page,
     filters: {
+      ...(query.availabilityState?.length ? { availabilityState: query.availabilityState } : {}),
       q: query.q,
       skill: query.skills,
       availability: query.availability,

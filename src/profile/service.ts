@@ -1,6 +1,8 @@
+import { resolveSkillIds, validateSkillIds } from "@/skills/service";
+import { backgroundEntry, structuredEntry, type BackgroundEntry } from "@/profile/background";
 import "server-only";
 
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import {
@@ -16,6 +18,8 @@ import {
 import type { StudentProfileDraftInput } from "@/validation/student-profile";
 import { publicProfileValidationDetails } from "@/validation/student-profile";
 
+import { getOwnedLegacyProfile, lockProfileAccount } from "./legacy-ownership";
+
 export type ProfileEditorVocabulary = {
   skills: Array<{ id: string; name: string }>;
   availability: Array<{
@@ -27,6 +31,9 @@ export type ProfileEditorVocabulary = {
 export type PrivateStudentProfile = {
   id: string;
   publicationStatus: "published" | "unpublished";
+  retired: boolean;
+  availabilityState: import("./availability").AvailabilityState;
+  availabilityLastConfirmed: string | null;
   headline: string;
   biography: string;
   publicLocation: string;
@@ -41,6 +48,7 @@ export type PrivateStudentProfile = {
   heroMedia: "default" | "aurora" | "contours" | "prism";
   sectionOrder: Array<"about" | "skills" | "background" | "links">;
   skillIds: string[];
+  selectedSkills?: Array<{ id: string; name: string }>;
   availability: Array<"internship" | "full-time" | "contract">;
   linkedinUrl: string;
   githubUrl: string;
@@ -49,8 +57,8 @@ export type PrivateStudentProfile = {
     url: string;
     type: "portfolio" | "other";
   }>;
-  education: string[];
-  experience: string[];
+  education: BackgroundEntry[];
+  experience: BackgroundEntry[];
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
@@ -103,8 +111,8 @@ export async function getPrivateStudentProfile(
   if (!profile) return null;
 
   const [skillRows, availabilityRows, linkRows, educationRows, experienceRows] = await Promise.all([
-    db.select({ skillId: studentProfileSkills.skillId })
-      .from(studentProfileSkills)
+    db.select({ skillId: studentProfileSkills.skillId, name: skills.name })
+      .from(studentProfileSkills).innerJoin(skills, eq(skills.id, studentProfileSkills.skillId))
       .where(eq(studentProfileSkills.profileId, profile.id))
       .orderBy(asc(studentProfileSkills.displayOrder)),
     db.select({ value: studentProfileAvailability.availabilityValue })
@@ -118,11 +126,11 @@ export async function getPrivateStudentProfile(
     }).from(studentProfileLinks)
       .where(eq(studentProfileLinks.profileId, profile.id))
       .orderBy(asc(studentProfileLinks.displayOrder)),
-    db.select({ description: studentProfileEducation.description })
+    db.select({ title: studentProfileEducation.title, organisation: studentProfileEducation.organisation, location: studentProfileEducation.location, start: studentProfileEducation.start, end: studentProfileEducation.end, description: studentProfileEducation.description })
       .from(studentProfileEducation)
       .where(eq(studentProfileEducation.profileId, profile.id))
       .orderBy(asc(studentProfileEducation.displayOrder)),
-    db.select({ description: studentProfileExperience.description })
+    db.select({ title: studentProfileExperience.title, organisation: studentProfileExperience.organisation, location: studentProfileExperience.location, start: studentProfileExperience.start, end: studentProfileExperience.end, description: studentProfileExperience.description })
       .from(studentProfileExperience)
       .where(eq(studentProfileExperience.profileId, profile.id))
       .orderBy(asc(studentProfileExperience.displayOrder)),
@@ -131,6 +139,9 @@ export async function getPrivateStudentProfile(
   return {
     id: profile.id,
     publicationStatus: profile.publicationStatus,
+    retired: Boolean(profile.retiredAt),
+    availabilityState: profile.availabilityState,
+    availabilityLastConfirmed: profile.availabilityLastConfirmed,
     headline: profile.headline,
     biography: profile.biography,
     publicLocation: profile.publicLocation,
@@ -144,6 +155,7 @@ export async function getPrivateStudentProfile(
     presentationPreset: profile.presentationPreset as PrivateStudentProfile["presentationPreset"],
     heroMedia: profile.heroMedia as PrivateStudentProfile["heroMedia"],
     sectionOrder: profile.sectionOrder,
+    selectedSkills: skillRows.map(s => ({ id: s.skillId, name: s.name })),
     skillIds: skillRows.map(({ skillId }) => skillId),
     availability: availabilityRows.map(({ value }) => value),
     linkedinUrl: linkRows.find(({ type }) => type === "linkedin")?.url ?? "",
@@ -153,8 +165,8 @@ export async function getPrivateStudentProfile(
         ? [{ label: link.label, url: link.url, type: link.type }]
         : [],
     ),
-    education: educationRows.map(({ description }) => description),
-    experience: experienceRows.map(({ description }) => description),
+    education: educationRows.map(backgroundEntry),
+    experience: experienceRows.map(backgroundEntry),
     createdAt: profile.createdAt,
     updatedAt: profile.updatedAt,
     publishedAt: profile.publishedAt,
@@ -170,6 +182,11 @@ export async function createPrivateStudentProfile(input: {
   const createdAt = new Date();
   try {
     await input.db.transaction(async (transaction) => {
+      // Serialize profile creation with legacy ownership changes for this account.
+      await lockProfileAccount(transaction, input.ownerUserId);
+      if (await getOwnedLegacyProfile(transaction, input.ownerUserId)) {
+        throw new StudentProfileError("PROFILE_EXISTS", 409, "This student account already owns an imported profile.");
+      }
       const [profile] = await transaction.insert(studentProfiles).values({
         ownerUserId: input.ownerUserId,
         publicationStatus: "unpublished",
@@ -300,6 +317,9 @@ export async function changeProfilePublication(input: {
           : "Create and save a profile before publishing.",
       );
     }
+    if (profile.retiredAt) {
+      throw new StudentProfileError("EDIT_CONFLICT", 409, "Staff must restore this retired portfolio before changing publication.");
+    }
     if (input.action === "publish") {
       const skillRows = await transaction.select({ skillId: studentProfileSkills.skillId })
         .from(studentProfileSkills).where(eq(studentProfileSkills.profileId, profile.id));
@@ -312,6 +332,7 @@ export async function changeProfilePublication(input: {
       updatedAt,
     }).where(and(
       eq(studentProfiles.id, profile.id),
+      isNull(studentProfiles.retiredAt),
       eq(studentProfiles.ownerUserId, input.ownerUserId),
       eq(studentProfiles.updatedAt, revision),
     )).returning({ id: studentProfiles.id });
@@ -330,17 +351,7 @@ async function getRequiredProfile(db: Database, ownerUserId: string) {
 }
 
 async function validateVocabulary(db: Database, draft: StudentProfileDraftInput) {
-  if (draft.skillIds.length > 0) {
-    const validSkills = await db.select({ id: skills.id }).from(skills)
-      .where(inArray(skills.id, draft.skillIds));
-    if (validSkills.length !== draft.skillIds.length) {
-      throw new StudentProfileError(
-        "INVALID_SKILL",
-        422,
-        "Choose skills from the standardized skill list.",
-      );
-    }
-  }
+  await validateSkillIds(db, draft.skillIds);
   if (draft.availability.length > 0) {
     const validAvailability = await db.select({ value: availabilityOptions.value })
       .from(availabilityOptions)
@@ -356,18 +367,19 @@ async function validateVocabulary(db: Database, draft: StudentProfileDraftInput)
 }
 
 async function replaceAssociations(
-  db: Pick<Database, "delete" | "insert">,
+  db: Parameters<Parameters<Database["transaction"]>[0]>[0],
   profileId: string,
   draft: StudentProfileDraftInput,
 ) {
+  const skillIds = await resolveSkillIds(db, draft.skillIds);
   await db.delete(studentProfileSkills).where(eq(studentProfileSkills.profileId, profileId));
   await db.delete(studentProfileAvailability)
     .where(eq(studentProfileAvailability.profileId, profileId));
   await db.delete(studentProfileLinks).where(eq(studentProfileLinks.profileId, profileId));
   await db.delete(studentProfileEducation).where(eq(studentProfileEducation.profileId, profileId));
   await db.delete(studentProfileExperience).where(eq(studentProfileExperience.profileId, profileId));
-  if (draft.skillIds.length > 0) {
-    await db.insert(studentProfileSkills).values(draft.skillIds.map((skillId, displayOrder) => ({
+  if (skillIds.length > 0) {
+    await db.insert(studentProfileSkills).values(skillIds.map((skillId, displayOrder) => ({
       profileId, skillId, displayOrder,
     })));
   }
@@ -394,15 +406,15 @@ async function replaceAssociations(
   }
   if (draft.education.length > 0) {
     await db.insert(studentProfileEducation).values(
-      draft.education.map((description, displayOrder) => ({
-        profileId, description, displayOrder,
+      draft.education.map((entry, displayOrder) => ({
+        profileId, ...structuredEntry(entry), displayOrder,
       })),
     );
   }
   if (draft.experience.length > 0) {
     await db.insert(studentProfileExperience).values(
-      draft.experience.map((description, displayOrder) => ({
-        profileId, description, displayOrder,
+      draft.experience.map((entry, displayOrder) => ({
+        profileId, ...structuredEntry(entry), displayOrder,
       })),
     );
   }

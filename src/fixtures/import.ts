@@ -1,8 +1,9 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, max, sql } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import {
   availabilityOptions,
+  legacyStudentImport,
   professionalLinks,
   projectAssets,
   projectContributors,
@@ -14,12 +15,16 @@ import {
   students,
 } from "@/db/schema";
 
+import { utcDate } from "@/profile/availability";
+
 import { professionalLinkId, projectAssetId, skillIdForName } from "./ids";
 import {
   AVAILABILITY_VALUES,
   normalizeSkillName,
   type FixtureData,
 } from "./schema";
+
+type ImportDatabase = Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export interface ImportCounts {
   students: number;
@@ -35,12 +40,14 @@ export interface ImportCounts {
 }
 
 export async function importFixtureData(
-  db: Database,
+  db: ImportDatabase,
   fixtureData: FixtureData,
+  existingSkillIds?: ReadonlyMap<string, string>,
 ): Promise<ImportCounts> {
   const skillIds = new Map(
-    fixtureData.skills.map((skillName) => [skillName, skillIdForName(skillName)]),
+    fixtureData.skills.map((skillName) => [skillName, existingSkillIds?.get(skillName) ?? skillIdForName(skillName)]),
   );
+  const newSkillNames = fixtureData.skills.filter(name => !existingSkillIds?.has(name));
   const studentIds = fixtureData.students.map((student) => student.id);
   const projectIds = fixtureData.projects.map((project) => project.id);
   let importedProjectIds: string[] = [];
@@ -106,15 +113,20 @@ export async function importFixtureData(
         set: { displayOrder: sql.raw('excluded."display_order"') },
       });
 
-    if (fixtureData.skills.length > 0) {
+    if (newSkillNames.length > 0) {
+      // Legacy exports can add skills to a populated vocabulary with unique sort positions.
+      const [{ lastOrder }] = existingSkillIds
+        ? await tx.select({ lastOrder: max(skills.displayOrder) }).from(skills)
+        : [{ lastOrder: null }];
+      const firstOrder = (lastOrder ?? -1) + 1;
       await tx
         .insert(skills)
         .values(
-          fixtureData.skills.map((name, displayOrder) => ({
+          newSkillNames.map((name, displayOrder) => ({
             id: requiredMapValue(skillIds, name),
             name,
             normalizedName: normalizeSkillName(name),
-            displayOrder,
+            displayOrder: firstOrder + displayOrder,
           })),
         )
         .onConflictDoUpdate({
@@ -128,6 +140,8 @@ export async function importFixtureData(
     }
 
     if (fixtureData.students.length > 0) {
+      const confirmedOn = utcDate(new Date());
+      const claimed = sql`EXISTS (SELECT 1 FROM ${legacyStudentImport} WHERE ${legacyStudentImport.studentId} = ${students.id} AND ${legacyStudentImport.ownerUserId} IS NOT NULL)`;
       await tx
         .insert(students)
         .values(
@@ -138,6 +152,9 @@ export async function importFixtureData(
             program: student.program,
             status: student.status,
             profileStatus: student.profile_status,
+            // The fixture asserts current availability when imported (F.13/F.14).
+            availabilityState: student.availability.length > 0 ? "active-talent" as const : "showcase-only" as const,
+            availabilityLastConfirmed: student.availability.length > 0 ? confirmedOn : null,
           })),
         )
         .onConflictDoUpdate({
@@ -147,7 +164,10 @@ export async function importFixtureData(
             headline: sql.raw('excluded."headline"'),
             program: sql.raw('excluded."program"'),
             status: sql.raw('excluded."status"'),
-            profileStatus: sql.raw('excluded."profile_status"'),
+            profileStatus: sql`CASE WHEN NOT ${students.publicationManagedLocally} AND ${students.retiredAt} IS NULL THEN excluded.profile_status ELSE ${students.profileStatus} END`,
+            // A claimed profile's owner manages availability; the source no longer does.
+            availabilityState: sql`CASE WHEN ${claimed} THEN ${students.availabilityState} ELSE excluded.availability_state END`,
+            availabilityLastConfirmed: sql`CASE WHEN ${claimed} THEN ${students.availabilityLastConfirmed} ELSE excluded.availability_last_confirmed END`,
           },
         });
     }

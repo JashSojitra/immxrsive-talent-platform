@@ -1,3 +1,4 @@
+import { recordApiFailure } from "@/lib/diagnostics";
 import { getFilterMetadata } from "@/db/queries/talent";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { apiErrorResponse } from "@/lib/api-errors";
@@ -9,8 +10,8 @@ export async function GET() {
     return Response.json(metadata, {
       headers: { "Cache-Control": "no-store" },
     });
-  } catch {
-    console.error("Unable to load filter metadata.");
+  } catch (error) {
+    await recordApiFailure("/api/v1/skills", error);
     return apiErrorResponse(
       500,
       "INTERNAL_ERROR",

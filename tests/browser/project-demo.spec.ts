@@ -1,3 +1,4 @@
+import { expectFocusRing, pressControl, tabTo } from "./keyboard";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { betterAuth } from "better-auth";
@@ -30,14 +31,16 @@ test("official playable fixture interacts inside an isolated frame while fallbac
     let demoRequests=0;page.on("request",r=>{if(r.url().endsWith("/fixtures/r3/working_demo.html"))demoRequests++;});
     await page.goto(`/projects/${id}`);await expect(page.getByRole("heading",{name:"R3 Demo and Fallback QA",exact:true})).toBeVisible();
     expect(page.frames()).toHaveLength(1);expect(demoRequests).toBe(0);await expect(page.getByRole("link",{name:/View Source/})).toHaveAttribute("href","https://github.com/example/demo");
-    const play=page.getByRole("button",{name:"Play Demo / Launch Experience",exact:true});await play.focus();await page.keyboard.press("Enter");
+    const play=page.getByRole("button",{name:"Play Demo / Launch Experience",exact:true});await tabTo(page, play);await expectFocusRing(play);await page.keyboard.press("Enter");
     const iframe=page.getByTitle("R3 Demo and Fallback QA playable demo");await expect(iframe).toHaveAttribute("sandbox","allow-scripts");await expect(iframe).toHaveAttribute("referrerpolicy","no-referrer");
-    const embedded=page.frameLocator('iframe[title="R3 Demo and Fallback QA playable demo"]');await embedded.getByRole("button",{name:"Interact",exact:true}).focus();await page.keyboard.press("Enter");await expect(embedded.locator("#status")).toHaveText("Interactions: 1");await embedded.getByRole("button",{name:"Interact",exact:true}).click();await expect(embedded.locator("#status")).toHaveText("Interactions: 2");
+    const embedded=page.frameLocator('iframe[title="R3 Demo and Fallback QA playable demo"]');await pressControl(page, embedded.getByRole("button",{name:"Interact",exact:true}));await expect(embedded.locator("#status")).toHaveText("Interactions: 1");await page.keyboard.press("Enter");await expect(embedded.locator("#status")).toHaveText("Interactions: 2");
     expect(await iframe.evaluate((element)=>{try{return (element as HTMLIFrameElement).contentWindow!.document.body.textContent;}catch{return "parent-access-denied";}})).toBe("parent-access-denied");
     await expect(page.getByRole("status").filter({hasText:"does not confirm the demo works"})).toBeVisible();
-    await page.getByRole("button",{name:"Retry demo",exact:true}).click();await expect(embedded.locator("#status")).toHaveText("Ready.");
-    await page.getByRole("button",{name:"Stop / Close demo",exact:true}).click();await expect(iframe).toHaveCount(0);await expect(play).toBeFocused();
-    await page.getByRole("button",{name:"View Fallback",exact:true}).click();const fallback=page.getByAltText("Alternate evidence for the interactive course fixture");await expect(fallback).toBeVisible();expect(await fallback.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const close = page.getByRole("button",{name:"Stop / Close demo",exact:true});
+    await page.keyboard.press("Tab");
+    await expectFocusRing(close);
+    await page.keyboard.press("Enter");await expect(iframe).toHaveCount(0);await expect(play).toBeFocused();
+    await pressControl(page, page.getByRole("button",{name:"View Fallback",exact:true}));const fallback=page.getByAltText("Alternate evidence for the interactive course fixture");await expect(fallback).toBeVisible();expect(await fallback.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await page.route("https://qa.github.io/video.mp4",route=>route.abort("failed"));await page.getByRole("button",{name:"Watch Demo",exact:true}).click();await expect(page.getByRole("link",{name:"Open video evidence 1 (new tab)"})).toBeVisible();
     const video=page.locator("video");await expect(video).toHaveAttribute("preload","none");await expect(video).not.toHaveAttribute("autoplay","");await page.getByRole("button",{name:"Close video evidence",exact:true}).click();
     // Each failure uses a safe external HTTPS URL and browser transport control,
@@ -55,6 +58,35 @@ test("official playable fixture interacts inside an isolated frame while fallbac
     await page.emulateMedia({reducedMotion:"reduce"});await replaceMedia(baseMedia);await expect(page.getByRole("main")).toHaveAttribute("data-motion","reduced");
     await page.getByRole("button",{name:"View Fallback",exact:true}).click();await expect(page.getByAltText("Alternate evidence for the interactive course fixture")).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
     await page.screenshot({path:testInfo.outputPath("demo-fallback.png"),fullPage:true});await testInfo.attach("disposable-qa-project",{body:JSON.stringify({id,title:"R3 Demo and Fallback QA",url:`/projects/${id}`,playable:"/fixtures/r3/working_demo.html",fallback:"/fixtures/r3/fallback.svg"}),contentType:"application/json"});
+    const availabilityPath = `/api/v1/projects/${id}/demo-availability`;
+    expect((await page.request.patch(availabilityPath, { headers: { Origin: origin }, data: {
+      availability: "replaced", replacementUrl: "javascript:alert(1)",
+    } })).status()).toBe(422);
+    for (const [availability, message] of [
+      ["unavailable", "This demo is currently unavailable."],
+      ["archived", "This build has been archived."],
+      ["replaced", "This build has been replaced."],
+    ]) {
+      const replacementUrl = availability === "replaced" ? "https://example.com/new-build" : null;
+      expect((await page.request.patch(availabilityPath, { headers: { Origin: origin }, data: { availability, replacementUrl } })).status()).toBe(200);
+      const oldRequestCount = demoRequests;
+      await page.goto(`/projects/${id}`);
+      await expect(page.getByText(message, { exact: false })).toBeVisible();
+      await expect(play).toHaveCount(0);
+      await expect(page.getByRole("link", { name: /Open Externally/ })).toHaveCount(0);
+      await expect(page.locator("iframe")).toHaveCount(0);
+      await expect(page.getByAltText("Alternate evidence for the interactive course fixture")).toBeVisible();
+      if (replacementUrl) await expect(page.getByRole("link", { name: /Open replacement build/ })).toHaveAttribute("href", replacementUrl);
+      const publicResult = await page.request.get(`/api/v1/projects/${id}`);
+      expect(publicResult.status()).toBe(200);
+      const publicBody = await publicResult.json();
+      expect(publicBody).toMatchObject({ id, demo: { availability, replacementUrl } });
+      expect(JSON.stringify(publicBody)).not.toContain(baseMedia[0].url);
+      expect(demoRequests).toBe(oldRequestCount);
+      const maintained = await (await page.request.get(`/api/v1/student/projects/${id}`)).json();
+      expect(maintained.draft.media).toEqual(expect.arrayContaining([expect.objectContaining({ url: baseMedia[0].url })]));
+    }
+    expect((await page.request.patch(availabilityPath, { headers: { Origin: origin }, data: { availability: "available", replacementUrl: null } })).status()).toBe(200);
     await page.goto(`/students/${profile.id}`);await expect(page.getByRole("link",{name:/R3 Demo and Fallback QA/})).toHaveAttribute("href",`/projects/${id}`);
     const current=await(await page.request.get(`/api/v1/student/projects/${id}`)).json();expect((await page.request.post(`/api/v1/student/projects/${id}/publication`,{headers:{Origin:origin},data:{version:current.project.version,published:false}})).status()).toBe(200);
     expect((await page.request.get(`/api/v1/projects/${id}`)).status()).toBe(404);const hidden=await(await page.request.get(`/projects/${id}`)).text();expect(hidden).not.toContain("working_demo.html");expect(hidden).not.toContain("Alternate evidence for the interactive course fixture");expect(hidden).toContain("noindex");expect((await(await page.request.get(`/api/v1/students/${profile.id}`)).json()).projects).toEqual([]);

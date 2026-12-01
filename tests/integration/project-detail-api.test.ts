@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import "./setup";
 
 import { migrate } from "drizzle-orm/postgres-js/migrator";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
 
 import { createDatabase, type Database } from "@/db/client";
 import type { PublicProjectDetail } from "@/db/queries/project-detail";
@@ -68,7 +70,7 @@ describeWithDatabase("public project detail API", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(body).toEqual({
       screenshots: [],
-      demo: { displayMode: "static", trusted: false },
+      demo: { displayMode: "static", trusted: false, availability: "available", replacementUrl: null },
       id: "P01",
       title: "Industrial Safety VR Trainer",
       description: "Immersive safety training prototype for industrial onboarding.",

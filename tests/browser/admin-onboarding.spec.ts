@@ -1,3 +1,4 @@
+import { expectFocusRing, pressControl, tabTo } from "./keyboard";
 import { randomUUID } from "node:crypto";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
@@ -49,7 +50,8 @@ test("staff import, configure, credit, preview and publish without student accou
     await page.getByRole("button", { name: "Apply suggestions to empty fields" }).click();
     await expect(page.getByLabel("Summary", { exact: true })).toHaveValue("Public repository metadata for deterministic QA.");
     await expect(page.getByLabel("Full description", { exact: true })).toHaveValue("Public repository metadata for deterministic QA.");
-    await expect(page.getByLabel("Technologies (comma separated)")).toHaveValue("TypeScript, CSS");
+    await expect(page.getByRole("list", { name: "Selected technologies" })).toContainText("TypeScript");
+    await expect(page.getByRole("list", { name: "Selected technologies" })).toContainText("CSS");
     await page.getByLabel("Original GitHub repository").fill(`https://github.com/synthetic/admin-${randomUUID()}`);
     const title = `Administrator experience ${randomUUID().slice(0,8)}`;
     await page.getByLabel("Title", { exact: true }).fill(title);
@@ -60,14 +62,22 @@ test("staff import, configure, credit, preview and publish without student accou
     await page.getByRole("button", { name: "Save draft", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/projects\/[^/]+\/edit$/); const id = page.url().split("/").at(-2)!;
     expect((await page.request.get(`/api/v1/projects/${id}`)).status()).toBe(404);
-    await page.getByRole("link", { name: "Preview saved project", exact: true }).click();
+    await pressControl(page, page.getByRole("link", { name: "Technical reviews", exact: true }));
+    const reviewRow = page.getByRole("article", { name: title, exact: true });
+    await pressControl(page, reviewRow.getByRole("link", { name: "Preview", exact: true }));
     await expect(page.getByText("Private preview — saved project")).toBeVisible(); await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     expect(await page.locator("iframe").count()).toBe(0);
-    await page.route("https://demo.example.com/**", route => route.fulfill({ status: 200, contentType: "text/html", body: "<p>Synthetic experience loaded</p>" }));
-    await page.getByRole("button", { name: "Launch embedded experience" }).click();
+    await page.route("https://demo.example.com/**", route => route.fulfill({ status: 200, contentType: "text/html", body: "<p>Synthetic experience loaded</p><button type=button>Fixture control</button>" }));
+    const launch = page.getByRole("button", { name: "Launch embedded experience" });
+    await tabTo(page, launch);
+    await expectFocusRing(launch);
+    await page.keyboard.press("Enter");
     await expect(page.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts");
     await expect(page.frameLocator("iframe").getByText("Synthetic experience loaded")).toBeVisible();
-    await page.getByRole("button", { name: "Close experience" }).click();
+    await tabTo(page, page.frameLocator("iframe").getByRole("button", { name: "Fixture control" }));
+    await page.keyboard.press("Tab");
+    await expectFocusRing(page.getByRole("button", { name: "Close experience" }));
+    await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Launch embedded experience" })).toBeFocused();
     await page.unroute("https://demo.example.com/**");
     await page.route("https://demo.example.com/**", route => route.fulfill({ status: 200, headers: { "X-Frame-Options": "DENY" }, contentType: "text/html", body: "<p>Blocked synthetic frame</p>" }));
@@ -80,10 +90,44 @@ test("staff import, configure, credit, preview and publish without student accou
     await expect(page.getByText("Synthetic fallback description of the experience.")).toBeVisible();
     await page.getByRole("link", { name: "Return to editor", exact: true }).click();
     await page.getByRole("button", { name: "Publish directly", exact: true }).click(); await expect(page.getByRole("status").first()).toContainText("published");
+    const state = page.getByLabel("Build state");
+    await tabTo(page, state);
+    await page.keyboard.press("r");
+    await expect(state).toHaveValue("replaced");
+    await pressControl(page, page.getByRole("button", { name: "Save demo availability" }));
+    await expect(page.getByText("Demo availability saved.", { exact: true })).toBeVisible();
+    await page.goto(`/projects/${id}`);
+    await expect(page.getByText("This build has been replaced.", { exact: false })).toBeVisible();
+    await expect(launch).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Launch externally/ })).toHaveCount(0);
+    await expect(page.getByText("Synthetic fallback description of the experience.")).toBeVisible();
+    await page.goto(`/admin/projects/${id}/edit`);
+    await page.getByLabel("Build state").selectOption("available");
+    await page.getByRole("button", { name: "Save demo availability" }).click();
+    await expect(page.getByText("Demo availability saved.", { exact: true })).toBeVisible();
     const publicResponse = await page.request.get(`/api/v1/projects/${id}`); expect(publicResponse.status()).toBe(200); const data = await publicResponse.json();
     expect(data.contributors[0]).toMatchObject({ name: "Descriptive creator", profileUrl: "" }); expect(JSON.stringify(data)).not.toContain(user.id);
     expect(await db.select().from(s.studentProfiles).where(eq(s.studentProfiles.ownerUserId, user.id))).toHaveLength(0);
     expect(await db.select().from(s.projectMemberships).where(eq(s.projectMemberships.projectId, id))).toHaveLength(0);
+    const staleRequestId = randomUUID();
+    await db.insert(s.operationalDiagnostics).values({
+      requestId: staleRequestId, createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000),
+      route: "/api/admin/imports/github", integration: "github", errorClass: "Error", message: "Stale diagnostics fixture",
+    });
+    const failedImport = await page.request.post("/api/admin/imports/github", {
+      headers: { Origin: origin }, data: { repositoryUrl: "https://github.com/qa/limited" },
+    });
+    expect(failedImport.status()).toBe(429);
+    const requestId = failedImport.headers()["x-request-id"];
+    expect(requestId).toMatch(/^[a-f0-9-]{36}$/);
+    await page.goto("/admin/diagnostics");
+    await expect(page.getByRole("heading", { name: "Diagnostics" })).toBeVisible();
+    const diagnostic = page.getByRole("listitem").filter({ hasText: requestId });
+    await expect(diagnostic).toContainText("GitHub rate-limited the metadata request.");
+    await expect(diagnostic).toContainText("/api/admin/imports/github");
+    await expect(diagnostic).not.toContainText("github.com/qa/limited");
+    expect(await db.select().from(s.operationalDiagnostics).where(eq(s.operationalDiagnostics.requestId, staleRequestId))).toHaveLength(0);
+    await db.delete(s.operationalDiagnostics).where(eq(s.operationalDiagnostics.requestId, requestId));
     await page.goto("/admin/projects");
     const adminProject = page.getByRole("article", { name: title, exact: true });
     const studentProject = page.getByRole("article", { name: "Campus Service Request Platform", exact: true });

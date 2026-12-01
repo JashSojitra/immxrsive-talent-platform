@@ -1,3 +1,4 @@
+import { canonicalSkill } from "@/skills/vocabulary";
 import { z } from "zod";
 import { safeEvidenceUrl } from "@/projects/evidence-url";
 import { githubRepository } from "@/projects/repository-url";
@@ -23,7 +24,7 @@ export const projectShowcaseCommandSchema = z.object({ ...showcaseFields, previo
 export const adminContentSchema = z.object({
   title: text(160).min(1), summary: text(600), description: text(12000), domain: text(100).min(1),
   projectStatus: z.enum(["in_progress", "completed", "on_hold"]), startDate: date, endDate: date,
-  technologies: z.array(text(80).min(1)).max(30), tools: z.array(text(80).min(1)).max(30),
+  technologies: z.array(text(80).min(1).transform(canonicalSkill)).max(30), tools: z.array(text(80).min(1)).max(30),
   thumbnail: url, thumbnailAlt: text(300), gallery: z.array(z.object({ url, alt: text(300).min(1) }).strict()).max(12),
   originalRepository: repository, adaptedRepository: url,
   demoMode: z.enum(demoModes), liveUrl: url, videoUrl: url, videoDescription: text(2000),
@@ -45,13 +46,23 @@ export const adminCommandSchema = z.object({ action: z.enum(["save", "publish", 
 export type AdminCommand = z.infer<typeof adminCommandSchema>;
 export const accessCommandSchema = z.object({ subject: text(200).min(1), role: z.enum(["xr_curator", "xr_admin", "platform_super_admin"]).nullable(), expectedRole: z.enum(["xr_curator", "xr_admin", "platform_super_admin"]).nullable(), reason: text(2000).min(1) }).strict();
 export function canManage(role: Role | null) { return role === "xr_admin" || role === "platform_super_admin"; }
-export function publicationIssues(c: AdminContent): string[] {
-  const issues: string[] = [];
-  if (!c.summary || !c.description) issues.push("Add a summary and full description.");
-  if (c.demoMode === "embed" && !c.liveUrl) issues.push("Add an HTTPS web experience URL.");
-  if (c.demoMode === "external" && !c.liveUrl) issues.push("Add an external experience URL.");
-  if (c.demoMode === "video" && !c.videoUrl) issues.push("Add a video walkthrough URL.");
-  if (c.demoMode === "native" && (!c.deviceInfo || !c.instructions)) issues.push("Add device information and installation/source instructions.");
-  if (!c.fallbackText) issues.push("Add fallback narrative for unsupported or unavailable media.");
+export function publicationFieldIssues(c: AdminContent) {
+  const issues: Array<{ fields: Array<keyof AdminContent>; message: string }> = [];
+  if (!c.summary || !c.description) issues.push({
+    fields: [...(!c.summary ? ["summary" as const] : []), ...(!c.description ? ["description" as const] : [])],
+    message: "Add a summary and full description.",
+  });
+  if (c.demoMode === "embed" && !c.liveUrl) issues.push({ fields: ["liveUrl"], message: "Add an HTTPS web experience URL." });
+  if (c.demoMode === "external" && !c.liveUrl) issues.push({ fields: ["liveUrl"], message: "Add an external experience URL." });
+  if (c.demoMode === "video" && !c.videoUrl) issues.push({ fields: ["videoUrl"], message: "Add a video walkthrough URL." });
+  if (c.demoMode === "native" && (!c.deviceInfo || !c.instructions)) issues.push({
+    fields: [...(!c.deviceInfo ? ["deviceInfo" as const] : []), ...(!c.instructions ? ["instructions" as const] : [])],
+    message: "Add device information and installation/source instructions.",
+  });
+  if (!c.fallbackText) issues.push({ fields: ["fallbackText"], message: "Add fallback narrative for unsupported or unavailable media." });
   return issues;
+}
+
+export function publicationIssues(c: AdminContent): string[] {
+  return publicationFieldIssues(c).map(issue => issue.message);
 }

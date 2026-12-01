@@ -1,8 +1,9 @@
+import { safeEvidenceUrl } from "@/projects/evidence-url";
 import { queryAdminPublicProject } from "@/admin/public";
 import { queryProjectScreenshots } from "@/projects/screenshot-queries";
 import { withoutPublicContacts } from "@/lib/public-contact";
 import { queryDemoPresentation, type DemoPresentation } from "@/projects/demo-presentation";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import { queryAccountContributors, queryStructuredProjectAssets, publicAssets } from "@/projects/public-evidence";
@@ -47,6 +48,25 @@ export interface PublicProjectDetail {
   demo?: DemoPresentation;
 }
 
+/** Hide the dormant launch target while retaining independent evidence. */
+export function hideRetiredDemo(project: PublicProjectDetail): PublicProjectDetail {
+  if (!project.demo?.availability || project.demo.availability === "available") return project;
+  const oldUrls = new Set([
+    ...project.assets.filter(asset => asset.type === "playable").map(asset => asset.url),
+    project.adminPresentation?.liveUrl,
+  ].flatMap(url => url ? [safeEvidenceUrl(url) ?? url] : []));
+  return {
+    ...project,
+    assets: project.assets.filter(asset => asset.type !== "playable" && !oldUrls.has(safeEvidenceUrl(asset.url) ?? asset.url)),
+    ...(project.adminPresentation ? { adminPresentation: {
+      ...project.adminPresentation,
+      liveUrl: "",
+      fallbackUrl: oldUrls.has(safeEvidenceUrl(project.adminPresentation.fallbackUrl) ?? project.adminPresentation.fallbackUrl) ? "" : project.adminPresentation.fallbackUrl,
+      videoUrl: oldUrls.has(safeEvidenceUrl(project.adminPresentation.videoUrl) ?? project.adminPresentation.videoUrl) ? "" : project.adminPresentation.videoUrl,
+    } } : {}),
+  };
+}
+
 export async function queryPublicProject(
   db: Database,
   projectId: string,
@@ -75,7 +95,7 @@ export async function queryProjectPresentation(db: Database, projectId: string, 
   if (project.origin === "admin") {
     const admin = await queryAdminPublicProject(db, projectId);
     const liveUrl = admin?.adminPresentation?.liveUrl;
-    return admin && { ...admin, demo: await queryDemoPresentation(db, projectId, liveUrl ? [{ type: "playable", url: liveUrl }] : []) };
+    return admin && hideRetiredDemo({ ...admin, demo: await queryDemoPresentation(db, projectId, liveUrl ? [{ type: "playable", url: liveUrl }] : []) });
   }
 
   const [technologyRows, contributorRows, assetRows, accountRows, structuredAssets, screenshots] = await Promise.all([
@@ -93,12 +113,13 @@ export async function queryProjectPresentation(db: Database, projectId: string, 
         role: projectContributors.role,
         name: students.name,
         headline: students.headline,
+        status: students.profileStatus,
       })
       .from(projectContributors)
       .innerJoin(students, eq(students.id, projectContributors.studentId))
       .where(and(
         eq(projectContributors.projectId, projectId),
-        eq(students.profileStatus, "published"),
+        or(eq(students.profileStatus, "published"), eq(students.retiredWithPublicCredit, true)),
       ))
       .orderBy(
         asc(projectContributors.displayOrder),
@@ -118,16 +139,23 @@ export async function queryProjectPresentation(db: Database, projectId: string, 
     queryProjectScreenshots(db, [projectId]),
   ]);
 
-  return {
+  const assets = [...assetRows, ...publicAssets(structuredAssets, projectId)];
+  return hideRetiredDemo({
     id: project.id, title: project.title, description: project.description, domain: project.domain,
     ...(project.origin === "student" ? { projectDate: project.projectDate, projectStatus: project.projectStatus } : {}),
     technologies: technologyRows.map(({ name }) => name),
-    contributors: [...contributorRows.map((contributor) => ({
-      ...contributor,
-      profileUrl: `/students/${contributor.studentId}`,
-    })), ...accountRows.map(({ statement, ...contributor }) => ({ ...contributor, profileUrl: `/students/${contributor.studentId}`, ...(statement ? { statement } : {}) }))],
-    assets: [...assetRows, ...publicAssets(structuredAssets, projectId)],
+    contributors: [
+      ...contributorRows.map(row => ({ ...row, statement: null })),
+      ...accountRows,
+    ].map(({ status, statement, ...credit }) => ({
+      ...credit,
+      ...(statement ? { statement } : {}),
+      ...(status === "published"
+        ? { profileUrl: `/students/${credit.studentId}` }
+        : { profileUrl: "", headline: "" }),
+    })),
+    assets,
     screenshots,
-    demo: await queryDemoPresentation(db, projectId, [...assetRows, ...publicAssets(structuredAssets, projectId)]),
-  };
+    demo: await queryDemoPresentation(db, projectId, assets),
+  });
 }

@@ -14,8 +14,8 @@ test("profile exposes the complete professional shell and project evidence", asy
   await page.goto("/students/S01");
 
   await expect(page.getByRole("heading", { name: "Structured skills. Clear signal." })).toBeAttached();
-  await expect(page.getByLabel("Avery Chen's standardized skills")).toContainText("Unity");
-  await expect(page.getByLabel("Avery Chen's standardized skills")).toContainText("OpenXR");
+  await expect(page.getByLabel("Avery Chen's skills")).toContainText("Unity");
+  await expect(page.getByLabel("Avery Chen's skills")).toContainText("OpenXR");
   await expect(page.getByRole("heading", { name: "Industrial Safety VR Trainer" })).toBeAttached();
   await expect(page.getByRole("heading", { name: "XR Anatomy Lab" })).toBeAttached();
   await expect(page.getByText("Avery Chen's contributor role").first()).toBeAttached();

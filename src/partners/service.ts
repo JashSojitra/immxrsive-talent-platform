@@ -1,6 +1,6 @@
 import "server-only";
 import { withoutPublicContacts } from "@/lib/public-contact";
-import { and, eq, inArray, desc, sql } from "drizzle-orm";
+import { and, eq, inArray, desc, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
 import { partnerCompanies as companies, partnerCollaborations as collaborations, partnerRequests as requests, partnerEvents as events, partnerCollaborationProjects as edges, partnerCollaborationParticipants as participants, projectOfficialVerifications as official, projectVerifiedPartners as partners, projects, studentProfiles, studentAffiliations, authUsers, projectMemberships } from "@/db/schema";
@@ -16,7 +16,10 @@ const id = z.uuid();
 export async function staffQueue(db: Database, actor: string) {
  return db.transaction(async tx => {
   const role = await lockStaff(tx,actor);
-  const companyRows = await tx.select().from(companies).orderBy(desc(companies.updatedAt));
+  const companyRows = await tx.select({
+   id: companies.id, content: companies.content, normalizedDomain: companies.normalizedDomain, sources: companies.sources,
+   status: companies.status, version: companies.version, updatedAt: companies.updatedAt,
+  }).from(companies).where(isNull(companies.mergedIntoId)).orderBy(desc(companies.updatedAt));
   const importRows = await tx.select().from(events).where(eq(events.action,"import_proposal")).orderBy(desc(events.createdAt)).limit(100);
   const imports = importRows.flatMap(event => {
    const parsed = z.object({sourceUrl:z.string(),timestamp:z.string(),proposal:companySchema.nullable()}).safeParse(event.snapshot);
@@ -28,16 +31,16 @@ export async function staffQueue(db: Database, actor: string) {
   return { role, imports, companies: companyRows, requests: requestRows.map(r => ({...r, contributors: team.filter(t => t.projectId === r.project.id)})), collaborations: await tx.select().from(collaborations), projects: await tx.select({id:projects.id,title:projects.title}).from(projects), profiles: await tx.select({id:studentProfiles.id,name:authUsers.name}).from(studentProfiles).innerJoin(authUsers,eq(authUsers.id,studentProfiles.ownerUserId)).where(eq(studentProfiles.publicationStatus,"published")), events: await tx.select().from(events).orderBy(desc(events.createdAt)).limit(100) };
  });
 }
-export async function importProposal(db: Database, actor: string, sourceUrl: string) {
+export async function importProposal(db: Database, actor: string, sourceUrl: string, onFailure?: (error: unknown) => Promise<unknown>) {
  await db.transaction(tx => lockStaff(tx,actor,true));
  let proposal = null; let error = "";
- try { proposal = companySchema.parse(parseCompanyHtml(await fetchCompanyHtml(sourceUrl),sourceUrl)); } catch { error = "Import unavailable. Your manual draft is unchanged. Complete the form manually."; }
+ try { proposal = companySchema.parse(parseCompanyHtml(await fetchCompanyHtml(sourceUrl),sourceUrl)); } catch (cause) { await onFailure?.(cause); error = "Import unavailable. Your manual draft is unchanged. Complete the form manually."; }
  const timestamp = new Date().toISOString();
  return db.transaction(async tx => {
   await lockStaff(tx,actor,true);
   const [event] = await tx.insert(events).values({actorUserId:actor,action:"import_proposal",subjectId:sourceUrl,snapshot:{sourceUrl,timestamp,proposal,error}}).returning();
   const domain = (() => { try { return normalizedDomain(proposal?.website ?? sourceUrl); } catch { return null; } })();
-  const duplicates = domain ? await tx.select().from(companies).where(eq(companies.normalizedDomain,domain)) : [];
+  const duplicates = domain ? await tx.select().from(companies).where(and(eq(companies.normalizedDomain,domain),isNull(companies.mergedIntoId))) : [];
   return {proposal,sourceUrl,timestamp,error,duplicates,importEventId:event.id};
  });
 }
@@ -53,12 +56,12 @@ export async function saveCompany(db: Database, actor: string, raw: unknown) {
   }
   const domain = c.content.website ? normalizedDomain(c.content.website) : null;
   if(domain) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${domain}, 4))`);
-  const duplicates = domain ? (await tx.select().from(companies).where(eq(companies.normalizedDomain,domain))).filter(x => x.id !== c.id) : [];
+  const duplicates = domain ? (await tx.select().from(companies).where(and(eq(companies.normalizedDomain,domain),isNull(companies.mergedIntoId)))).filter(x => x.id !== c.id) : [];
   if(duplicates.length && !c.duplicateAcknowledged) return {duplicates,warning:"Review existing companies and acknowledge before saving a separate company."};
   if(c.status === "published" && (!c.content.description || !c.content.website)) fail("PUBLICATION_VALIDATION",422,"Add a description and website before publishing.");
   let saved;
   if(c.id) {
-   const [old] = await tx.select().from(companies).where(eq(companies.id,c.id)).for("update"); if(!old) fail("NOT_FOUND",404); version(old.version,c.version ?? 0);
+   const [old] = await tx.select().from(companies).where(eq(companies.id,c.id)).for("update"); if(!old || old.mergedIntoId) fail("NOT_FOUND",404); version(old.version,c.version ?? 0);
    [saved] = await tx.update(companies).set({content:c.content,status:c.status,normalizedDomain:domain,sources:source&&!old.sources.some(s=>s.sourceUrl===source.sourceUrl&&s.timestamp===source.timestamp)?[...old.sources,source]:old.sources,version:old.version+1,updatedAt:new Date()}).where(eq(companies.id,c.id)).returning();
   } else { [saved] = await tx.insert(companies).values({content:c.content,status:c.status,normalizedDomain:domain,sources:source?[source]:[]}).returning(); }
   await audit(tx,actor,"company_saved",saved.id,saved); return {company:saved,duplicates};
@@ -68,7 +71,7 @@ export async function saveCollaboration(db: Database, actor: string, raw: unknow
  const c = z.object({id:id.optional(),version:z.number().int().positive().optional(),content:collaborationSchema}).strict().parse(raw);
  return db.transaction(async tx => {
   await lockStaff(tx,actor,true);
-  const [company] = await tx.select().from(companies).where(eq(companies.id,c.content.companyId)).for("share"); if(!company) fail("NOT_FOUND",404);
+  const [company] = await tx.select().from(companies).where(eq(companies.id,c.content.companyId)).for("share"); if(!company || company.mergedIntoId) fail("NOT_FOUND",404);
   if(c.content.projectIds.length) {
    const found = await tx.select().from(projects).where(inArray(projects.id,c.content.projectIds));
    if(found.length !== new Set(c.content.projectIds).size) fail("PROJECT_UNAVAILABLE",422);
@@ -90,7 +93,7 @@ export async function submitRequest(db: Database, actor: string, raw: unknown) {
   if(!p || p.managementMode !== "STUDENT_MANAGED" || p.maintainerUserId !== actor || p.origin !== "student") fail("FORBIDDEN",403,"Only the student project maintainer can request review.");
   const [affiliation] = await tx.select().from(studentAffiliations).where(and(eq(studentAffiliations.userId,actor),eq(studentAffiliations.status,"verified"))).for("share");
   if(!affiliation) fail("FORBIDDEN",403);
-  if(c.companyId && !(await tx.select().from(companies).where(and(eq(companies.id,c.companyId),eq(companies.status,"published")))).length) fail("COMPANY_UNAVAILABLE",422);
+  if(c.companyId && !(await tx.select().from(companies).where(and(eq(companies.id,c.companyId),eq(companies.status,"published"))).for("share")).length) fail("COMPANY_UNAVAILABLE",422);
   const pending = await tx.select().from(requests).where(and(eq(requests.projectId,p.id),eq(requests.kind,c.kind),eq(requests.status,"pending")));
   if(pending.length) fail("ALREADY_PENDING",409);
   const [saved] = await tx.insert(requests).values({...c,actorUserId:actor}).returning(); await audit(tx,actor,"request_submitted",saved.id,saved); return saved;
