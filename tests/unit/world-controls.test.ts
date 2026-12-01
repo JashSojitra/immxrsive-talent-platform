@@ -117,12 +117,23 @@ test.each(places.filter(place => place.id !== "hub").map(place => place.id))(
   },
 );
 
-test("clicking a filled story frame opens its story through the world callback", () => {
-  const onStory = vi.fn(); const canvas = document.querySelector("canvas")!;
-  world.dispose(); world = createWorld(canvas, { reducedMotion: true, fixedQuality: true }, { onStory }); world.enter(); advance(1);
-  const frame = new THREE.Mesh(); frame.userData.storyHref = "/updates/published-story"; frame.userData.placeId = "stories";
-  vi.spyOn(THREE.Raycaster.prototype, "intersectObjects").mockReturnValue([{ object: frame, distance: 1, point: new THREE.Vector3() }]);
-  const down = new MouseEvent("pointerdown", { clientX: 10, clientY: 10, button: 0 }); Object.defineProperty(down, "pointerId", { value: 1 }); canvas.dispatchEvent(down);
-  const up = new MouseEvent("pointerup", { clientX: 10, clientY: 10, button: 0 }); Object.defineProperty(up, "pointerId", { value: 1 }); window.dispatchEvent(up);
-  expect(onStory).toHaveBeenCalledWith("/updates/published-story");
+test.each([
+  ["paperHref", "/updates/published-news", "onPaper"],
+  ["storyHref", "/updates/published-story", "onStory"],
+  ["projectHref", "/projects/featured-project", "onProject"],
+] as const)("clicking a mesh with %s opens its detail route", (key, href, callback) => {
+  const open = vi.fn();
+  const canvas = document.querySelector("canvas")!;
+  world.dispose();
+  world = createWorld(canvas, { reducedMotion: true, fixedQuality: true }, { [callback]: open });
+  world.enter();
+  advance(1);
+  const face = new THREE.Mesh();
+  face.userData[key] = href;
+  vi.spyOn(THREE.Raycaster.prototype, "intersectObjects").mockReturnValue([
+    { object: face, distance: 1, point: new THREE.Vector3() },
+  ]);
+  canvas.dispatchEvent(new PointerEvent("pointerdown", { clientX: 10, clientY: 10, pointerId: 1 }));
+  window.dispatchEvent(new PointerEvent("pointerup", { clientX: 10, clientY: 10, pointerId: 1 }));
+  expect(open).toHaveBeenCalledWith(href);
 });

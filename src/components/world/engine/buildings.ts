@@ -1,9 +1,11 @@
+import { NEWSSTAND_SLOTS, type NewsPaper } from "@/updates/world-content";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
 
-import type { PlaceId } from "../world-content";
+import { exhibitLabel, SHOWCASE_SLOTS, showcaseProjectHref, type PlaceId, type ShowcaseProject } from "../world-content";
 import { accent, brand } from "./palette";
+import { drawNewspaper } from "./newspaper";
 import { mulberry32 } from "./noise";
 import { XR_ICON_PATHS, XR_ICON_VIEWBOX } from "./xr-icon";
 import { bayCentre, frames, placeOnSurface, stepAlong, WATER_RADIUS } from "./terrain";
@@ -19,6 +21,7 @@ export type Building = {
   footprint: number;
   /** `camera` lets a building react to the viewer (e.g. the XR Hub turns to face it). */
   update: (time: number, dt: number, camera?: THREE.Camera) => void;
+  highlightPaper?: (href: string | null, reducedMotion: boolean) => void;
 };
 
 /* ---------- materials & textures ---------- */
@@ -388,25 +391,28 @@ export function buildStories(volumes: import("@/updates/world-content").StoryVol
 
 /* ---------- Showcase Lab ---------- */
 
-function holoTexture(title: string, subtitle: string) {
+function holoTexture(title: string | undefined, subtitle: string) {
   return canvasTexture(512, 320, ctx => {
+    const accentColor = title ? "#8ef0d4" : "#acb6c3";
+    const text = title ?? "Coming soon";
     ctx.fillStyle = "rgba(10,30,48,.55)";
     ctx.fillRect(0, 0, 512, 320);
-    ctx.strokeStyle = "#8ef0d4";
+    ctx.strokeStyle = accentColor;
     ctx.lineWidth = 6;
     ctx.strokeRect(6, 6, 500, 308);
-    ctx.fillStyle = "#8ef0d4";
+    ctx.fillStyle = accentColor;
     ctx.font = `500 26px ${FONT}`;
     ctx.fillText(subtitle.toUpperCase(), 32, 60);
     ctx.fillStyle = "#f4f0e8";
-    ctx.font = `700 ${title.length > 9 ? 64 : 84}px ${FONT}`;
-    ctx.fillText(title, 30, 190);
-    ctx.fillStyle = "rgba(142,240,212,.5)";
+    ctx.font = `700 ${text.length > 9 ? 64 : 84}px ${FONT}`;
+    ctx.fillText(text.replace(/\s+/g, " "), 30, 190, 452);
+    ctx.fillStyle = accentColor;
+    ctx.globalAlpha = 0.5;
     for (let i = 0; i < 5; i++) ctx.fillRect(32, 236 + i * 14, 120 + ((i * 73) % 260), 5);
   });
 }
 
-function buildShowcase(): Omit<Building, "id"> {
+export function buildShowcase(projects: readonly ShowcaseProject[] = []): Omit<Building, "id"> {
   const group = new THREE.Group();
   group.add(mesh(new THREE.CylinderGeometry(4.7, 4.9, 0.6, 24), solid(0x1d2244), 0, 0.3, 0));
   const domeGeometry = new THREE.SphereGeometry(4.3, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -430,20 +436,26 @@ function buildShowcase(): Omit<Building, "id"> {
   // Orbiting holo exhibits.
   const orbit = new THREE.Group();
   orbit.position.y = 3.6;
-  const exhibits: Array<[string, string]> = [["SYNC", "Exhibit 01"], ["Canon DNA", "Exhibit 02"], ["Nexus", "Exhibit 03"], ["Soon", "Exhibit 04"]];
-  exhibits.forEach(([title, subtitle], index) => {
-    const angle = (index / exhibits.length) * Math.PI * 2;
+  for (let index = 0; index < SHOWCASE_SLOTS; index++) {
+    const project = projects[index];
+    const angle = (index / SHOWCASE_SLOTS) * Math.PI * 2;
     // Two back-to-back faces so the text never reads mirrored.
-    const material = new THREE.MeshBasicMaterial({ map: holoTexture(title, subtitle), transparent: true, toneMapped: false, depthWrite: false });
+    const material = new THREE.MeshBasicMaterial({ map: holoTexture(project?.title, exhibitLabel(index)), transparent: true, toneMapped: false, depthWrite: false });
     const panel = new THREE.Group();
     const face = mesh(new THREE.PlaneGeometry(2.8, 1.75), material);
     const back = mesh(new THREE.PlaneGeometry(2.8, 1.75), material);
     back.rotation.y = Math.PI;
+    panel.name = `showcase-exhibit:${index}`;
+    if (project) {
+      const href = showcaseProjectHref(project.id);
+      face.userData.projectHref = href;
+      back.userData.projectHref = href;
+    }
     panel.add(face, back);
     panel.position.set(Math.sin(angle) * 6.6, (index % 2) * 0.6, Math.cos(angle) * 6.6);
     panel.rotation.y = angle;
     orbit.add(panel);
-  });
+  }
   group.add(orbit);
   group.add(light(accent.ion, 45, 22, 4));
 
@@ -634,8 +646,7 @@ function buildLaunchpad(): Omit<Building, "id"> {
   };
 }
 
-/** One 1024px atlas is shared by every folded paper; no lights or per-paper textures. */
-export function buildNewsstand(papers: import("@/updates/world-content").NewsPaper[]): Omit<Building, "id"> {
+export function buildNewsstand(papers: NewsPaper[]): Omit<Building, "id"> {
   const group = new THREE.Group();
   const purple = solid(0x582c83), pink = solid(0xe31c79), cream = solid(0xf4f0e8);
   group.add(mesh(new THREE.BoxGeometry(6, .4, 4), purple, 0, .2, 0));
@@ -646,54 +657,89 @@ export function buildNewsstand(papers: import("@/updates/world-content").NewsPap
     const stripe = mesh(new THREE.BoxGeometry(.62, .18, 3.2), i % 2 ? purple : pink, (i - 4.5) * .62, 5.3, 0);
     stripe.rotation.x = .16; group.add(stripe);
   }
-  const atlas = canvasTexture(1024, 1024, ctx => {
-    ctx.fillStyle = "#f4f0e8"; ctx.fillRect(0, 0, 1024, 1024);
-    ctx.fillStyle = "#582c83"; ctx.font = `bold 100px ${FONT}`; ctx.fillText("UPDATES", 40, 135);
-    papers.slice(0, 5).forEach((paper, i) => {
-      const y = 205 + i * 160;
-      ctx.fillStyle = "#e31c79"; ctx.font = `24px ${FONT}`; ctx.fillText(paper.date, 35, y + 30);
-      ctx.fillStyle = "#211127"; ctx.font = `bold 32px ${FONT}`;
-      const words = paper.title.split(/\s+/); let line = "", row = 0;
-      for (const word of words) {
-        const next = line ? `${line} ${word}` : word;
-        if (ctx.measureText(next).width > 940 && line) { ctx.fillText(line, 35, y + 72 + row * 36, 940); line = word; row++; if (row === 2) break; } else line = next;
-      }
-      if (row < 2) ctx.fillText(line, 35, y + 72 + row * 36, 940);
-    });
+  const signTexture = canvasTexture(512, 112, ctx => {
+    ctx.fillStyle = "#f4f0e8"; ctx.fillRect(0, 0, 512, 112);
+    ctx.fillStyle = "#582c83"; ctx.font = `bold 78px ${FONT}`;
+    ctx.textAlign = "center"; ctx.fillText("UPDATES", 256, 84);
   });
-  const atlasMaterial = new THREE.MeshBasicMaterial({ map: atlas, side: THREE.DoubleSide });
-  function atlasPlane(width: number, height: number, top: number, bottom: number) {
-    const geometry = new THREE.PlaneGeometry(width, height);
-    const uv = geometry.getAttribute("uv");
-    for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (top + (1 - uv.getY(i)) * (bottom - top)) / 1024);
-    return new THREE.Mesh(geometry, atlasMaterial);
-  }
-  const sign = atlasPlane(5, 1, 0, 180); sign.position.set(0, 4.45, 1); group.add(sign);
+  group.add(mesh(new THREE.PlaneGeometry(5, 1), new THREE.MeshBasicMaterial({ map: signTexture }), 0, 4.45, 1));
   group.add(mesh(new THREE.BoxGeometry(5.5, .16, 1.6), purple, 0, 1.7, 1.5));
-  for (let i = 0; i < 5; i++) {
-    const paper = new THREE.Group();
-    const front = atlasPlane(.9, 1.4, 205 + i * 160, 205 + (i + 1) * 160);
-    front.rotation.x = -.18; front.position.z = .05;
-    const fold = mesh(new THREE.PlaneGeometry(.9, 1.4), cream, 0, 0, -.12); fold.rotation.x = .18;
-    paper.add(front, fold); paper.position.set((i - 2) * 1.04, 2.35, 1.65); group.add(paper);
+
+  const sheetGeometry = new THREE.PlaneGeometry(.94, 1.3, 5, 3);
+  const vertices = sheetGeometry.getAttribute("position");
+  for (let i = 0; i < vertices.count; i++) {
+    const edge = (vertices.getX(i) / .47 + 1) / 2;
+    const top = (vertices.getY(i) / .65 + 1) / 2;
+    vertices.setZ(i, .14 * edge ** 3 * top + .04 * top ** 3);
   }
-  // Boxes + 11 planes stay below 300 triangles at every quality level.
-  return { group, extras: [], height: 6, footprint: 4.2, update: () => {} };
+  sheetGeometry.computeVertexNormals();
+  const folds = new THREE.PlaneGeometry(.94, 1.3);
+  const sheetMaterials = new Map<string, THREE.MeshBasicMaterial>();
+  const sheets = Array.from({ length: NEWSSTAND_SLOTS }, (_, i) => {
+    const paper = papers[i];
+    const page = new THREE.Group();
+    const key = paper?.href ?? "";
+    let material = sheetMaterials.get(key);
+    if (!material) {
+      const texture = canvasTexture(512, 704, ctx => drawNewspaper(ctx, paper));
+      material = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
+      sheetMaterials.set(key, material);
+      if (paper?.cover && /^\/media\/[0-9a-f-]{36}\?variant=directory$/i.test(paper.cover.url)) {
+        const photo = new Image();
+        let active = true;
+        texture.addEventListener("dispose", () => { active = false; photo.onload = null; });
+        photo.onload = () => {
+          if (!active) return;
+          const ctx = (texture.image as HTMLCanvasElement).getContext("2d");
+          if (ctx) { drawNewspaper(ctx, paper, photo); texture.needsUpdate = true; }
+          photo.onload = null;
+        };
+        photo.src = paper.cover.url;
+      }
+    }
+    const front = mesh(sheetGeometry, material, 0, 0, .05);
+    front.rotation.x = -.17;
+    const fold = mesh(folds, cream, 0, 0, -.11);
+    fold.rotation.x = .18;
+    if (paper) front.userData.paperHref = fold.userData.paperHref = paper.href;
+    page.add(front, fold);
+    page.position.set((i - 2) * 1.02, 2.38, 1.67);
+    page.rotation.set(0, (i - 2) * -.06, (2 - i) * .039);
+    group.add(page);
+    return { page, href: paper?.href };
+  });
+
+  let highlighted: string | null = null;
+  let still = false;
+  return {
+    group, extras: [], height: 6, footprint: 4.2,
+    highlightPaper: (href, reducedMotion) => { highlighted = href; still = reducedMotion; },
+    update: (_time, dt) => {
+      for (const { page, href } of sheets) {
+        const lifted = !still && href === highlighted;
+        page.position.y = THREE.MathUtils.lerp(page.position.y, lifted ? 2.51 : 2.38, still ? 1 : 1 - Math.exp(-12 * dt));
+        page.position.z = THREE.MathUtils.lerp(page.position.z, lifted ? 1.96 : 1.67, still ? 1 : 1 - Math.exp(-12 * dt));
+      }
+    },
+  };
 }
 
-const builders: Record<PlaceId, () => Omit<Building, "id">> = {
-  hub: buildHub,
-  queen: buildQueen,
-  stories: buildStories,
-  showcase: buildShowcase,
-  dock: buildDock,
-  launchpad: buildLaunchpad,
-  newsstand: () => buildNewsstand([]),
-};
-
-export function buildBuildings(papers: import("@/updates/world-content").NewsPaper[] = [], volumes: import("@/updates/world-content").StoryVolume[] = []): Building[] {
+export function buildBuildings(
+  papers: NewsPaper[] = [],
+  volumes: import("@/updates/world-content").StoryVolume[] = [],
+  showcase: readonly ShowcaseProject[] = [],
+): Building[] {
+  const builders: Record<PlaceId, () => Omit<Building, "id">> = {
+    hub: buildHub,
+    queen: buildQueen,
+    stories: () => buildStories(volumes),
+    showcase: () => buildShowcase(showcase),
+    dock: buildDock,
+    launchpad: buildLaunchpad,
+    newsstand: () => buildNewsstand(papers),
+  };
   return (Object.keys(builders) as PlaceId[]).map(id => {
-    const built = id === "newsstand" ? buildNewsstand(papers.slice(0, 5)) : id === "stories" ? buildStories(volumes) : builders[id]();
+    const built = builders[id]();
     const frame = frames[id];
     placeOnSurface(built.group, frame.n, frame.front);
     built.group.name = `place:${id}`;

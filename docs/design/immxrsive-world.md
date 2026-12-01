@@ -10,8 +10,8 @@ A standalone, explorable 3D world for events and first meetings. It lives at `/w
   - **XR Hub** (north pole): what ImmXrsive is. The centrepiece is the official IMMXRSIVE XR icon, built in 3D from the style guide's exact vector paths (`engine/xr-icon.ts`); it turns to face the viewer so it never reads mirrored. (It replaced an earlier abstract \"X\" to avoid any association with the X/Twitter brand.)
   - **24 Queen St E**: Algoma University's Brampton campus with Garden Square, modelled from Google Street View: a cream 11-storey tower with a full-height blue glass bay, a two-storey podium, a green glass canopy and the Algoma University sign band. Other tenants' signs are left blank on purpose.
   - **Stories House**: opens the **student shelf** full screen (see below). The list view keeps the story cards.
-  - **Newsstand** (latitude -10, longitude 36): a pink/purple striped kiosk with five folded papers, the latest published event/news headlines and an Updates sign. Arrival opens its paper list.
-  - **Showcase Lab**: SYNC, Canon DNA, Project Nexus, plus a "coming soon" slot.
+  - **Newsstand** (latitude -10, longitude 36): a pink/purple striped kiosk with five curled newspaper slots and an Updates sign. Arrival opens the list of recent published news and events. Select any edition to open The XR Times reader.
+  - **Showcase Lab**: the first four published projects staff mark Featured, in display order. Empty exhibit slots say "Coming soon".
   - **Industry Dock**: partners and inquiries (bay, ferry, lighthouse).
   - **Launchpad**: join and sign in, with a real QR code (`public/world/join-qr.svg`).
 - **Layout:** the world is a block inside the main site: the normal site header above it (its real height is measured, since the header is sticky with a 32 px portal bar), the site footer below it on scroll. It fills the viewport below the header. The intro uses the site's content column, type tokens (`--step-*`) and `.ui-button` dimensions. The intro offers "Enter the world" and "Back to main site".
@@ -84,12 +84,25 @@ All geometry is generated in code: no paid 3D services and no external model fil
 - `tests/browser/world.spec.ts`: `/world` intro inside the site chrome, kiosk mode, and the list fallback on desktop and 390 px
 
 
-## Newsstand rendering budget
+## Newsstand and The XR Times reader
 
-The kiosk uses simple box geometry and five folded paper planes, below 300 triangles in total and well below the 3,000 triangle budget. One shared 1024 x 1024 CanvasTexture atlas contains the UPDATES sign plus up to five headline/date rows; plane UVs select each row. All papers share one unlit atlas material. It adds no lights, network image requests or frame-loop texture work. Empty slots are blank folded paper; with no posts the panel says **News coming soon**. It uses the existing world quality ladder and software renderer path. Its southern plaza avoids the other buildings. Navigation, labels, collision/door distances, tour and accessible list all use the shared PlaceId.
+The rack and panel use the same five latest published news or event posts. The rack uses curled, fanned sheets with a separate 512 × 704 canvas per filled slot. Each sheet prints the masthead, category, Toronto publication date and headline immediately. When a cover thumbnail loads, its sheet repaints once. Cover thumbnails use the bounded, same-origin `/media/<id>?variant=directory` WebP variant. Empty slots share a texture and read **More news soon**. Hovering a sheet or focusing its card lifts it on devices with motion enabled. The rack adds no lights and stays below 500 triangles.
 
-`tests/unit/world-updates.test.ts` checks seven-volume padding, category separation, five-paper limits and message validation. `tests/frontend/newsstand.test.tsx` counts real geometry triangles, lights and atlas textures. The shelf generator is verified against the upstream SHA-256 above; licence notices stay in the generated HTML and repo files.
+Selecting a sheet or card (including in list view) pauses the world and opens a full-screen modal with a sandboxed iframe. The reader uses ThreeUI’s Original **3D Paper** shader, glass and drag-to-turn motion. The iframe receives bounded article text as query parameters. It renders a static article when running in list mode, on software renderers or when the GPU scene fails. The **Back to the world** action and Escape close the reader and restore focus. **Read the full story** asks the parent to navigate. The parent verifies the sandbox’s opaque origin, exact iframe window, per-open channel and selected `/updates/<slug>` path.
+
+Regenerate `public/world/news-paper.html` with `python3 scripts/threeui/adapt-3d-paper.py`. The adapter verifies the Original HTML’s SHA-256 in the supplied bundle before applying its changes. The reader keeps bundled three.js r149, uses system fonts and enforces a CSP with hashes for the embedded scripts and stylesheet. See the [third-party notices](../../third_party/NOTICES.md).
+
+`tests/frontend/newsstand.test.tsx` covers the rack budget, printed labels, empty slots and reduced-motion lift. `tests/unit/world-paper.test.ts` covers deterministic generation, the static article and its message boundary. `tests/unit/world-updates.test.ts` covers the published-article projection and Toronto date format.
 
 ## Published Stories House exterior
 
 The exterior reads `/api/world/stories`, sharing the shelf's publication and consent filtering. Its first two front frames use the two most recent published stories; empty or photo-less slots display the official neutral XR mark. A failed fetch retains the server-provided snapshot. Clicking a filled frame, or focusing its matching link in Places and pressing Enter, navigates through the same same-origin story validation as the shelf. The no-WebGL list and software-rendered shelf still expose the published stories. See [profile-and-stories-polish.md](profile-and-stories-polish.md) for migration and regression evidence.
+
+
+## Featured Showcase Lab
+
+The world route uses the public project directory's Featured fields and publication gates, shared with the homepage WorkIndex and `/showcase`. The server selects up to four projects by display order, with ties resolved in directory order (title, then ID). Each project includes a title, a summary of up to 240 characters, its domain and technology tags, and its first directory screenshot thumbnail if available. The thumbnail variant is a WebP bounded to 640 pixels per side.
+
+The lab draws the project title and exhibit number onto the existing four canvas textures, with text-only placeholders for unused slots. The textures are created once and shared by each panel's two faces. The 3D scene makes no project image requests. Clicking or tapping a filled panel opens the same-origin project detail page. Each filled exhibit has a keyboard-accessible link in Places. The Showcase panel and list fallback show the same projects and links, with “Featured work coming soon” for an empty collection.
+
+`tests/integration/public-directory.test.ts` covers publication, staff ordering and the four-project limit. The world controls, Showcase exhibit and list view tests cover the 3D link destinations, canvas labels and accessible fallback.

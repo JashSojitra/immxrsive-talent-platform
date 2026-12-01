@@ -1,5 +1,5 @@
 import { withoutPublicContacts } from "@/lib/public-contact";
-import { and, asc, count, eq, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { adminProjectDetails, projects, projectTechnologies } from "@/db/schema";
 import { DIRECTORY_PAGE_SIZE, directoryPageCount } from "@/lib/directory-pagination";
@@ -14,18 +14,32 @@ function directoryThumbnails(screenshots: Awaited<ReturnType<typeof queryProject
   return screenshot ? [{ url: `${screenshot.url}?variant=directory`, alt: screenshot.altText }] : [];
 }
 
-// Public index uses the same publication/lifecycle gates as public project detail.
-export async function listPublicProjects(db: Pick<Database, "select">) {
-  const [rows, technologies] = await Promise.all([
-    db.select({ id: projects.id, title: projects.title, description: projects.description, domain: projects.domain, managementMode: projects.managementMode, status: projects.projectStatus, featured: projects.showcaseFeatured, displayOrder: projects.showcaseDisplayOrder, presentation: adminProjectDetails.content })
-    .from(projects).leftJoin(adminProjectDetails, eq(adminProjectDetails.projectId, projects.id))
-    .where(publicProjectVisibility)
-    .orderBy(asc(projects.title), asc(projects.id)),
-    db.select({ projectId: projectTechnologies.projectId, name: projectTechnologies.technologyName }).from(projectTechnologies)
-    .innerJoin(projects, eq(projects.id, projectTechnologies.projectId))
-    .leftJoin(adminProjectDetails, eq(adminProjectDetails.projectId, projects.id))
-    .where(publicProjectVisibility)
-    .orderBy(asc(projectTechnologies.displayOrder)),
+// Both the full index and bounded featured index use the same public fields and gates.
+const isFeatured = sql<boolean>`CASE WHEN ${projects.managementMode} = 'ADMIN_MANAGED'
+  THEN coalesce(${adminProjectDetails.content}->'featured' = 'true'::jsonb, false)
+  ELSE ${projects.showcaseFeatured} END`;
+const featuredDisplayOrder = sql<number>`CASE WHEN ${projects.managementMode} = 'ADMIN_MANAGED'
+  THEN coalesce((${adminProjectDetails.content}->>'displayOrder')::integer, 0)
+  ELSE ${projects.showcaseDisplayOrder} END`;
+
+export async function listPublicProjects(db: Pick<Database, "select">, { featuredLimit }: { featuredLimit?: number } = {}) {
+  const rowsQuery = db.select({
+    id: projects.id, title: projects.title, description: projects.description, domain: projects.domain,
+    managementMode: projects.managementMode, status: projects.projectStatus,
+    featured: isFeatured, displayOrder: featuredDisplayOrder, presentation: adminProjectDetails.content,
+  }).from(projects).leftJoin(adminProjectDetails, eq(adminProjectDetails.projectId, projects.id));
+  const directoryOrder = [asc(projects.title), asc(projects.id)];
+  const rows = await (featuredLimit === undefined
+    ? rowsQuery.where(publicProjectVisibility).orderBy(...directoryOrder)
+    : rowsQuery.where(and(publicProjectVisibility, isFeatured)).orderBy(asc(featuredDisplayOrder), ...directoryOrder).limit(featuredLimit));
+  if (!rows.length) return [];
+
+  const ids = rows.map(row => row.id);
+  const [technologies, screenshots] = await Promise.all([
+    db.select({ projectId: projectTechnologies.projectId, name: projectTechnologies.technologyName })
+      .from(projectTechnologies).where(inArray(projectTechnologies.projectId, ids))
+      .orderBy(asc(projectTechnologies.displayOrder)),
+    queryProjectScreenshots(db, ids),
   ]);
   const technologyIndex = new Map<string, string[]>();
   for (const tech of technologies) {
@@ -33,11 +47,10 @@ export async function listPublicProjects(db: Pick<Database, "select">) {
     names.push(tech.name);
     technologyIndex.set(tech.projectId, names);
   }
-  const screenshots = await queryProjectScreenshots(db, rows.map(r => r.id));
   return withoutPublicContacts(rows.map(({ presentation, ...row }) => ({ ...row,
-    featured: row.managementMode === "ADMIN_MANAGED" ? presentation?.featured === true : row.featured,
-    displayOrder: row.managementMode === "ADMIN_MANAGED" ? presentation?.displayOrder ?? 0 : row.displayOrder,
-    media: directoryThumbnails(screenshots, row.id), technologies: row.managementMode === "ADMIN_MANAGED" ? presentation?.technologies ?? [] : technologyIndex.get(row.id) ?? [] })));
+    media: directoryThumbnails(screenshots, row.id),
+    technologies: row.managementMode === "ADMIN_MANAGED" ? presentation?.technologies ?? [] : technologyIndex.get(row.id) ?? [],
+  })));
 }
 export type PublicProjectListItem = Awaited<ReturnType<typeof listPublicProjects>>[number];
 

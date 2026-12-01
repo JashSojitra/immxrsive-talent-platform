@@ -75,7 +75,9 @@ test("/world?list renders every place without WebGL", async ({ page }) => {
   await page.goto("/world?list");
   await expect(page.getByRole("heading", { level: 1, name: "ImmXrsive World" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Student stories" })).toContainText("Story coming soon");
-  await expect(page.getByRole("list", { name: "Showcase projects" })).toContainText("Project Nexus");
+  const showcase = page.getByRole("list", { name: "Showcase projects" });
+  if (await showcase.count()) await expect(showcase.getByRole("link").first()).toHaveAttribute("href", /^\/projects\//);
+  else await expect(page.getByText("Featured work coming soon")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Fresh off the press." })).toBeVisible();
   await expect(page.getByRole("region", { name: "Newsstand papers" })).toBeVisible();
   await expect(page.getByRole("img", { name: /QR code/ })).toBeVisible();
