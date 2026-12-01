@@ -44,10 +44,9 @@ test("student verification and its APIs fail closed when signed out", async ({ p
 
 test("Release 1 public journeys remain unauthenticated", async ({ page }) => {
   for (const path of [
-    "/talent",
+    "/showcase",
     "/students/S01",
     "/projects/P01",
-    "/inquiry/student/S01",
     "/inquiry/project/P01",
   ]) {
     const response = await page.goto(path);

@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 const routes = [
-  "/talent",
+  "/showcase",
   "/students/S01",
   "/projects/P01",
-  "/inquiry/student/S01",
+  "/inquiry/project/P01",
   "/student/sign-in",
 ];
 

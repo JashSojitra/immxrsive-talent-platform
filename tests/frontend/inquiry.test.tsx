@@ -175,7 +175,7 @@ describe("inquiry route states", () => {
   it("renders a useful non-disclosing unavailable state", () => {
     render(<InquiryUnavailable />);
     expect(screen.getByRole("heading", { name: /inquiry source.*not available/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /return to talent index/i })).toHaveAttribute("href", "/talent");
+    expect(screen.getByRole("link", { name: /see the showcase/i })).toHaveAttribute("href", "/showcase");
   });
 
   it("renders a recoverable route failure", async () => {

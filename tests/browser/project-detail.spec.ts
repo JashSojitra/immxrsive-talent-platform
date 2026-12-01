@@ -99,7 +99,7 @@ test("390px project page retains content and has no horizontal overflow", async 
 test("unknown project has a useful project-specific not-found experience", async ({ page }) => {
   await page.goto("/projects/INVALID");
   await expect(page.getByRole("heading", { name: /project.*not available/i })).toBeVisible();
-  await expect(page.getByRole("link", { name: /return to talent index/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /see the showcase/i })).toBeVisible();
 });
 
 test("WebGL failure cannot remove project content", async ({ page }) => {

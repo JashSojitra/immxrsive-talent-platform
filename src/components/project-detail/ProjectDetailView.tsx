@@ -1,3 +1,4 @@
+import { launch } from "@/config/launch";
 import { AdminExperience } from "@/admin/Experience";
 import Link from "next/link";
 
@@ -18,7 +19,7 @@ export function ProjectDetailView({ project, preview = false }: { project: Publi
 
       <header className={styles.siteHeader} data-project-nav>
         <nav aria-label="Breadcrumb">
-          <Link href="/projects">Projects</Link>
+          <Link href={launch.showProjectsDirectory ? "/projects" : "/showcase"}>{launch.showProjectsDirectory ? "Projects" : "Showcase"}</Link>
           <span aria-current="page">Project</span>
         </nav>
       </header>

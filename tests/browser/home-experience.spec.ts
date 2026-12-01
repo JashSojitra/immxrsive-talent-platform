@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { INDUSTRY_INTAKE_URL } from "../../src/config/launch";
+
 const disableWebGL = (page: Page) => page.addInitScript(() => {
   const original = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
@@ -11,7 +13,7 @@ test("homepage hero exposes one accessible headline, real published counts and e
   await page.goto("/");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toHaveAccessibleName(/The people\.\s*The ideas\.\s*The possibilities\./);
-  for (const [name, href] of [["Discover talent", "/talent"], ["Explore the work", "/projects"], ["Step into the ImmXrsive World", "/world"], ["View all projects", "/projects"], ["Meet the talent", "/talent"], ["Meet industry partners", "/partners"], ["Start an inquiry", "/contact"], ["Open student workspace", "/student/dashboard"]] as const) {
+  for (const [name, href] of [["Propose a collaboration", INDUSTRY_INTAKE_URL], ["Step into the ImmXrsive World", "/world"], ["Open student workspace", "/student/dashboard"]] as const) {
     await expect(main.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
   }
   const telemetry = main.locator("dl");
@@ -27,7 +29,7 @@ test("spatial stage keeps a complete poster when WebGL is unavailable", async ({
   const stage = page.locator("[data-status]");
   await expect(stage).toHaveAttribute("data-status", "unsupported");
   await expect(stage.locator("svg").first()).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: "Discover talent", exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "Propose a collaboration", exact: true })).toBeVisible();
 });
 
 test("reduced motion renders a still scene, static content and native scrolling", async ({ browser }) => {
@@ -49,11 +51,11 @@ test("smooth scrolling is limited to the homepage and the project index stays ke
   test.skip(test.info().project.name === "mobile-390", "Lenis is disabled for coarse pointers.");
   await page.goto("/");
   await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains("lenis"))).toBe(true);
-  const directory = page.getByRole("link", { name: "Explore all published projects." });
+  const directory = page.getByRole("link", { name: "See the showcase.", exact: true });
   await directory.focus();
   await expect(directory).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/projects$/);
+  await expect(page).toHaveURL(/\/showcase$/);
   expect(await page.evaluate(() => document.documentElement.classList.contains("lenis"))).toBe(false);
 });
 
@@ -73,7 +75,7 @@ test("homepage stories use approved content and preserve project discovery", asy
   await page.evaluate(() => { window.scrollTo(0, 0); return document.fonts.ready; });
   await page.screenshot({ path: `test-results/brand-refresh/home-${width}.png`, fullPage: true });
   await page.screenshot({ path: `test-results/brand-refresh/hero-${width}.png` });
-  await page.getByRole("main").getByRole("link", { name: "View all projects", exact: true }).click();
-  await expect(page).toHaveURL(/\/projects$/);
-  await expect(page.locator('[data-skiper="47"]')).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "See the showcase", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/showcase$/);
+  await expect(page.getByRole("main")).toBeVisible();
 });

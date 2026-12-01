@@ -107,7 +107,7 @@ describe("project route states", () => {
   it("shows a useful project-specific not-found state", () => {
     render(<ProjectNotFound />);
     expect(screen.getByRole("heading", { name: /project.*not available/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /return to talent index/i })).toHaveAttribute("href", "/talent");
+    expect(screen.getByRole("link", { name: /see the showcase/i })).toHaveAttribute("href", "/showcase");
   });
 
   it("shows a distinct recoverable server error state", async () => {

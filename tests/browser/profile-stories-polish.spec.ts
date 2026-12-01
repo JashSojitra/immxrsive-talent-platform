@@ -63,9 +63,7 @@ test("profile geometry, circular avatars, skill entry and published story frames
     await page.goto("/student/projects/new");
     await page.getByRole("combobox", { name: "Project technologies", exact: true }).fill("Spatial Interfaces");
     await expect(page.getByRole("option", { name: "Spatial Interfaces", exact: true })).toBeVisible();
-    await page.goto("/talent?q=Morgan%20Chen"); const talentAvatar = page.locator('img.ui-avatar').first(); await expect(talentAvatar).toBeVisible();
-    const bounds = await talentAvatar.boundingBox(); expect(Math.abs(bounds!.width - bounds!.height)).toBeLessThan(1);
-    await page.screenshot({ path: `${shots}/talent-${width}.png`, fullPage: true });
+    expect((await page.goto("/talent?q=Morgan%20Chen"))?.status()).toBe(404);
     // Newest published story wins; drafts never appear in frames or shelf.
     for (const [index, status] of (["published", "published", "draft"] as const).entries()) {
       const [article] = await c.db.insert(s.articles).values({ slug: `polish-story-${index}-${suffix}`, title: `Fixture success story ${index}`, category: "student_success", status, excerpt: "Building useful immersive experiences.", bodyMarkdown: "A synthetic story for browser verification.", studentProfileId: profile.id, studentApprovedAt: new Date(), publishedAt: new Date(Date.now() + index * 1000), authorDisplayName: "Fixture editor", createdBy: owner, updatedBy: owner }).returning(); articleIds.push(article.id);

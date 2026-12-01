@@ -85,3 +85,22 @@
   .footerBottom { align-items: flex-start; flex-direction: column; gap: 12px; }
   .credit { gap: 8px; }
 }
+
+.floatingCollaboration {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 35;
+}
+.floatingCollaboration > a {
+  border-color: var(--line);
+  box-shadow: 0 4px 24px rgb(0 0 0 / .4);
+}
+.floatingCollaboration > a:focus-visible { outline: 2px solid var(--electric); outline-offset: 3px; }
+.floatingCollaboration[data-world-contact] {
+  inset: calc(96px + env(safe-area-inset-top)) auto auto max(16px, env(safe-area-inset-left));
+}
+:global(html[data-world-kiosk]) .floatingCollaboration {
+  top: calc(16px + env(safe-area-inset-top));
+  z-index: 301;
+}

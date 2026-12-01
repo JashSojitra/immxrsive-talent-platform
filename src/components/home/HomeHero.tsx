@@ -1,4 +1,6 @@
 "use client";
+import { launch } from "@/config/launch";
+import { CollaborationLink } from "@/components/layout/CollaborationLink";
 import Link from "next/link";
 import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { useRef, type CSSProperties } from "react";
@@ -55,8 +57,9 @@ export function HomeHero({ stats }: { stats: HeroStats }) {
         </h1>
         <p className={styles.heroIntro}>Discover student talent and the work moving immersive technology forward. From first experiments to experiences you can explore.</p>
         <div className={styles.actions}>
-          <Magnetic><Link href="/talent" className="ui-button ui-button-primary">Discover talent <span aria-hidden="true">&#8599;</span></Link></Magnetic>
-          <Magnetic strength={0.18}><Link href="/projects" className="ui-button">Explore the work <span aria-hidden="true">&#8599;</span></Link></Magnetic>
+          <Magnetic><CollaborationLink className="ui-button ui-button-primary" /></Magnetic>
+          {launch.showTalent && <Magnetic><Link href="/talent" className="ui-button">Discover talent <span aria-hidden="true">&#8599;</span></Link></Magnetic>}
+          <Magnetic strength={0.18}><Link href="/showcase" className="ui-button">See the showcase <span aria-hidden="true">&#8599;</span></Link></Magnetic>
         </div>
         <ul className={styles.heroNote} aria-label="Focus areas"><li>XR &amp; spatial computing</li><li>Software &amp; creative technology</li></ul>
       </motion.div>
@@ -71,8 +74,8 @@ export function HomeHero({ stats }: { stats: HeroStats }) {
     </motion.div>
     <dl className={styles.telemetry}>
       <div><dt>Published projects</dt><dd><CountUp value={stats.projects} /></dd></div>
-      <div><dt>Public portfolios</dt><dd><CountUp value={stats.portfolios} /></dd></div>
-      <div><dt>Industry partners</dt><dd><CountUp value={stats.partners} /></dd></div>
+      {launch.showTalent && <div><dt>Public portfolios</dt><dd><CountUp value={stats.portfolios} /></dd></div>}
+      {launch.showPartners && <div><dt>Industry partners</dt><dd><CountUp value={stats.partners} /></dd></div>}
       <div className={styles.scrollCue} aria-hidden="true"><span>Scroll to enter</span><i /></div>
     </dl>
   </section>;

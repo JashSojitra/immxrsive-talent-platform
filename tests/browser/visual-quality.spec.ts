@@ -4,8 +4,8 @@ for (const width of [390, 768, 1440]) {
   test(`reading geometry stays coherent through scroll at ${width}px`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
-    for (const route of ["/", "/talent", "/partners", "/showcase", "/projects"]) {
-      await page.goto(route);
+    for (const route of ["/", "/showcase", "/projects/P01", "/contact"]) {
+      expect((await page.goto(route))?.status()).toBe(200);
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(() => document.documentElement.scrollWidth), route).toBeLessThanOrEqual(width);
       const initialHeader = await page.getByRole("banner").boundingBox();
@@ -60,12 +60,6 @@ for (const width of [390, 768, 1440]) {
           });
         })).toBe(true);
         await expect(carousel).not.toContainText(/R4.*[0-9a-f]{8}-[0-9a-f]{4}-/i);
-      }
-      if (route === "/partners") {
-        const story = page.locator('[data-skiper="28"]');
-        await expect(story).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
-        // Directory records remain available with their truthful original titles.
-        await expect(page.getByRole("heading", { name: "Industry partners", exact: true })).toBeVisible();
       }
     }
   });

@@ -1,3 +1,4 @@
+import { launch } from "../../src/config/launch";
 import { expect, test } from "@playwright/test";
 
 test("published profile supports direct navigation and reload", async ({ page }) => {
@@ -21,10 +22,14 @@ test("profile exposes the complete professional shell and project evidence", asy
   await expect(page.getByText("Avery Chen's contributor role").first()).toBeAttached();
   await expect(page.getByRole("link", { name: "View project Industrial Safety VR Trainer" })).toHaveAttribute("href", "/projects/P01");
   await expect(page.getByRole("link", { name: /github.*opens in a new tab/i })).toHaveAttribute("target", "_blank");
-  await expect(page.getByRole("link", { name: /employer inquiry for avery chen/i })).toHaveAttribute("href", "/inquiry/student/S01");
+  await expect(page.getByRole("link", { name: /employer inquiry for avery chen/i })).toHaveCount(0);
 });
 
 test("browser back preserves the directory URL state", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.route("**/api/v1/skills", (route) => route.fulfill({
     json: {
       skills: [],
@@ -65,7 +70,7 @@ test("profile links are keyboard reachable with visible focus", async ({ page })
   const outline = await projectLink.evaluate((element) => getComputedStyle(element).outlineStyle);
   expect(outline).not.toBe("none");
 
-  const inquiry = page.getByRole("link", { name: /employer inquiry for avery chen/i });
+  const inquiry = page.getByRole("link", { name: "See the showcase", exact: true });
   await inquiry.focus();
   await expect(inquiry).toBeFocused();
 });
@@ -76,7 +81,7 @@ test("reduced motion leaves the complete profile immediately available", async (
 
   await expect(page.locator("main[data-motion]")).toHaveAttribute("data-motion", "reduced");
   await expect(page.getByRole("heading", { name: "Industrial Safety VR Trainer" })).toBeAttached();
-  await expect(page.getByRole("link", { name: /employer inquiry for avery chen/i })).toBeAttached();
+  await expect(page.getByRole("link", { name: /employer inquiry for avery chen/i })).toHaveCount(0);
 });
 
 test("390px profile has no horizontal overflow and retains every action", async ({ page }, testInfo) => {
@@ -89,14 +94,14 @@ test("390px profile has no horizontal overflow and retains every action", async 
 
   expect(width.scroll).toBeLessThanOrEqual(width.client);
   await expect(page.getByRole("heading", { level: 1, name: "Avery Chen" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /employer inquiry for avery chen/i })).toBeAttached();
+  await expect(page.getByRole("link", { name: /employer inquiry for avery chen/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /github.*opens in a new tab/i })).toBeAttached();
 });
 
 test("unknown and unpublished routes use the same useful not-found state", async ({ page }) => {
   await page.goto("/students/INVALID");
   await expect(page.getByRole("heading", { name: /student profile.*not available/i })).toBeVisible();
-  await expect(page.getByRole("link", { name: /return to talent index/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /see the showcase/i })).toBeVisible();
   const unknownText = await page.locator("main").innerText();
 
   await page.goto("/students/S16");
@@ -112,10 +117,14 @@ test("WebGL failure cannot remove profile functionality", async ({ page }) => {
 
   await expect(page.getByRole("heading", { level: 1, name: "Avery Chen" })).toBeVisible();
   await expect(page.getByRole("link", { name: "View project Industrial Safety VR Trainer" })).toBeAttached();
-  await expect(page.getByRole("link", { name: /employer inquiry for avery chen/i })).toBeAttached();
+  await expect(page.getByRole("link", { name: /employer inquiry for avery chen/i })).toHaveCount(0);
 });
 
 test("inquiry handoff preserves the selected student in the real form", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/inquiry/student/S01"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/students/S01");
   await page.getByRole("link", { name: /employer inquiry for avery chen/i }).click();
 

@@ -1,3 +1,4 @@
+import { launch } from "../../src/config/launch";
 import { expect, test } from "@playwright/test";
 
 // 3D boots in software rendering on CI runners (no GPU), which is far slower than a real device.
@@ -45,7 +46,7 @@ test("/world opens the 3D intro (or the list fallback when WebGL is unavailable)
       await hop.click();
     }
     await page.getByRole("button", { name: "Places" }).click({ timeout: SLOW_3D_MS });
-    await expect(page.getByRole("navigation", { name: "Places" }).getByRole("button")).toHaveCount(7);
+    await expect(page.getByRole("navigation", { name: "Places" }).getByRole("button")).toHaveCount(launch.showPartnersInWorld ? 7 : 6);
     await expect(page.getByRole("navigation", { name: "World controls" }).getByRole("button", { name: "List" })).toHaveCount(0);
   }
   await page.screenshot({ path: `test-results/world-${test.info().project.name}.png` });
@@ -95,10 +96,10 @@ test("the Stories House shelf renders the student volumes (3D, or the static she
   await expect(tabs.first().or(fallback)).toBeVisible({ timeout: SLOW_3D_MS });
   if (await fallback.count()) {
     // CI runners often have no WebGL: the shelf must still list every volume.
-    await expect(fallback.locator(".fallback-book")).toHaveCount(7);
+    await expect(fallback.locator(".fallback-book")).toHaveCount(launch.showPartnersInWorld ? 7 : 6);
     await expect(fallback).toContainText("Coming Soon");
   } else {
-    await expect(tabs).toHaveCount(7);
+    await expect(tabs).toHaveCount(launch.showPartnersInWorld ? 7 : 6);
     await expect(page.locator("#selection-title")).toHaveText("Coming Soon");
   }
   await page.screenshot({ path: `test-results/shelf-${test.info().project.name}.png`, fullPage: true });

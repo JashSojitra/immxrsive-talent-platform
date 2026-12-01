@@ -27,3 +27,70 @@
 .evidence img { height: auto; }
 
 .section button,.actions > a { border-radius: 4px; font-size: .875rem; }
+
+.demoRegion:focus { outline: 2px solid var(--electric); outline-offset: 5px; }
+.scrollHint { margin: 0 0 8px; color: var(--muted); font-size: .875rem; }
+.scrollHint span + span { display: none; }
+@media (pointer: coarse) {
+  .scrollHint span:first-child { display: none; }
+  .scrollHint span + span { display: inline; }
+}
+.frameGroup {
+  position: relative;
+  border: 5px solid var(--line);
+  border-radius: 8px;
+  background: var(--ink);
+}
+.frameGroup .frame { height: clamp(140px, calc(100svh - 410px), 620px); border-radius: 3px; }
+@media (max-width: 650px) { .frameGroup .frame { height: clamp(140px, calc(100svh - 500px), 450px); } }
+.frameGroup .frame:fullscreen { height: 100%; }
+.frameGroup:is(:hover, :focus-within) {
+  border-color: var(--signal);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--signal) 35%, transparent);
+}
+.scrollingLabel {
+  visibility: hidden;
+  position: absolute;
+  top: 0;
+  right: 0;
+  transform: translateY(-100%);
+  padding: 4px 8px;
+  background: var(--signal);
+  color: var(--ink);
+  font-size: .75rem;
+  font-weight: 650;
+  pointer-events: none;
+}
+.frameGroup:is(:hover, :focus-within) .scrollingLabel { visibility: visible; }
+.collaborationPopup {
+  position: fixed;
+  inset: auto auto calc(76px + env(safe-area-inset-bottom)) 50%;
+  translate: -50%;
+  z-index: 36;
+  width: min(100% - 32px, 620px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 62px 12px 16px;
+  border: 2px solid var(--signal);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--bone);
+  box-shadow: 0 8px 32px rgb(0 0 0 / .45);
+}
+.collaborationPopup p { margin: 0; font-weight: 650; }
+.collaborationPopup button {
+  position: absolute;
+  inset: 6px 6px auto auto;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bone);
+  font: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+.collaborationPopup :is(a, button):focus-visible { outline: 2px solid var(--electric); outline-offset: 3px; }

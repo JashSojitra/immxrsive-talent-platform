@@ -1,4 +1,5 @@
 "use client";
+import { launch } from "@/config/launch";
 import Link from "next/link";
 import { useState } from "react";
 import type { staffQueue } from "./service";
@@ -49,7 +50,7 @@ export function PartnerStaff({data}:{data:Queue}) {
  }
  return <div>
   <div className={styles.metrics}><a href="#verification">{data.requests.filter(r=>r.request.kind==="verification"&&r.request.status==="pending").length} verification requests</a><a href="#companies">{data.companies.filter(c=>c.status==="draft").length + data.imports.length} company drafts / imports</a><a href="#association">{data.requests.filter(r=>r.request.kind==="association"&&r.request.status==="pending").length} association requests</a></div>
-  <p><Link href="/partners">Public partners directory</Link> · <button type="button" onClick={()=>window.location.reload()}>Refresh queue</button></p>
+  <p>{launch.showPartners && <><Link href="/partners">Public partners directory</Link> · </>}<button type="button" onClick={()=>window.location.reload()}>Refresh queue</button></p>
   <p className={styles.status} role="status">{message}</p>
   {["verification","association"].map(kind=><section id={kind} key={kind}><h2>{kind === "verification" ? "Project verification" : "Company association"} review queue</h2>
    {!data.requests.some(r=>r.request.kind===kind&&r.request.status==="pending")&&<p>No pending requests.</p>}
@@ -72,7 +73,7 @@ export function PartnerStaff({data}:{data:Queue}) {
      <button disabled={busy}>Save draft</button><button type="button" disabled={busy} onClick={()=>void save("published")}>Publish reviewed company</button>{record?.status==="published"&&<button type="button" disabled={busy} onClick={()=>void save("draft")}>Unpublish company</button>}<button type="button" onClick={()=>{setCompany(blank);setRecord(null);setImportEventId(undefined);setDuplicates([]);setAck(false);}}>Start another draft</button>
     </form>
    </>}
-   {data.companies.map(c=><article className={styles.card} id={`company-${c.id}`} key={c.id}><h3>{c.content.name}</h3><p>{c.status} / {c.normalizedDomain||"No website yet"}</p>{c.sources.map((s,i)=><p key={i}>Source: {s.sourceUrl} / imported {s.timestamp}</p>)}{editable&&<button onClick={()=>{setRecord(c);setCompany(c.content);setImportEventId(undefined);setAck(false);setDuplicates([]);}}>Edit company</button>} {c.status==="published"&&<Link href={`/partners/${c.id}`}>Public detail</Link>}</article>)}
+   {data.companies.map(c=><article className={styles.card} id={`company-${c.id}`} key={c.id}><h3>{c.content.name}</h3><p>{c.status} / {c.normalizedDomain||"No website yet"}</p>{c.sources.map((s,i)=><p key={i}>Source: {s.sourceUrl} / imported {s.timestamp}</p>)}{editable&&<button onClick={()=>{setRecord(c);setCompany(c.content);setImportEventId(undefined);setAck(false);setDuplicates([]);}}>Edit company</button>} {launch.showPartners && c.status==="published"&&<Link href={`/partners/${c.id}`}>Public detail</Link>}</article>)}
   </section>
   <section><h2>Collaboration history</h2><p>Public collaborations show their narrative and currently public projects/students. Limited entries show only an anonymized label, year and current/past status. Private entries are omitted.</p>
    {editable&&<form className={styles.form} onSubmit={async e=>{e.preventDefault();const r=await send("collaborations",{...(collabRecord?{id:collabRecord.id,version:collabRecord.version}:{}),content:collaboration});if(r){setCollabRecord(r);setMessage("Collaboration saved. Refresh queue to review.");}}}>

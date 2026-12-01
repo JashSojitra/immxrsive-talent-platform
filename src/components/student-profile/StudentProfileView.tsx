@@ -1,3 +1,4 @@
+import { launch } from "@/config/launch";
 import { availabilityLabels } from "@/profile/availability";
 import Image from "next/image";
 import Link from "next/link";
@@ -29,7 +30,7 @@ export function StudentProfileView({
 
       <header className={styles.siteHeader} data-profile-nav>
         <nav aria-label="Breadcrumb">
-          <Link href="/talent">Talent</Link>
+          <Link href={launch.showTalent ? "/talent" : "/showcase"}>{launch.showTalent ? "Talent" : "See the showcase"}</Link>
           <span aria-current="page">Profile</span>
         </nav>
       </header>
@@ -176,7 +177,7 @@ export function StudentProfileView({
         ))}
       </div>
 
-      <section className={styles.inquirySection} aria-labelledby="inquiry-title" data-profile-section>
+      {launch.showTalent && <section className={styles.inquirySection} aria-labelledby="inquiry-title" data-profile-section>
         <p className={styles.chapter} data-profile-reveal>Get in touch</p>
         <h2 id="inquiry-title" data-profile-reveal>
           Interested in working<br />with <em>{profile.name}?</em>
@@ -187,7 +188,7 @@ export function StudentProfileView({
         <Link className={styles.inquiryCta} href={`/inquiry/student/${profile.id}`} data-profile-reveal>
           Employer inquiry for {profile.name} <span aria-hidden="true">↗</span>
         </Link>
-      </section>
+      </section>}
 
 
     </StudentProfileMotion>
