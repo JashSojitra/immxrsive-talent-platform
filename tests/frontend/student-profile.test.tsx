@@ -82,12 +82,9 @@ describe("public student profile", () => {
     }
   });
 
-  it("preserves student identity in the employer inquiry action", () => {
+  it("hides the student inquiry action", () => {
     render(<StudentProfileView profile={profile} />);
-    expect(screen.getByRole("link", { name: /employer inquiry for avery chen/i })).toHaveAttribute(
-      "href",
-      "/inquiry/student/S01",
-    );
+    expect(screen.queryByRole("link", { name: /employer inquiry for avery chen/i })).toBeNull();
   });
 
   it("keeps the complete link workflow keyboard accessible", async () => {
@@ -97,14 +94,11 @@ describe("public student profile", () => {
     await user.tab();
     expect(screen.getByRole("link", { name: /skip to profile details/i })).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole("link", { name: /^talent$/i })).toHaveFocus();
+    expect(screen.getByRole("link", { name: /^see the showcase$/i })).toHaveFocus();
 
     const projectLink = screen.getByRole("link", { name: "View project Industrial Safety VR Trainer" });
     projectLink.focus();
     expect(projectLink).toHaveFocus();
-    const inquiryLink = screen.getByRole("link", { name: /employer inquiry for avery chen/i });
-    inquiryLink.focus();
-    expect(inquiryLink).toHaveFocus();
   });
 
   it("settles all profile content immediately for reduced motion", () => {
@@ -122,7 +116,7 @@ describe("public student profile", () => {
 
     expect(container.querySelector("main")).toHaveAttribute("data-motion", "reduced");
     expect(screen.getByRole("heading", { name: "Industrial Safety VR Trainer" })).toBeVisible();
-    expect(screen.getByRole("link", { name: /employer inquiry for avery chen/i })).toBeVisible();
+    expect(screen.queryByRole("link", { name: /employer inquiry for avery chen/i })).toBeNull();
   });
 
   it("renders the owner preview from the public projection and identifies omitted fields", () => {
@@ -173,7 +167,7 @@ describe("student profile route states", () => {
   it("shows a non-disclosing profile-specific not-found state", () => {
     render(<StudentProfileNotFound />);
     expect(screen.getByRole("heading", { name: /student profile.*not available/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /return to talent index/i })).toHaveAttribute("href", "/talent");
+    expect(screen.getByRole("link", { name: /see the showcase/i })).toHaveAttribute("href", "/showcase");
     expect(document.body).not.toHaveTextContent(/unpublished|private|hidden/i);
   });
 

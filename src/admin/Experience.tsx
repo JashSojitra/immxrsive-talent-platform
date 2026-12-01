@@ -1,8 +1,9 @@
 "use client";
+import { EmbeddedDemo } from "@/components/project-detail/EmbeddedDemo";
 import { ProjectGallery } from "@/components/project-detail/ProjectGallery";
 import type { Screenshot } from "@/projects/screenshots-policy";
 import { useEffect, useRef, useState } from "react";
-import { DEMO_ALLOW, DEMO_SANDBOX, demoTier, mayEmbedDemo } from "@/projects/evidence-url";
+import { demoTier, mayEmbedDemo } from "@/projects/evidence-url";
 import { requestFrameFullscreen, useSmallScreen } from "@/components/project-detail/demo-frame";
 import { demoAvailabilityMessages, type DemoAvailability } from "@/projects/demo-availability";
 import { safeAdminUrl } from "./policy";
@@ -11,21 +12,22 @@ import styles from "@/components/project-detail/project-demo.module.css";
 export function AdminExperience({ content: c, screenshots = [], trusted = false, availability = "available", replacementUrl }: { content: PublicAdminPresentation; screenshots?: Screenshot[]; trusted?: boolean; availability?: DemoAvailability; replacementUrl?: string | null }) {
   const [active, setActive] = useState(false); const [status, setStatus] = useState(""); const [failed, setFailed] = useState<string[]>([]);
   const frame = useRef<HTMLIFrameElement>(null); const launch = useRef<HTMLButtonElement>(null);
+  const promptedRef = useRef(false);
+  const [loaded, setLoaded] = useState(false);
   const live = availability === "available" ? safeAdminUrl(c.liveUrl) : null; const video = safeAdminUrl(c.videoUrl);
   const [tier, setTier] = useState<"standard" | "trusted">("standard"); const small = useSmallScreen();
   useEffect(() => {
-    if (!active) return;
+    if (!active || loaded) return;
     const timer = setTimeout(() => setStatus("This frame may be unavailable or blocked. Open the experience externally or use the fallback below."), 10000);
     return () => clearTimeout(timer);
-  }, [active]);
+  }, [active, loaded]);
   const external = (url: string, label: string) => <a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{label} (new tab)</a>;
   const fail = (url: string) => setFailed(v => [...v, url]);
   function start() {
     if (!live) return;
     if (!mayEmbedDemo(live, window.location.origin)) { setStatus("Use an independently hosted origin for embedded experiences. External launch and fallback remain available."); return; }
     setTier(demoTier(live, trusted, window.location.origin));
-    setActive(true); setStatus("Loading isolated experience. Frame navigation does not verify that the experience works.");
-    requestAnimationFrame(() => frame.current?.focus());
+    setActive(true); setLoaded(false); setStatus("Loading the demo…");
   }
   function stop() { setActive(false); setStatus("Experience closed. Alternate evidence remains available."); requestAnimationFrame(() => launch.current?.focus()); }
   return <section className={styles.section} aria-labelledby="admin-experience-title">
@@ -41,8 +43,10 @@ export function AdminExperience({ content: c, screenshots = [], trusted = false,
       {!small && live && c.demoMode !== "static" && external(live, "Launch externally")}
     </div>
     <p role="status" aria-live="polite">{status}</p>
-    {active && live && <iframe title={`${c.title} isolated experience`} ref={frame} src={live} className={styles.frame} sandbox={DEMO_SANDBOX[tier]} referrerPolicy="no-referrer" allowFullScreen={tier === "trusted"} allow={DEMO_ALLOW[tier]} onLoad={() => setStatus("Frame navigation finished. If framing is blocked or the experience is blank, launch externally or use the fallback below.")} onError={() => setStatus("Experience could not load. Use external launch or fallback evidence.")} />}
     {active && live && <div className={styles.actions}><button onClick={stop}>Close experience</button><button onClick={() => { void requestFrameFullscreen(frame.current).then(ok => { if (!ok) setStatus("Fullscreen is unavailable. Use the external launch link."); }); }}>Fullscreen</button></div>}
+    {active && live && <EmbeddedDemo frame={frame} title={`${c.title} isolated experience`} url={live} tier={tier} promptedRef={promptedRef}
+      onLoad={() => { setLoaded(true); setStatus("Demo is live"); }}
+      onError={() => { setLoaded(false); setStatus("Experience could not load. Use external launch or fallback evidence."); }} />}
     {video && <article className={styles.evidence}><h3>Video walkthrough</h3><p>{c.videoDescription}</p>{/\.(mp4|webm|ogv)(\?|$)/i.test(new URL(video).pathname) && !failed.includes(video) && <video src={video} controls playsInline preload="none" aria-label={`${c.title} video walkthrough`} onError={() => fail(video)} />}{failed.includes(video) && <p>Video unavailable here. Use the external link or fallback narrative.</p>}{external(video, "Watch walkthrough")}</article>}
     <div className={styles.fallback}><h3>Alternate evidence</h3><p>{c.fallbackText || "Read the project narrative and source links below."}</p>{availability === "available" && <p>On mobile or unsupported devices, use the video, gallery and external links. Some hosts block framing; their availability cannot be confirmed by this player.</p>}{safeAdminUrl(c.fallbackUrl) && external(c.fallbackUrl, "Open fallback content")}
       <ProjectGallery images={[...screenshots, ...[...(c.thumbnail ? [{ url: c.thumbnail, alt: c.thumbnailAlt }] : []), ...c.gallery].filter(g => safeAdminUrl(g.url)).map(g => ({ url: g.url, altText: g.alt, caption: g.alt }))]} />

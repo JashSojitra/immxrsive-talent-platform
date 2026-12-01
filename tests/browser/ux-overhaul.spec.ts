@@ -1,3 +1,4 @@
+import { launch } from "../../src/config/launch";
 import { randomUUID } from "node:crypto";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
@@ -42,7 +43,7 @@ for (const account of cases) {
         expect(created.status()).toBe(201);
         projectId = (await created.json()).project.id;
       }
-      await page.goto("/talent");
+      await page.goto("/showcase");
       const header = page.getByRole("banner");
       const menu = header.getByRole("button", { name: /menu/i });
       if (await menu.isVisible()) await menu.click();
@@ -88,7 +89,7 @@ test("public discovery remains usable at mobile, tablet and desktop widths", asy
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 960 });
-    for (const route of ["/", "/talent", "/projects", "/showcase", "/partners", "/contact"]) {
+    for (const route of ["/", "/showcase", "/projects/P01", "/contact"]) {
       const response = await page.goto(route);
       expect(response?.status(), `${route} at ${width}`).toBeLessThan(400);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -102,13 +103,13 @@ test("public discovery remains usable at mobile, tablet and desktop widths", asy
 
 test("mobile navigation contains keyboard focus, exposes destinations and closes with Escape", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/talent");
+  await page.goto("/showcase");
   const trigger = page.getByRole("button", { name: "Open navigation menu" });
   await trigger.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Explore ImmXrsive" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Talent", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(dialog.getByRole("link", { name: "Showcase", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(dialog.getByRole("link", { name: "Staff / Admin Portal", exact: true })).toHaveAttribute("href", "/admin");
   for (let step = 0; step < 14; step++) {
     await page.keyboard.press("Tab");
@@ -120,6 +121,10 @@ test("mobile navigation contains keyboard focus, exposes destinations and closes
 });
 
 test("project GET filters combine technology, discipline and collection with clear recovery", async ({ page }) => {
+  if (!launch.showProjectsDirectory) {
+    expect((await page.goto("/projects"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/projects");
   await expect(page.getByRole("link", { name: "Industrial Safety VR Trainer", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Campus Service Request Platform", exact: true })).toBeVisible();
@@ -152,7 +157,7 @@ test("project GET filters combine technology, discipline and collection with cle
   await expect(page.getByRole("link", { name: "Campus Service Request Platform", exact: true })).toBeVisible();
 });
 
-test("homepage talent action and developer credit remain accessible and secure", async ({ page }) => {
+test("homepage showcase action and developer credit remain accessible and secure", async ({ page }) => {
   await page.goto("/");
   const footer = page.getByRole("contentinfo");
   await expect(footer).toContainText("Developed by Jash Sojitra");
@@ -163,7 +168,7 @@ test("homepage talent action and developer credit remain accessible and secure",
     await expect(link).toHaveAttribute("rel", /\bnoopener\b/);
     await expect(link).toHaveAttribute("rel", /\bnoreferrer\b/);
   }
-  await page.getByRole("main").getByRole("link", { name: "Discover talent", exact: true }).click();
-  await expect(page).toHaveURL(/\/talent$/);
-  await expect(page.getByRole("searchbox", { name: "Search talent", exact: true })).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "See the showcase", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/showcase$/);
+  await expect(page.getByRole("main")).toBeVisible();
 });

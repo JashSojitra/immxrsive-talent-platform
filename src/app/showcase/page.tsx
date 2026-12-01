@@ -1,3 +1,4 @@
+import { launch } from "@/config/launch";
 import Link from "next/link";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { ProjectWorkspace } from "@/components/project-editor/ProjectWorkspace";
@@ -29,7 +30,7 @@ export default async function Showcase() {
         <section className="ui-empty" aria-labelledby="showcase-empty">
           <h2 id="showcase-empty">The next showcase is taking shape.</h2>
           <p>Staff picks will appear here. In the meantime, explore the full project directory.</p>
-          <Link className="ui-button" href="/projects">Browse all projects</Link>
+          {launch.showProjectsDirectory && <Link className="ui-button" href="/projects">Browse all projects</Link>}
         </section>
       )}
       {experiences.length > 0 && <section className={styles.section} aria-labelledby="showcase-experiences">

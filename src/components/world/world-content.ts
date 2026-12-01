@@ -1,3 +1,5 @@
+import { launch } from "@/config/launch";
+import { INDUSTRY_INTAKE_URL } from "@/config/launch";
 /**
  * Content for the ImmXrsive World (/world).
  *
@@ -53,7 +55,7 @@ export const WORLD_TITLE = "ImmXrsive World";
 /** The Stories House shelf (adapted ThreeUI Complete Shelf, see docs/design/immxrsive-world.md). */
 export const STORIES_SHELF_URL = "/world/stories-shelf.html";
 
-export const places: readonly Place[] = [
+const allPlaces: Place[] = [
   { id: "newsstand", name: "Newsstand", kicker: "Updates", title: "Fresh off the press.", body: "Events and news from ImmXrsive.", lat: -10, lon: 36, links: [{ label: "All updates", href: "/updates" }], papers: [] },
   {
     id: "hub",
@@ -104,7 +106,7 @@ export const places: readonly Place[] = [
     body: "Partners work with students on authentic projects, demos and pilots. Start a conversation and we'll find the right people.",
     lat: 42,
     lon: -144,
-    links: [{ label: "Industry partners", href: "/partners" }, { label: "Start an inquiry", href: "/contact" }],
+    links: [{ label: "Industry partners", href: "/partners" }, { label: "Propose a collaboration", href: INDUSTRY_INTAKE_URL, external: true }],
   },
   {
     id: "launchpad",
@@ -118,10 +120,18 @@ export const places: readonly Place[] = [
   },
 ];
 
+export const places: readonly Place[] = allPlaces
+  .filter(place => launch.showPartnersInWorld || place.id !== "dock")
+  .map(place => ({ ...place, links: place.links.filter(({ href }) =>
+    (launch.showTalent || href !== "/talent") &&
+    (launch.showProjectsDirectory || href !== "/projects") &&
+    (launch.showPartners || href !== "/partners")) }));
+
 export const placeById = (id: PlaceId) => places.find(place => place.id === id)!;
 
 /** Order used by the guided tour. */
-export const tourOrder: readonly PlaceId[] = ["hub", "queen", "stories", "newsstand", "showcase", "dock", "launchpad"];
+const fullTour: PlaceId[] = ["hub", "queen", "stories", "newsstand", "showcase", "dock", "launchpad"];
+export const tourOrder: readonly PlaceId[] = fullTour.filter(id => places.some(place => place.id === id));
 
 /** Unit vector for a latitude/longitude pair, y-up. */
 export function latLonToUnit(lat: number, lon: number): [number, number, number] {

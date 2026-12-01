@@ -74,3 +74,14 @@ If `TEST_DATABASE_URL` is absent, the PostgreSQL suite is reported as skipped. U
 Skill filters use AND semantics. Repeated availability and status values use OR semantics within their category, while all categories combine with AND. Invalid filter values return a structured `400` response.
 
 See [third-party notices](third_party/NOTICES.md) for the Newsstand reader source and bundled runtime.
+
+## Soft-launch visibility
+
+Set the switches in `src/config/launch.ts` to restore the corresponding public sections.
+
+- `showTalent` enables the talent directory and student inquiries.
+- `showProjectsDirectory` enables the project directory. The showcase and individual project pages remain available.
+- `showPartners` enables partner listings, profiles and contextual partner inquiries.
+- `showPartnersInWorld` enables the Industry Dock, its signage and its guided-tour stop.
+
+The same module defines the Google Form used by the public collaboration links.

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { launch } from "@/config/launch";
 
 import { latLonToUnit, places, tourOrder } from "@/components/world/world-content";
 
@@ -40,4 +41,9 @@ test("latitude/longitude map to unit vectors with the hub on the north pole", ()
     const v = latLonToUnit(place.lat, place.lon);
     expect(Math.hypot(...v)).toBeCloseTo(1);
   }
+});
+
+test("the hidden Industry Dock is absent from places and the tour", () => {
+  expect(places.some(place => place.id === "dock")).toBe(launch.showPartnersInWorld);
+  expect(tourOrder.includes("dock")).toBe(launch.showPartnersInWorld);
 });

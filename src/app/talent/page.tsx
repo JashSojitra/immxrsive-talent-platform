@@ -1,3 +1,5 @@
+import { launch } from "@/config/launch";
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
 import { redactPublicContact } from "@/lib/public-contact";
@@ -11,6 +13,7 @@ export const metadata: Metadata = {
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function TalentPage({ searchParams }: { searchParams: SearchParams }) {
+  if (!launch.showTalent) notFound();
   const values = await searchParams;
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) {

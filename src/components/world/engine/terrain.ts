@@ -50,7 +50,7 @@ export function stepAlong(n: THREE.Vector3, t: THREE.Vector3, angle: number, out
 /** The bay sits behind (south of) the Industry Dock. */
 export const bayCentre = (() => {
   const dock = frames.dock;
-  return stepAlong(dock.n, dock.front.clone().negate(), 0.36);
+  return dock ? stepAlong(dock.n, dock.front.clone().negate(), 0.36) : null;
 })();
 const BAY_RADIUS = 0.2;
 
@@ -65,8 +65,7 @@ export function surfaceRadius(n: THREE.Vector3) {
     const w = smoothstep(frame.plaza * 0.7, frame.plaza * 1.35, angle);
     h = PLAZA_LIFT + (h - PLAZA_LIFT) * w;
   }
-  const bayAngle = n.angleTo(bayCentre);
-  h -= (1 - smoothstep(BAY_RADIUS * 0.45, BAY_RADIUS, bayAngle)) * 2.2;
+  if (bayCentre) h -= (1 - smoothstep(BAY_RADIUS * 0.45, BAY_RADIUS, n.angleTo(bayCentre))) * 2.2;
   return PLANET_RADIUS + h;
 }
 
@@ -264,7 +263,7 @@ export function buildScatter(arcs: Array<[THREE.Vector3, THREE.Vector3]>) {
   group.name = "scatter";
   const isClear = (n: THREE.Vector3, margin: number) => {
     for (const frame of Object.values(frames)) if (n.angleTo(frame.n) < frame.plaza * 1.15 + margin) return false;
-    if (n.angleTo(bayCentre) < BAY_RADIUS + 0.03) return false;
+    if (bayCentre && n.angleTo(bayCentre) < BAY_RADIUS + 0.03) return false;
     for (const [a, b] of arcs) if (angleToArc(n, a, b) < 1.5 / PLANET_RADIUS) return false;
     return surfaceRadius(n) > WATER_RADIUS + 0.12;
   };
