@@ -23,6 +23,7 @@ export type WorldEvents = {
   onArrive?: (id: PlaceId | null) => void;
   onStory?: (href: string) => void;
   onProject?: (href: string) => void;
+  onPaper?: (href: string) => void;
   onInteract?: (id: PlaceId) => void;
   onMode?: (mode: WorldMode) => void;
   /** Any direct user control (keys, joystick, click). Used to stop the guided tour. */
@@ -37,6 +38,7 @@ export type WorldHandle = {
   setReducedMotion: (on: boolean) => void;
   /** Stop rendering while another full-screen scene (the shelf) is open. */
   setPaused: (on: boolean) => void;
+  focusPaper?: (href: string | null) => void;
   setLabel: (id: PlaceId, element: HTMLElement | null) => void;
   /** Analog input from the on-screen joystick, each in [-1, 1]. */
   setStick: (forward: number, turn: number) => void;
@@ -120,6 +122,8 @@ export function createWorld(canvas: HTMLCanvasElement, options: { reducedMotion:
   const { group: paths, arcs } = buildPaths();
   scene.add(paths, buildScatter(arcs));
   const buildings = buildBuildings(options.papers, options.volumes, options.showcase);
+  const buildingGroups = buildings.map(building => building.group);
+  const newsstand = buildings.find(building => building.id === "newsstand");
   for (const building of buildings) scene.add(building.group, ...building.extras);
   const buildingById = new Map<PlaceId, Building>(buildings.map(b => [b.id, b]));
   const sky = buildSky();
@@ -394,7 +398,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: { reducedMotion:
   const visibility = new IntersectionObserver(([entry]) => { visibleRatio = entry.intersectionRatio; }, { threshold: [0, 0.5] });
   visibility.observe(canvas);
   const onKeyDown = (event: KeyboardEvent) => {
-    if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (paused || isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
     if (mode === "focus" || mode === "intro" || visibleRatio < 0.5) return;
     const onControl = event.target instanceof HTMLElement && event.target.closest("button, a");
     if (controlKeys.has(event.code)) {
@@ -414,6 +418,22 @@ export function createWorld(canvas: HTMLCanvasElement, options: { reducedMotion:
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
+  let pointerPaper: string | null = null;
+  let focusedPaper: string | null = null;
+  const syncPaper = () => newsstand?.highlightPaper?.(focusedPaper ?? pointerPaper, reducedMotion);
+  const clearHover = () => { pointerPaper = null; syncPaper(); };
+  const pointRay = (event: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+  };
+  const hoverPaper = (event: PointerEvent) => {
+    if (!newsstand || paused || down || event.pointerType === "touch" || mode === "intro" ||
+        (near !== "newsstand" && focusId !== "newsstand")) return clearHover();
+    pointRay(event);
+    pointerPaper = raycaster.intersectObject(newsstand.group, true)[0]?.object.userData.paperHref ?? null;
+    syncPaper();
+  };
   let down: { x: number; y: number; id: number } | null = null;
   let dragged = false;
   const onPointerDown = (event: PointerEvent) => {
@@ -432,12 +452,13 @@ export function createWorld(canvas: HTMLCanvasElement, options: { reducedMotion:
   const onPointerUp = (event: PointerEvent) => {
     if (!down || down.id !== event.pointerId) return;
     down = null;
-    if (dragged || mode === "intro" || mode === "focus") return;
-    const rect = canvas.getBoundingClientRect();
-    pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
-    raycaster.setFromCamera(pointer, camera);
+    if (paused || dragged || mode === "intro") return;
+    pointRay(event);
+    const hits = raycaster.intersectObjects(buildingGroups, true);
+    const paperHref = hits[0]?.object.userData.paperHref;
+    if (typeof paperHref === "string") { events.onUserInput?.(); events.onPaper?.(paperHref); return; }
+    if (mode === "focus") return;
     events.onUserInput?.();
-    const hits = raycaster.intersectObjects(buildings.map(b => b.group), true);
     const storyHref = hits[0]?.object.userData.storyHref;
     if (typeof storyHref === "string") { events.onStory?.(storyHref); return; }
     const projectHref = hits[0]?.object.userData.projectHref;
@@ -461,6 +482,8 @@ export function createWorld(canvas: HTMLCanvasElement, options: { reducedMotion:
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
   canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", hoverPaper);
+  canvas.addEventListener("pointerleave", clearHover);
   window.addEventListener("pointermove", onPointerMove);
   window.addEventListener("pointerup", onPointerUp);
   // Touch pans the page outside map mode (touch-action: pan-y), which cancels the gesture.
@@ -576,8 +599,9 @@ export function createWorld(canvas: HTMLCanvasElement, options: { reducedMotion:
         setMode("map", 1.8);
       } else if (!on && mode === "map") setMode("explore", 1.8);
     },
-    setReducedMotion: on => { reducedMotion = on; },
-    setPaused: on => { paused = on; keys.clear(); },
+    setReducedMotion: on => { reducedMotion = on; syncPaper(); },
+    setPaused: on => { paused = on; keys.clear(); if (on) clearHover(); },
+    focusPaper: href => { focusedPaper = href; syncPaper(); },
     setLabel: (id, element) => { if (element) labels.set(id, element); else labels.delete(id); },
     setStick: (forward, turn) => {
       stick.forward = forward;
@@ -595,6 +619,8 @@ export function createWorld(canvas: HTMLCanvasElement, options: { reducedMotion:
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
       canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", hoverPaper);
+      canvas.removeEventListener("pointerleave", clearHover);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       scene.traverse(object => {

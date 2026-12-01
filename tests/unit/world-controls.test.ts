@@ -118,6 +118,7 @@ test.each(places.filter(place => place.id !== "hub").map(place => place.id))(
 );
 
 test.each([
+  ["paperHref", "/updates/published-news", "onPaper"],
   ["storyHref", "/updates/published-story", "onStory"],
   ["projectHref", "/projects/featured-project", "onProject"],
 ] as const)("clicking a mesh with %s opens its detail route", (key, href, callback) => {
