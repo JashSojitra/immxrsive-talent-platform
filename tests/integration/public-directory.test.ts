@@ -7,6 +7,7 @@ import { createDatabase, type Database } from "@/db/client";
 import { authUsers, projects, projectTechnologies, studioRoles } from "@/db/schema";
 import { adminCommand, adminCreate, adminDetail, adminList, setProjectShowcase } from "@/admin/service";
 import { emptyContent } from "@/admin/policy";
+import { worldShowcase } from "@/updates/world";
 import { featuredProjects, listPublicProjects } from "@/projects/public-directory";
 let db: Database;
 let close: () => Promise<void>;
@@ -74,6 +75,7 @@ test("staff can feature published projects across ownership modes without changi
   const { project: managed } = await adminCreate(db, staff, { ...emptyContent, title: "Staff portfolio project", summary: "Public summary", description: "Public evidence", fallbackText: "Studio evidence." });
   await adminCommand(db, staff, managed.id, { action: "publish", version: 1 });
   expect(featuredProjects(await listPublicProjects(db))).toEqual([]);
+  expect(await worldShowcase(db)).toEqual([]);
 
   const command = { featured: true, displayOrder: 10, version: 1, previous: { featured: false, displayOrder: 0 } };
   await expect(setProjectShowcase(db, student, studentProjectId, command)).rejects.toMatchObject({ status: 403 });
@@ -90,4 +92,15 @@ test("staff can feature published projects across ownership modes without changi
   await setProjectShowcase(db, staff, studentProjectId, { ...command, featured: false, previous: { featured: true, displayOrder: 1 } });
   expect(featuredProjects(await listPublicProjects(db)).map(row => row.id)).toEqual([managed.id]);
   expect((await listPublicProjects(db)).map(row => row.id)).toEqual(expect.arrayContaining([studentProjectId, unfeaturedId, managed.id]));
+
+  const additional = [20, 3, 8, 7].map(showcaseDisplayOrder => ({
+    ...studentProject, id: randomUUID(), description: "Public work ".repeat(30),
+    publicationStatus: "published" as const, showcaseFeatured: true, showcaseDisplayOrder,
+  }));
+  await db.insert(projects).values(additional);
+  const exhibits = await worldShowcase(db);
+  expect(exhibits.map(row => row.id)).toEqual([additional[1].id, managed.id, additional[3].id, additional[2].id]);
+  expect(exhibits.map(row => row.id)).toEqual(featuredProjects(await listPublicProjects(db)).slice(0, 4).map(row => row.id));
+  expect(exhibits[0]).toMatchObject({ title: studentProject.title, domain: "XR", tags: [], thumbnail: null });
+  expect(exhibits[0].summary.length).toBeLessThanOrEqual(240);
 });

@@ -6,9 +6,10 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 
 import type { FocusLayout, WorldHandle, WorldMode } from "./engine/world";
+import { PaperOverlay } from "./PaperOverlay";
 import { PlaceContent } from "./PlaceContent";
 import { DockIcons, WorldDock } from "./WorldDock";
-import { placeById, places as staticPlaces, STORIES_SHELF_URL, tourOrder, WORLD_TITLE, type PlaceId, type Place } from "./world-content";
+import { exhibitLabel, showcaseProjectHref, type ShowcaseProject, placeById, places as staticPlaces, STORIES_SHELF_URL, tourOrder, WORLD_TITLE, type PlaceId, type Place } from "./world-content";
 import styles from "./world.module.css";
 
 type Phase = "loading" | "intro" | "explore" | "fallback";
@@ -28,14 +29,23 @@ function hasWebGL() {
 
 const emptyVolumes = padStoryVolumes([]);
 const emptyPapers: NewsPaper[] = [];
-export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }: { volumes?: StoryVolume[]; papers?: NewsPaper[] }) {
+const emptyShowcase: ShowcaseProject[] = [];
+
+export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers, showcase = emptyShowcase }: {
+  volumes?: StoryVolume[];
+  papers?: NewsPaper[];
+  showcase?: ShowcaseProject[];
+}) {
   const router = useRouter();
   const [storyVolumes, setStoryVolumes] = useState(volumes);
   const openStory = useCallback((href: string) => {
     const safe = safeStoryMessage(window.location.origin, window.location.origin, { type: "immxrsive:open-story", href });
     if (safe) router.push(safe);
   }, [router]);
-  const places = staticPlaces.map(place => place.id === "stories" ? { ...place, stories: storyVolumes.map(v => v.href ? { kind: "student" as const, name: v.name, role: v.role, initials: v.name.split(" ").map(w => w[0]).slice(0, 2).join(""), photo: v.photoUrl ?? undefined, preview: v.excerpt, highlights: v.highlights, href: v.href, profileHref: v.profileHref ?? undefined } : { kind: "coming-soon" as const }) } : place.id === "newsstand" ? { ...place, papers } : place);
+  const openProject = useCallback((href: string) => {
+    if (showcase.some(project => showcaseProjectHref(project.id) === href)) router.push(href);
+  }, [router, showcase]);
+  const places = staticPlaces.map(place => place.id === "stories" ? { ...place, stories: storyVolumes.map(v => v.href ? { kind: "student" as const, name: v.name, role: v.role, initials: v.name.split(" ").map(w => w[0]).slice(0, 2).join(""), photo: v.photoUrl ?? undefined, preview: v.excerpt, highlights: v.highlights, href: v.href, profileHref: v.profileHref ?? undefined } : { kind: "coming-soon" as const }) } : place.id === "newsstand" ? { ...place, papers } : place.id === "showcase" ? { ...place, showcase } : place);
   const labelEls = useRef(new Map<PlaceId, HTMLElement>());
   const worldElRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -51,6 +61,8 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
   const [showHelp, setShowHelp] = useState(false);
   const [showPlaces, setShowPlaces] = useState(false);
   const [shelfOpen, setShelfOpen] = useState(false);
+  const [openEdition, setOpenEdition] = useState<NewsPaper | null>(null);
+  const paperReturnFocus = useRef<HTMLElement | null>(null);
   const [coarse, setCoarse] = useState(false);
   const [kiosk, setKiosk] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -72,6 +84,35 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
     lastInput.current = performance.now();
     stopTour();
   }, [stopTour]);
+
+  const openPaper = useCallback((href: string) => {
+    const paper = papers.find(edition => edition.href === href);
+    if (!paper) return;
+    noteInput();
+    paperReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    worldRef.current?.setPaused(true);
+    setOpenEdition(paper);
+  }, [noteInput, papers]);
+
+  const closePaper = useCallback(() => {
+    noteInput();
+    worldRef.current?.setPaused(false);
+    const trigger = paperReturnFocus.current;
+    setOpenEdition(null);
+    // Wait until the dialog and its sandboxed frame are gone. When focus was inside the
+    // frame, the top window must take focus back before the trigger can be focused.
+    const restore = () => {
+      window.focus();
+      if (trigger && trigger !== document.body && trigger.isConnected) trigger.focus({ preventScroll: true });
+      else canvasRef.current?.focus({ preventScroll: true });
+    };
+    requestAnimationFrame(() => requestAnimationFrame(restore));
+    window.setTimeout(restore, 120);
+  }, [noteInput]);
+  const readPaper = useCallback((href: string) => {
+    closePaper();
+    router.push(href);
+  }, [closePaper, router]);
 
   const startTour = useCallback(() => {
     const world = worldRef.current;
@@ -142,8 +183,10 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
         if (params.has("list") || !hasWebGL()) { setPhase("fallback"); return; }
         const { createWorld } = await import("./engine/world");
         if (disposed || !canvasRef.current) return;
-        handle = createWorld(canvasRef.current, { reducedMotion: reduce.matches, fixedQuality: params.has("hq"), papers, volumes: currentVolumes }, {
+        handle = createWorld(canvasRef.current, { reducedMotion: reduce.matches, fixedQuality: params.has("hq"), papers, volumes: currentVolumes, showcase }, {
           onStory: openStory,
+          onProject: openProject,
+          onPaper: openPaper,
           onNear: id => {
             setNear(id);
             if (id) setAnnouncement(`${placeById(id).name} is nearby. Press E or Enter to go inside.`);
@@ -184,7 +227,7 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
       handle?.dispose();
       worldRef.current = null;
     };
-  }, [noteInput, openPanel, openStory, papers, volumes]);
+  }, [noteInput, openPanel, openPaper, openProject, openStory, papers, showcase, volumes]);
 
   /* The world fills the viewport below the site header. The header is sticky with a portal bar
      that scrolls away, so measure its real height instead of hard-coding it. */
@@ -229,15 +272,15 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
     if (phase !== "explore") return;
     const id = window.setInterval(() => {
       const idle = performance.now() - lastInput.current;
-      if (!touringRef.current && !panel && !shelfOpen && idle > (kiosk ? KIOSK_IDLE_MS : IDLE_TOUR_MS)) startTour();
+      if (!touringRef.current && !panel && !shelfOpen && !openEdition && idle > (kiosk ? KIOSK_IDLE_MS : IDLE_TOUR_MS)) startTour();
     }, 2_000);
     return () => window.clearInterval(id);
-  }, [phase, panel, shelfOpen, kiosk, startTour]);
+  }, [phase, panel, shelfOpen, openEdition, kiosk, startTour]);
 
   /* Keyboard: Escape closes panels / help / map. */
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || openEdition) return;
       if (shelfOpen) closeShelf();
       else if (panel) closePanel();
       else if (showPlaces) setShowPlaces(false);
@@ -247,14 +290,16 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [panel, shelfOpen, showPlaces, showHelp, mode, closePanel, closeShelf, noteInput]);
+  }, [panel, shelfOpen, openEdition, showPlaces, showHelp, mode, closePanel, closeShelf, noteInput]);
 
   useEffect(() => {
     if (panel) panelHeadingRef.current?.focus({ preventScroll: true });
   }, [panel]);
 
   // Automatic without WebGL, or via /world?list. Not advertised in the UI.
-  if (phase === "fallback") return <WorldListView places={places} />;
+  const reader = openEdition && <PaperOverlay key={openEdition.href} paper={openEdition}
+    staticView={phase === "fallback"} onClose={closePaper} onRead={readPaper} />;
+  if (phase === "fallback") return <><WorldListView places={places} onPaper={openPaper} />{reader}</>;
 
   const nearPlace = near ? placeById(near) : null;
   const captionPlace = caption ? placeById(caption) : null;
@@ -263,7 +308,7 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
   return (
     <div ref={worldElRef} className={styles.world} data-phase={phase} data-mode={mode} data-panel={panel ? "open" : undefined} data-kiosk={kiosk || undefined}>
       <div className={styles.stage}>
-        <canvas ref={canvasRef} className={styles.canvas} aria-label="Interactive 3D world. Use the Places menu to visit each place." role="img" />
+        <canvas ref={canvasRef} className={styles.canvas} aria-label="Interactive 3D world. Use the Places menu to visit each place." role="img" tabIndex={-1} />
       </div>
 
       {/* Floating place labels (positioned by the engine). */}
@@ -332,7 +377,7 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
       {showPlaces && phase === "explore" && (
         <nav id="world-places" className={styles.placesMenu} aria-label="Places">
           <ul>
-            {places.map(place => (
+            {tourOrder.map(id => places.find(place => place.id === id)!).filter(Boolean).map(place => (
               <li key={place.id}>
                 <button type="button" onClick={() => { noteInput(); setShowPlaces(false); if (panel) closePanel(); worldRef.current?.flyTo(place.id); }}>
                   <span className={styles.labelKicker}>{place.kicker}</span>
@@ -340,7 +385,22 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
                 </button>
               </li>
             ))}
-            {storyVolumes.filter(v => v.href).slice(0, 2).map((story, index) => <li key={story.href}><Link href={story.href!} onClick={e => { e.preventDefault(); noteInput(); openStory(story.href!); }}>Stories House frame {index + 1}: {story.name}</Link></li>)}
+            {storyVolumes.filter(v => v.href).slice(0, 2).map((story, index) => (
+              <li key={story.href}>
+                <Link href={story.href!} aria-label={`Stories House frame ${index + 1}: ${story.name}`} onClick={e => { e.preventDefault(); noteInput(); openStory(story.href!); }}>
+                  <span className={styles.labelKicker}>Student story</span>
+                  <span>{story.name}</span>
+                </Link>
+              </li>
+            ))}
+            {showcase.map((project, index) => (
+              <li key={project.id}>
+                <Link href={showcaseProjectHref(project.id)} aria-label={`Showcase Lab ${exhibitLabel(index)}: ${project.title}`} onNavigate={noteInput}>
+                  <span className={styles.labelKicker}>Featured project</span>
+                  <span>{project.title}</span>
+                </Link>
+              </li>
+            ))}
           </ul>
         </nav>
       )}
@@ -379,7 +439,8 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
         <aside className={styles.panel} role="dialog" aria-modal="false" aria-labelledby="world-panel-title">
           <button type="button" className={styles.close} onClick={closePanel} aria-label={`Leave ${panelPlace.name}`}>Leave <span aria-hidden="true">×</span></button>
           <div ref={element => { panelHeadingRef.current = element?.querySelector("h2") ?? null; }}>
-            <PlaceContent place={panelPlace} headingId="world-panel-title" />
+            <PlaceContent place={panelPlace} headingId="world-panel-title" onPaper={openPaper}
+              onPaperFocus={href => worldRef.current?.focusPaper?.(href)} />
           </div>
         </aside>
       )}
@@ -394,6 +455,8 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
           </button>
         </div>
       )}
+
+      {reader}
 
       {/* The site footer carries the disclaimer; kiosk hides the site chrome, so it shows here instead. */}
       {kiosk && <p className={styles.disclaimer}>Independent student-built course project. Not an official ImmXrsive or Algoma University service.</p>}
@@ -463,7 +526,7 @@ function Joystick({ world, onInput }: { world: RefObject<WorldHandle | null>; on
 }
 
 /** Accessible, no-WebGL version of the world with the same content. */
-export function WorldListView({ places = staticPlaces }: { places?: readonly Place[] }) {
+export function WorldListView({ places = staticPlaces, onPaper }: { places?: readonly Place[]; onPaper?: (href: string) => void }) {
   return (
     <div className={styles.list}>
       <header className={styles.listHeader}>
@@ -474,7 +537,7 @@ export function WorldListView({ places = staticPlaces }: { places?: readonly Pla
       {places.map(place => (
         <section key={place.id} className={styles.listSection} aria-labelledby={`list-${place.id}`}>
           <p className={styles.listPlace}>{place.name}</p>
-          <PlaceContent place={place} headingId={`list-${place.id}`} />
+          <PlaceContent place={place} headingId={`list-${place.id}`} onPaper={onPaper} />
         </section>
       ))}
     </div>
