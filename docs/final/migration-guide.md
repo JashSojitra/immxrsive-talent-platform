@@ -30,3 +30,5 @@ Apply migrations with the normal runner (`npm run db:migrate` against the approv
 
 Before applying, read the production ledger. The last recorded production evidence (R4 closeout, 2026-11-18) shows 14 applied migrations (indexes 0–13). If indexes 14–18 from `main` are not in the ledger yet, the runner applies them first, in order. Ledger rows record each migration's SQL hash and `created_at` (the journal `when`), not its file name, so the renamed index-19/20 files apply unchanged. All seven migrations are additive. Existing rows are backfilled, not rewritten.
 
+
+Indexes 19–25 were applied to production on December 1, 2026 (UTC). See the [production evidence](../production-final-release-migrations-2026-11-30.md). The production ledger now has 26 entries.
