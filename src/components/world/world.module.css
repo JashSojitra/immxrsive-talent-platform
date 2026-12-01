@@ -221,10 +221,14 @@
   background: var(--w-glass);
   backdrop-filter: blur(16px);
   animation: pop2 .25s var(--ease-out) both;
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .placesMenu ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .placesMenu button { display: grid; width: 100%; gap: 2px; padding: 10px 14px; border: 0; border-radius: 12px; background: transparent; color: var(--bone); font-family: var(--font-display); font-size: 1rem; font-weight: 600; text-align: left; cursor: pointer; }
-.placesMenu button:hover, .placesMenu button:focus-visible { background: rgb(227 28 121 / .22); }
+.placesMenu button, .placesMenu a { display: grid; width: 100%; gap: 2px; padding: 10px 14px; border: 0; border-radius: 12px; background: transparent; color: var(--bone); font-family: var(--font-display); font-size: 1rem; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+.placesMenu button:hover, .placesMenu button:focus-visible, .placesMenu a:hover, .placesMenu a:focus-visible { background: rgb(227 28 121 / .22); }
 @keyframes pop2 { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 
 /* ---------- panel ---------- */

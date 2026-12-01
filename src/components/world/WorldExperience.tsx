@@ -342,7 +342,7 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers, 
       {showPlaces && phase === "explore" && (
         <nav id="world-places" className={styles.placesMenu} aria-label="Places">
           <ul>
-            {places.map(place => (
+            {tourOrder.map(id => places.find(place => place.id === id)!).filter(Boolean).map(place => (
               <li key={place.id}>
                 <button type="button" onClick={() => { noteInput(); setShowPlaces(false); if (panel) closePanel(); worldRef.current?.flyTo(place.id); }}>
                   <span className={styles.labelKicker}>{place.kicker}</span>
@@ -350,11 +350,19 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers, 
                 </button>
               </li>
             ))}
-            {storyVolumes.filter(v => v.href).slice(0, 2).map((story, index) => <li key={story.href}><Link href={story.href!} onClick={e => { e.preventDefault(); noteInput(); openStory(story.href!); }}>Stories House frame {index + 1}: {story.name}</Link></li>)}
+            {storyVolumes.filter(v => v.href).slice(0, 2).map((story, index) => (
+              <li key={story.href}>
+                <Link href={story.href!} aria-label={`Stories House frame ${index + 1}: ${story.name}`} onClick={e => { e.preventDefault(); noteInput(); openStory(story.href!); }}>
+                  <span className={styles.labelKicker}>Student story</span>
+                  <span>{story.name}</span>
+                </Link>
+              </li>
+            ))}
             {showcase.map((project, index) => (
               <li key={project.id}>
-                <Link href={showcaseProjectHref(project.id)} onNavigate={noteInput}>
-                  Showcase Lab {exhibitLabel(index)}: {project.title}
+                <Link href={showcaseProjectHref(project.id)} aria-label={`Showcase Lab ${exhibitLabel(index)}: ${project.title}`} onNavigate={noteInput}>
+                  <span className={styles.labelKicker}>Featured project</span>
+                  <span>{project.title}</span>
                 </Link>
               </li>
             ))}
