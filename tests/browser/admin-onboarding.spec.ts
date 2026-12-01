@@ -2,11 +2,20 @@ import { expectFocusRing, pressControl, tabTo } from "./keyboard";
 import { randomUUID } from "node:crypto";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { createDatabase } from "../../src/db/client";
+import { createDatabase, type Database } from "../../src/db/client";
 import * as s from "../../src/db/schema";
 const origin = "http://127.0.0.1:3100";
+async function signInAdmin(page: Page, db: Database) {
+  const origin = test.info().project.use.baseURL ?? "http://127.0.0.1:3100";
+  const auth = betterAuth({ baseURL: origin, secret: "browser-test-secret-with-at-least-thirty-two-characters", database: drizzleAdapter(db, { provider: "pg", schema: { user: s.authUsers, session: s.authSessions, account: s.authAccounts, verification: s.authVerifications } }), emailAndPassword: { enabled: true }, advanced: { cookiePrefix: "immxrsive" } });
+  const response = await auth.handler(new Request(`${origin}/api/auth/sign-up/email`, { method: "POST", headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify({ name: "Synthetic Administrator", email: `admin-${randomUUID()}@example.test`, password: "test-only-admin-password-long-enough" }) }));
+  expect(response.status).toBe(200); const { user } = await response.json() as { user: { id: string } };
+  const cookie = response.headers.getSetCookie().find(v => v.split("=", 1)[0].includes("session_token"))!.split(";", 1)[0]; const separator = cookie.indexOf("=");
+  await page.context().addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator+1), url: origin, httpOnly: true, sameSite: "Lax" }]);
+  return { user, auth };
+}
 test("anonymous administrator access and forged requests are denied", async ({ page, request }) => {
   await page.goto("/admin"); await expect(page).toHaveURL(/\/admin\/sign-in/); await expect(page.getByRole("heading", { name: "Administrator sign in" })).toBeVisible();
   for (const path of ["/api/admin/projects", "/api/admin/access", "/api/admin/activity", "/api/admin/identity"]) {
@@ -17,11 +26,7 @@ test("staff import, configure, credit, preview and publish without student accou
   test.setTimeout(90000);
   const c = createDatabase(process.env.TEST_DATABASE_URL!); const db = c.db;
   try {
-    const auth = betterAuth({ baseURL: origin, secret: "browser-test-secret-with-at-least-thirty-two-characters", database: drizzleAdapter(db, { provider: "pg", schema: { user: s.authUsers, session: s.authSessions, account: s.authAccounts, verification: s.authVerifications } }), emailAndPassword: { enabled: true }, advanced: { cookiePrefix: "immxrsive" } });
-    const response = await auth.handler(new Request(`${origin}/api/auth/sign-up/email`, { method: "POST", headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify({ name: "Synthetic Administrator", email: `admin-${randomUUID()}@example.test`, password: "test-only-admin-password-long-enough" }) }));
-    expect(response.status).toBe(200); const { user } = await response.json() as { user: { id: string } };
-    const cookie = response.headers.getSetCookie().find(v => v.split("=", 1)[0].includes("session_token"))!.split(";", 1)[0]; const separator = cookie.indexOf("=");
-    await page.context().addCookies([{ name: cookie.slice(0, separator), value: cookie.slice(separator+1), url: origin, httpOnly: true, sameSite: "Lax" }]);
+    const { user, auth } = await signInAdmin(page, db);
     await page.goto("/admin"); await expect(page.getByRole("heading", { name: "Administrator access required" })).toBeVisible();
     // Synthetic role setup exists only in the guarded disposable browser test database.
     await db.insert(s.studioRoles).values({ userId: user.id, role: "platform_super_admin" });
@@ -252,4 +257,45 @@ test("staff link a verified student profile as a read-only credit", async ({ bro
     await expect(studentPage.getByRole("heading", { name: "My profile" })).toBeVisible();
     await expect(studentPage.getByRole("region", { name: "Projects you're credited on" })).toContainText(title);
   } finally { for (const context of contexts) await context.close(); await c.client.end(); }
+});
+
+test("launch cleanup is super-admin only and requires a reviewed confirmation", async ({ page }) => {
+  const { db, client } = createDatabase(process.env.TEST_DATABASE_URL!);
+  const id = randomUUID();
+  const title = `Sample cleanup ${id}`;
+  try {
+    expect((await page.goto("/admin/launch-cleanup"))?.status()).toBe(403);
+    const { user } = await signInAdmin(page, db);
+    await db.insert(s.studioRoles).values({ userId: user.id, role: "xr_admin" });
+    await page.goto("/admin");
+    await expect(page.getByRole("link", { name: "Launch cleanup" })).toHaveCount(0);
+    expect((await page.goto("/admin/launch-cleanup"))?.status()).toBe(403);
+
+    await db.update(s.studioRoles).set({ role: "platform_super_admin" }).where(eq(s.studioRoles.userId, user.id));
+    await db.insert(s.projects).values({ id, title, description: "Fixture evidence", domain: "XR", publicationStatus: "published" });
+    await page.goto("/admin/launch-cleanup");
+    await expect(page.getByRole("heading", { name: "Launch cleanup" })).toBeVisible();
+    const selection = page.getByRole("checkbox", { name: `Select ${title}` });
+    await expect(selection).toBeChecked();
+    await page.getByRole("button", { name: "Clear selection" }).click();
+    await tabTo(page, selection);
+    await expectFocusRing(selection);
+    await page.keyboard.press("Space");
+    await expect(selection).toBeChecked();
+    await pressControl(page, page.getByRole("button", { name: "Preview", exact: true }));
+    await expect(page.getByRole("heading", { name: "Cleanup preview" })).toBeFocused();
+    const remove = page.getByRole("button", { name: "Remove from site" });
+    await expect(remove).toBeDisabled();
+    await page.getByLabel("Type REMOVE to confirm").fill("REMOVE");
+    await pressControl(page, remove);
+    await expect(page.getByRole("heading", { name: "Cleanup complete" })).toBeFocused();
+    await expect(page.getByRole("link", { name: "View homepage" })).toHaveAttribute("href", "/");
+    expect((await page.request.get(`/api/v1/projects/${id}`)).status()).toBe(404);
+    await pressControl(page, page.getByRole("button", { name: "Undo last cleanup" }));
+    await expect(page.getByRole("heading", { name: "Last cleanup restored" })).toBeFocused();
+    expect((await page.request.get(`/api/v1/projects/${id}`)).status()).toBe(200);
+  } finally {
+    await db.update(s.projects).set({ publicationStatus: "unpublished" }).where(eq(s.projects.id, id));
+    await client.end();
+  }
 });
