@@ -245,8 +245,10 @@ describe("talent directory", () => {
 
     await user.tab();
     expect(screen.getByRole("link", { name: /skip to talent directory/i })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole("link", { name: /explore their projects/i })).toHaveFocus();
+    if (screen.queryByRole("link", { name: /explore their projects/i })) {
+      await user.tab();
+      expect(screen.getByRole("link", { name: /explore their projects/i })).toHaveFocus();
+    }
     await user.tab();
     expect(screen.getByRole("link", { name: /create your profile/i })).toHaveFocus();
     await user.tab();

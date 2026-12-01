@@ -38,6 +38,8 @@ test("profile geometry, circular avatars, skill entry and published story frames
     for (const w of info.project.name === "desktop" ? [1280, 1440, 1920] : [390]) {
       await page.setViewportSize({ width: w, height: w === 390 ? 844 : 1000 });
       await page.goto(`/students/${profile.id}`); await page.evaluate(() => document.fonts.ready);
+      // The floating collaboration button is fixed to the viewport and can overlap the header on narrow screens.
+      await page.addStyleTag({ content: "[data-floating-collaboration]{visibility:hidden !important}" });
       await expect(page.getByRole("heading", { name: "Morgan Chen", exact: true })).toBeVisible();
       if (preset === "spatial") await expect(page.locator('section[aria-labelledby="student-name"]')).toHaveScreenshot(`profile-header-${w}.png`, { animations: "disabled", maxDiffPixelRatio: 0.02 });
       const geometry = await page.locator('[data-profile-index]').evaluate(element => {
