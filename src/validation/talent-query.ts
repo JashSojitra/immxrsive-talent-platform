@@ -1,3 +1,5 @@
+import { availabilityStates, type AvailabilityState } from "@/profile/availability";
+import { parseDirectoryPage } from "@/lib/directory-pagination";
 import { z } from "zod";
 
 import type { ApiErrorDetail } from "@/lib/api-errors";
@@ -20,6 +22,8 @@ const availabilitySchema = z.enum(TALENT_AVAILABILITY_VALUES);
 const statusSchema = z.enum(TALENT_STATUS_VALUES);
 
 export interface TalentQuery {
+  page?: number;
+  availabilityState?: AvailabilityState[];
   q: string;
   searchGroups: string[][];
   skills: string[];
@@ -118,12 +122,22 @@ export function parseTalentQuery(
     return [];
   });
 
+  const availabilityState = uniqueTrimmed(searchParams.getAll("availabilityState")).flatMap(value => {
+    const result = z.enum(availabilityStates).safeParse(value);
+    if (result.success) return [result.data];
+    details.push({ field: "availabilityState", value, code: "INVALID_AVAILABILITY_STATE", message: "Unsupported availability state." });
+    return [];
+  });
+
   if (details.length > 0) {
     throw new TalentQueryValidationError(details);
   }
 
+  const page = parseDirectoryPage(searchParams.get("page"));
   return {
+    ...(page > 1 ? { page } : {}),
     q,
+    ...(availabilityState.length ? { availabilityState } : {}),
     searchGroups,
     skills: requestedSkills,
     availability,

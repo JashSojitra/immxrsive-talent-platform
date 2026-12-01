@@ -280,6 +280,7 @@
 }
 .storyCard { grid-template-columns: 64px 1fr; gap: 16px; align-items: center; }
 .avatar {
+  aspect-ratio: 1;
   display: grid;
   width: 64px;
   height: 64px;

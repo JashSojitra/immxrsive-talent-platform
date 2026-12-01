@@ -305,16 +305,16 @@ function portraitTexture(initials: string | null, photo?: string) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = `600 ${initials ? 104 : 54}px ${FONT}`;
-    ctx.fillText(initials ?? "SOON", 128, 150);
+    ctx.fillText(initials ?? "XR", 128, 150);
     ctx.font = `500 26px ${FONT}`;
     ctx.globalAlpha = 0.8;
-    ctx.fillText(initials ? "STUDENT STORY" : "NEXT STORY", 128, 262);
+    ctx.fillText(initials ? "STUDENT STORY" : "ImmXrsive", 128, 262);
   });
-  if (photo) {
+  {
     const image = new Image();
     image.onload = () => {
       const ctx = (texture.image as HTMLCanvasElement).getContext("2d")!;
-      const scale = Math.max(220 / image.width, 230 / image.height);
+      const scale = photo ? Math.max(220 / image.width, 230 / image.height) : Math.min(150 / image.width, 150 / image.height);
       ctx.save();
       ctx.beginPath();
       ctx.rect(18, 18, 220, 230);
@@ -323,12 +323,12 @@ function portraitTexture(initials: string | null, photo?: string) {
       ctx.restore();
       texture.needsUpdate = true;
     };
-    image.src = photo;
+    image.src = photo ?? "/branding/immxrsive-icon-reverse.svg";
   }
   return texture;
 }
 
-function buildStories(): Omit<Building, "id"> {
+export function buildStories(volumes: import("@/updates/world-content").StoryVolume[] = []): Omit<Building, "id"> {
   const group = new THREE.Group();
   group.add(mesh(new THREE.CylinderGeometry(3.5, 3.8, 3.8, 10), solid(0x46204e), 0, 1.9, 0));
   const dome = mesh(new THREE.SphereGeometry(3.7, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), solid(0xa3367a, { emissive: new THREE.Color(brand.plum), emissiveIntensity: 0.35, roughness: 0.4 }), 0, 3.8, 0);
@@ -340,13 +340,16 @@ function buildStories(): Omit<Building, "id"> {
   group.add(mesh(new THREE.TorusGeometry(0.85, 0.12, 6, 16, Math.PI), neon(brand.pink, 2), 0, 2.5, 3.55));
 
   // Portrait frames around the facade.
-  const frames3d: Array<[number, string | null, string?]> = [[-0.75, "JS", "/world/students/jash-sojitra.jpg"], [0.75, null], [Math.PI, null], [-2, null], [2, null]];
-  for (const [angle, initials, photo] of frames3d) {
-    const frame = mesh(new THREE.PlaneGeometry(1.25, 1.56), new THREE.MeshBasicMaterial({ map: portraitTexture(initials, photo), toneMapped: false }));
+  const angles = [-0.75, 0.75, Math.PI, -2, 2];
+  angles.forEach((angle, index) => {
+    const story = index < 2 ? volumes.filter(v => v.href).slice(0, 2)[index] : undefined;
+    const frame = mesh(new THREE.PlaneGeometry(1.25, 1.56), new THREE.MeshBasicMaterial({ map: portraitTexture(null, story?.photoUrl ?? undefined), toneMapped: false }));
+    if (story?.href) frame.userData.storyHref = story.href;
+    frame.name = `story-frame:${index}`;
     frame.position.set(Math.sin(angle) * 3.78, 2.05, Math.cos(angle) * 3.78);
     frame.rotation.y = angle;
     group.add(frame);
-  }
+  });
 
   // Floating speech-bubble sculpture.
   const bubble = new THREE.Group();
@@ -688,9 +691,9 @@ const builders: Record<PlaceId, () => Omit<Building, "id">> = {
   newsstand: () => buildNewsstand([]),
 };
 
-export function buildBuildings(papers: import("@/updates/world-content").NewsPaper[] = []): Building[] {
+export function buildBuildings(papers: import("@/updates/world-content").NewsPaper[] = [], volumes: import("@/updates/world-content").StoryVolume[] = []): Building[] {
   return (Object.keys(builders) as PlaceId[]).map(id => {
-    const built = id === "newsstand" ? buildNewsstand(papers.slice(0, 5)) : builders[id]();
+    const built = id === "newsstand" ? buildNewsstand(papers.slice(0, 5)) : id === "stories" ? buildStories(volumes) : builders[id]();
     const frame = frames[id];
     placeOnSurface(built.group, frame.n, frame.front);
     built.group.name = `place:${id}`;

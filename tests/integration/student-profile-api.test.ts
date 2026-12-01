@@ -2,8 +2,12 @@ import { tmpdir } from "node:os";
 
 import "./setup";
 
+import { sql } from "drizzle-orm";
+import { utcDate } from "@/profile/availability";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
 
 import { createDatabase, type Database } from "@/db/client";
 import type { PublicStudentProfile } from "@/db/queries/student-profile";
@@ -46,6 +50,9 @@ describeWithDatabase("public student profile API", () => {
     await migrate(db, { migrationsFolder: "drizzle" });
     await clearTestData(db);
     await importFixtureData(db, validateFixtureData(await loadFixtureSource()));
+    await db.update(students).set({
+      availabilityState: "active-talent", availabilityLastConfirmed: utcDate(new Date()),
+    }).where(sql`EXISTS (SELECT 1 FROM ${studentAvailability} WHERE ${studentAvailability.studentId} = ${students.id})`);
 
     process.env.DATABASE_URL = testDatabaseUrl;
     const route = await import("@/app/api/v1/students/[studentId]/route");

@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { studentProfiles } from "@/db/schema";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getOwnedLegacyProfile } from "@/profile/legacy-ownership";
 
 import { requireVerifiedStudent } from "@/auth/server";
 import { ProfileEditor } from "@/components/student-editor/ProfileEditor";
@@ -24,6 +26,7 @@ export const dynamic = "force-dynamic";
 export default async function StudentProfileEditorPage() {
   const { user } = await requireVerifiedStudent("/student/profile/edit");
   const db = getRuntimeDatabase();
+  if (await getOwnedLegacyProfile(db, user.id)) redirect("/student/profile/claim");
   const [profile, vocabulary] = await Promise.all([
     getPrivateStudentProfile(db, user.id),
     getProfileEditorVocabulary(db),
@@ -42,10 +45,13 @@ export default async function StudentProfileEditorPage() {
       <nav className={`${authStyles.nav} ${authStyles.profileNav}`} aria-label="Student profile editor">
         <Link className={authStyles.backLink} href="/student/dashboard">Dashboard</Link> <Link className={authStyles.backLink} href="/student/projects">My Projects</Link>
       </nav>
+      {!profile && <p><Link href="/student/profile/claim">Claim an imported profile</Link></p>}
       {profile && <AvatarEditor initialId={photo?.id ?? null} />}
       <ProfileEditor
         initialProfile={serializableProfile}
         vocabulary={vocabulary}
+        lifecycle={profile ? { retired: profile.retired, availabilityState: profile.availabilityState,
+          availabilityLastConfirmed: profile.availabilityLastConfirmed } : undefined}
         githubIdentity={{ name: user.name, email: user.email }}
       />
     </main>

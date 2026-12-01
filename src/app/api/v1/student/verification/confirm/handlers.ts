@@ -1,3 +1,4 @@
+import { reportApiResponse } from "@/lib/diagnostics";
 import { requireAuthenticatedRequestUser } from "@/auth/server";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { apiErrorResponse } from "@/lib/api-errors";
@@ -40,7 +41,7 @@ export function createVerificationConfirmHandler(dependencies: ConfirmDependenci
         headers: { "Cache-Control": "no-store" },
       });
     } catch (error) {
-      return verificationErrorResponse(error);
+      return reportApiResponse("/api/v1/student/verification/confirm", error, verificationErrorResponse(error), "email-verification");
     }
   };
 }

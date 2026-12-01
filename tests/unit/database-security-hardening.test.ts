@@ -1,12 +1,20 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { describe, expect, test } from "vitest";
 
+const booksMigration = readFileSync("drizzle/20261129195824_student_story_books.sql", "utf8");
+const diagnosticsMigration = readFileSync("drizzle/20261130181057_demo_availability_diagnostics.sql", "utf8");
 const assignmentMigration = readFileSync("drizzle/0015_purple_hiroim.sql", "utf8");
 const demoMigration = readFileSync("drizzle/20261128225046_project_demo_embeds.sql", "utf8");
 const updatesMigration = readFileSync("drizzle/0014_special_alex_power.sql", "utf8");
 const adminMigration = readFileSync("drizzle/0012_cooing_shatterstar.sql", "utf8");
 const partnerMigration = readFileSync("drizzle/0013_r4_partners.sql", "utf8");
+// Final Release migrations (2026-11-30 onward) are checked uniformly so each
+// new migration must harden every table it creates.
+const finalReleaseMigrations = readdirSync("drizzle")
+  .filter((file) => /^2026113\d{7}_.+\.sql$/.test(file) || /^202612\d{8}_.+\.sql$/.test(file))
+  .sort()
+  .map((file) => ({ file, source: readFileSync(`drizzle/${file}`, "utf8") }));
 const schemaSource = readFileSync("src/db/schema.ts", "utf8");
 const migrationSource = readFileSync("drizzle/0007_harden_data_api.sql", "utf8");
 const joinMigration = readFileSync("drizzle/0010_r3_project_join_requests.sql", "utf8");
@@ -75,7 +83,26 @@ describe("database Data API hardening", () => {
     for (const table of demoTables) { expect(demoMigration).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`); expect(demoMigration).toContain(`public.${table}`); }
     expect(demoMigration).toContain("REVOKE ALL PRIVILEGES");
     expect(demoMigration).not.toMatch(/CREATE POLICY|GRANT .* TO (anon|authenticated)/);
-    expect([...demoTables, ...assignmentTables, ...updatesTables, ...partnerTables, ...historical, ...protectedTables(sharedMigration), ...protectedTables(joinMigration), ...protectedTables(studioMigration), ...adminTables].sort()).toEqual(expected);
+    const bookTables = ["featured_people", "article_students"];
+    for (const table of bookTables) expect(booksMigration).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`);
+    expect(booksMigration).toContain("REVOKE ALL ON featured_people, article_students FROM PUBLIC");
+    expect(booksMigration).not.toMatch(/CREATE POLICY|GRANT .* TO (anon|authenticated)/);
+    const finalReleaseTables: string[] = [];
+    for (const { file, source } of finalReleaseMigrations) {
+      const tables = [...source.matchAll(/CREATE TABLE "([a-z_]+)"/g)].map(m => m[1]);
+      for (const table of tables) {
+        expect(source, file).toContain(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`);
+        expect(source, file).toMatch(new RegExp(`REVOKE ALL PRIVILEGES ON TABLE [^;]*public\\.${table}\\b[^;]*FROM PUBLIC`));
+        expect(source, file).toMatch(new RegExp(`REVOKE ALL PRIVILEGES ON TABLE [^;]*public\\.${table}\\b[^;]*FROM anon`));
+        expect(source, file).toMatch(new RegExp(`REVOKE ALL PRIVILEGES ON TABLE [^;]*public\\.${table}\\b[^;]*FROM authenticated`));
+      }
+      expect(source, file).not.toMatch(/CREATE POLICY|GRANT .* TO (anon|authenticated)/);
+      finalReleaseTables.push(...tables);
+    }
+    expect([...finalReleaseTables, ...bookTables, ...demoTables,...assignmentTables, ...updatesTables, ...partnerTables, ...historical, ...protectedTables(sharedMigration), ...protectedTables(joinMigration), ...protectedTables(studioMigration), ...adminTables].sort()).toEqual(expected);
+    expect(diagnosticsMigration).toContain('ALTER TABLE "operational_diagnostics" ENABLE ROW LEVEL SECURITY');
+    expect(diagnosticsMigration).toContain("REVOKE ALL PRIVILEGES ON TABLE public.operational_diagnostics");
+    expect(diagnosticsMigration).not.toMatch(/CREATE POLICY|GRANT .* TO (anon|authenticated)/);
     expect(studioMigration).toMatch(/ENABLE ROW LEVEL SECURITY/);
     expect(studioMigration).toMatch(/REVOKE ALL PRIVILEGES ON TABLE/);
     expect(studioMigration).not.toMatch(/CREATE POLICY|GRANT .* TO (anon|authenticated)/);

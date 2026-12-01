@@ -1,3 +1,4 @@
+import { recordApiFailure } from "@/lib/diagnostics";
 import { requireAuthenticatedRequestUser } from "@/auth/server";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { errorResponse, readBody } from "@/projects/http";
@@ -10,7 +11,7 @@ async function handle(request: Request, context: { params: Promise<{ id: string 
     const db = getRuntimeDatabase();
     const result = request.method === "GET" ? await listScreenshots(db, actor.id, id) : await updateScreenshots(db, actor.id, id, await readBody(request, applicationOrigin));
     return Response.json(result, { headers: privateHeaders });
-  } catch (error) { const response = errorResponse(error); Object.entries(privateHeaders).forEach(([k,v]) => response.headers.set(k,v)); return response; }
+  } catch (error) { const response = errorResponse(error); if (response.status >= 500) await recordApiFailure("/api/projects/[id]/screenshots", error); Object.entries(privateHeaders).forEach(([k,v]) => response.headers.set(k,v)); return response; }
 }
 export const GET = handle;
 export const PATCH = handle;

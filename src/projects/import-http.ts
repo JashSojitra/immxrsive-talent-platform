@@ -1,3 +1,4 @@
+import { recordApiFailure, recordGitHubFailure } from "@/lib/diagnostics";
 import { z } from "zod";
 import { requireVerifiedRequestStudent } from "@/auth/server";
 import { getRuntimeDatabase } from "@/db/runtime";
@@ -24,6 +25,16 @@ export function createImportHandlers(deps: Dependencies & { githubFetch?: typeof
       return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
     } catch (error) {
       const response = error instanceof GitHubImportError ? apiErrorResponse(error.status, error.code, error.message) : errorResponse(error);
+      const route = action === "import" ? "/api/v1/student/project-imports/github"
+        : action === "duplicates" ? "/api/v1/student/project-duplicates"
+        : action === "join" ? "/api/v1/student/projects/[projectId]/join-requests"
+        : action === "respond" ? "/api/v1/student/project-join-requests/[joinRequestId]/response"
+        : "/api/v1/student/project-join-requests";
+      if (error instanceof GitHubImportError) {
+        const requestId = await recordGitHubFailure(route, error);
+        if (requestId) response.headers.set("X-Request-Id", requestId);
+      }
+      else if (response.status >= 500) await recordApiFailure(route, error, action === "import" ? "github" : "api");
       response.headers.set("Cache-Control", "private, no-store"); return response;
     }
   };

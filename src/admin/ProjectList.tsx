@@ -39,6 +39,7 @@ export function AdminProjectList({ rows, initialStatus = "all", canCurate = fals
       <h2>{project.managementMode === "ADMIN_MANAGED" ? <Link href={`/admin/projects/${project.id}`}>{project.title}</Link> : project.title}</h2>
       <small>Updated {new Date(project.updatedAt).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric", timeZone: "America/Toronto" })} / Revision {project.version}</small>
       {canCurate ? <ShowcaseControls project={project} onSaved={result => setSaved(current => ({ ...current, [project.id]: result }))} /> : <p>{project.featured ? `Featured / order ${project.displayOrder}` : "Unfeatured"}</p>}
+      {canCurate && project.managementMode !== "ADMIN_MANAGED" && <p><Link href={`/admin/demo-availability/${encodeURIComponent(project.id)}`}>Change demo availability</Link></p>}
       {project.managementMode === "ADMIN_MANAGED" ? <div className={styles.actions}>
         <Link href={`/admin/projects/${project.id}/edit`}>Open editor</Link>
         <Link href={`/admin/projects/${project.id}/preview`}>Preview</Link>

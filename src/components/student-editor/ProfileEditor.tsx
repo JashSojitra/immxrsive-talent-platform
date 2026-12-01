@@ -1,7 +1,10 @@
 "use client";
+import { OwnerLifecycleControls } from "@/profile/LifecycleControls";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type ComponentProps, type FormEvent } from "react";
 import Link from "next/link";
+import { SkillPicker } from "@/components/skills/SkillPicker";
+import { structuredEntry, type BackgroundEntry } from "@/profile/background";
 
 import type { ProfileEditorVocabulary } from "@/profile/service";
 import { ResumeImporter } from "@/components/student-editor/ResumeImporter";
@@ -28,8 +31,8 @@ export type EditorValues = {
   linkedinUrl: string;
   githubUrl: string;
   externalLinks: ExternalLink[];
-  education: string[];
-  experience: string[];
+  education: BackgroundEntry[];
+  experience: BackgroundEntry[];
   revision: string | null;
 };
 
@@ -38,6 +41,7 @@ type CustomizationValues = Pick<EditorValues,
 
 type SerializableProfile = Omit<EditorValues, keyof CustomizationValues> & Partial<CustomizationValues> & {
   id: string;
+  selectedSkills?: Array<{ id: string; name: string }>;
   publicationStatus: "published" | "unpublished";
   createdAt: string;
   updatedAt: string;
@@ -46,6 +50,7 @@ type SerializableProfile = Omit<EditorValues, keyof CustomizationValues> & Parti
 
 type ProfileEditorProps = {
   initialProfile: SerializableProfile | null;
+  lifecycle?: ComponentProps<typeof OwnerLifecycleControls>["profile"];
   vocabulary: ProfileEditorVocabulary;
   githubIdentity: { name: string; email: string };
 };
@@ -117,9 +122,11 @@ function toEditorValues(profile: SerializableProfile | null): EditorValues {
 
 export function ProfileEditor({
   initialProfile,
-  vocabulary,
+  vocabulary: initialVocabulary,
+  lifecycle,
   githubIdentity,
 }: ProfileEditorProps) {
+  const [vocabulary, setVocabulary] = useState(initialVocabulary);
   const [profileId, setProfileId] = useState(initialProfile?.id ?? null);
   const [values, setValues] = useState<EditorValues>(() => toEditorValues(initialProfile));
   const [lastSavedValues, setLastSavedValues] = useState<EditorValues>(() =>
@@ -167,6 +174,7 @@ export function ProfileEditor({
         setErrors(body.error?.details ?? []);
         throw new Error(body.error?.message || "Your profile could not be saved.");
       }
+      setVocabulary(v => ({ ...v, skills: [...new Map([...v.skills, ...(body.profile?.selectedSkills ?? [])].map(s => [s.id, s])).values()] }));
       const savedValues = toEditorValues(body.profile);
       setProfileId(body.profile.id);
       setPublicationStatus(body.profile.publicationStatus);
@@ -211,6 +219,7 @@ export function ProfileEditor({
         setErrors(body.error?.details ?? []);
         throw new Error(body.error?.message || "Publication could not be changed.");
       }
+      setVocabulary(v => ({ ...v, skills: [...new Map([...v.skills, ...(body.profile?.selectedSkills ?? [])].map(s => [s.id, s])).values()] }));
       const savedValues = toEditorValues(body.profile);
       setValues(savedValues);
       setLastSavedValues(savedValues);
@@ -226,15 +235,6 @@ export function ProfileEditor({
     } finally {
       setSaving(false);
     }
-  }
-
-  function toggleSkill(skillId: string, checked: boolean) {
-    setValues((current) => ({
-      ...current,
-      skillIds: checked
-        ? [...current.skillIds, skillId]
-        : current.skillIds.filter((value) => value !== skillId),
-    }));
   }
 
   function toggleAvailability(
@@ -300,17 +300,16 @@ export function ProfileEditor({
         <div className={styles.fieldGrid}>
           <Field label="Professional headline" field="headline" errors={errors} wide>
             <input
-              id="headline"
+              id="headline" {...fieldErrorProps("headline", errors, "headline-hint")}
               maxLength={140}
               value={values.headline}
               onChange={(event) => setValues({ ...values, headline: event.target.value })}
-              aria-describedby="headline-hint"
             />
             <span id="headline-hint" className={styles.hint}>140 characters maximum</span>
           </Field>
           <Field label="Public location" field="publicLocation" errors={errors}>
             <input
-              id="publicLocation"
+              id="publicLocation" {...fieldErrorProps("publicLocation", errors)}
               maxLength={100}
               placeholder="Sault Ste. Marie, ON"
               value={values.publicLocation}
@@ -319,7 +318,7 @@ export function ProfileEditor({
           </Field>
           <Field label="Program" field="program" errors={errors}>
             <input
-              id="program"
+              id="program" {...fieldErrorProps("program", errors)}
               maxLength={140}
               placeholder="Computer Science"
               value={values.program}
@@ -327,7 +326,7 @@ export function ProfileEditor({
             />
           </Field>
           <Field label="Student status" field="studentStatus" errors={errors}>
-            <select id="studentStatus" value={values.studentStatus ?? ""}
+            <select id="studentStatus" {...fieldErrorProps("studentStatus", errors)} value={values.studentStatus ?? ""}
               onChange={(event) => setValues({
                 ...values,
                 studentStatus: event.target.value === "current" || event.target.value === "alumni"
@@ -349,12 +348,11 @@ export function ProfileEditor({
       <EditorSection index="02" title="About" description="Introduce your interests, direction, and the kind of work you want to do.">
         <Field label="Biography" field="biography" errors={errors} wide>
           <textarea
-            id="biography"
+            id="biography" {...fieldErrorProps("biography", errors, "biography-count")}
             rows={8}
             maxLength={4_000}
             value={values.biography}
             onChange={(event) => setValues({ ...values, biography: event.target.value })}
-            aria-describedby="biography-count"
           />
           <span id="biography-count" className={styles.hint}>
             {values.biography.length.toLocaleString()} / 4,000 characters
@@ -381,23 +379,11 @@ export function ProfileEditor({
         </div>
       </EditorSection>
 
-      <EditorSection index="04" title="Capabilities" description="Choose from the same standardized vocabulary used by talent discovery.">
+      <EditorSection index="04" title="Capabilities" description="Search skills used by talent discovery or add your own.">
         <fieldset className={styles.choiceFieldset}>
-          <legend>Standardized skills</legend>
-          <div className={styles.choiceGrid}>
-            {vocabulary.skills.map((skill) => (
-              <label key={skill.id} className={styles.choice}>
-                <input
-                  type="checkbox"
-                  checked={values.skillIds.includes(skill.id)}
-                  onChange={(event) => toggleSkill(skill.id, event.target.checked)}
-                />
-                <span>{skill.name}</span>
-              </label>
-            ))}
-          </div>
+          <legend>Skills vocabulary</legend>
+          <SkillPicker {...fieldErrorProps("skillIds", errors)} options={vocabulary.skills} value={values.skillIds} customIds onChange={skillIds => setValues({ ...values, skillIds })} />
           <FieldError field="skillIds" errors={errors} />
-          <p className={styles.hint}>Missing skills can be proposed in a later workflow; they are not added automatically.</p>
         </fieldset>
       </EditorSection>
 
@@ -409,7 +395,7 @@ export function ProfileEditor({
               <label key={option.value} className={styles.choice}>
                 <input
                   type="checkbox"
-                  checked={values.availability.includes(option.value)}
+                  {...fieldErrorProps("availability", errors)} checked={values.availability.includes(option.value)}
                   onChange={(event) => toggleAvailability(option.value, event.target.checked)}
                 />
                 <span>{option.label}</span>
@@ -424,7 +410,7 @@ export function ProfileEditor({
         <div className={styles.fieldGrid}>
           <Field label="LinkedIn URL (staff only)" field="linkedinUrl" errors={errors}>
             <input
-              id="linkedinUrl"
+              id="linkedinUrl" {...fieldErrorProps("linkedinUrl", errors)}
               type="url"
               placeholder="https://www.linkedin.com/in/…"
               value={values.linkedinUrl}
@@ -433,7 +419,7 @@ export function ProfileEditor({
           </Field>
           <Field label="GitHub profile URL" field="githubUrl" errors={errors}>
             <input
-              id="githubUrl"
+              id="githubUrl" {...fieldErrorProps("githubUrl", errors)}
               type="url"
               placeholder="https://github.com/…"
               value={values.githubUrl}
@@ -460,7 +446,7 @@ export function ProfileEditor({
             <label>
               <span>Label</span>
               <input
-                value={link.label}
+                {...fieldErrorProps(`externalLinks.${index}.label`, errors, undefined, "externalLinks")} value={link.label}
                 maxLength={60}
                 onChange={(event) => updateExternalLink(index, { label: event.target.value })}
               />
@@ -469,7 +455,7 @@ export function ProfileEditor({
               <span>HTTPS URL</span>
               <input
                 type="url"
-                value={link.url}
+                {...fieldErrorProps(`externalLinks.${index}.url`, errors, undefined, "externalLinks")} value={link.url}
                 onChange={(event) => updateExternalLink(index, { url: event.target.value })}
               />
             </label>
@@ -500,7 +486,7 @@ export function ProfileEditor({
             ] as const).map(([value, title, detail]) => (
               <label className={styles.presetChoice} data-preset={value} key={value}>
                 <input type="radio" name="presentationPreset" value={value}
-                  checked={values.presentationPreset === value}
+                  {...fieldErrorProps("presentationPreset", errors)} checked={values.presentationPreset === value}
                   onChange={() => setValues({ ...values, presentationPreset: value })} />
                 <span className={styles.presetPreview} aria-hidden="true"><i /><i /><i /></span>
                 <strong>{title}</strong><small>{detail}</small>
@@ -521,7 +507,7 @@ export function ProfileEditor({
             ] as const).map(([value, title]) => (
               <label className={styles.mediaChoice} data-media={value} key={value}>
                 <input type="radio" name="heroMedia" value={value}
-                  checked={values.heroMedia === value}
+                  {...fieldErrorProps("heroMedia", errors)} checked={values.heroMedia === value}
                   onChange={() => setValues({ ...values, heroMedia: value })} />
                 <span aria-hidden="true" />
                 <strong>{title}</strong>
@@ -540,10 +526,10 @@ export function ProfileEditor({
                 <span><b>{index + 1}</b>{SECTION_LABELS[section]}</span>
                 <div>
                   <button type="button" disabled={index === 0}
-                    aria-label={`Move ${SECTION_LABELS[section]} up`}
+                    {...fieldErrorProps("sectionOrder", errors)} aria-label={`Move ${SECTION_LABELS[section]} up`}
                     onClick={() => moveSection(index, -1)}>Up</button>
                   <button type="button" disabled={index === values.sectionOrder.length - 1}
-                    aria-label={`Move ${SECTION_LABELS[section]} down`}
+                    {...fieldErrorProps("sectionOrder", errors)} aria-label={`Move ${SECTION_LABELS[section]} down`}
                     onClick={() => moveSection(index, 1)}>Down</button>
                 </div>
               </li>
@@ -558,7 +544,7 @@ export function ProfileEditor({
           <legend>Public field visibility</legend>
           <VisibilityChoice checked={values.showAvailability}
             onChange={(showAvailability) => setValues({ ...values, showAvailability })}
-            title="Show availability" detail="Allows availability to appear publicly and participate in directory availability filters." />
+            title="Show availability types" detail="Allows availability to appear publicly and participate in directory availability filters." />
           <VisibilityChoice checked={values.showProfessionalLinks}
             onChange={(showProfessionalLinks) => setValues({ ...values, showProfessionalLinks })}
             title="Show professional links" detail="Shows your GitHub and portfolio links. Partners reach you through ImmXrsive. LinkedIn stays private to staff." />
@@ -578,7 +564,7 @@ export function ProfileEditor({
         <div className={styles.publicationPanel}>
           <div>
             <span>Current state</span>
-            <strong>{publicationStatus === "published" ? "Public and discoverable" : "Private and undiscoverable"}</strong>
+            <strong>{lifecycle?.retired ? "Retired" : publicationStatus === "published" ? "Public and discoverable" : "Private and undiscoverable"}</strong>
             <p>Saving, importing a resume, and previewing never publish automatically.</p>
           </div>
           <div className={styles.publicationActions}>
@@ -592,11 +578,16 @@ export function ProfileEditor({
                 disabled={saving || dirty} onClick={() => changePublication("unpublish")}>Unpublish profile</button>
             ) : (
               <button type="button" className={styles.publishButton}
-                disabled={saving || dirty || !profileId} onClick={() => changePublication("publish")}>Publish profile</button>
+                disabled={saving || dirty || !profileId || lifecycle?.retired} onClick={() => changePublication("publish")}>Publish profile</button>
             )}
           </div>
         </div>
       </EditorSection>
+
+      {profileId && <OwnerLifecycleControls
+        profile={lifecycle ?? { availabilityState: "showcase-only", availabilityLastConfirmed: null, retired: false }}
+        disabled={saving || dirty}
+      />}
 
       <footer className={styles.saveBar}>
         <div
@@ -626,30 +617,26 @@ function MaintainedEntries({
 }: {
   field: "education" | "experience";
   title: string;
-  values: string[];
+  values: BackgroundEntry[];
   errors: Array<{ field: string; message: string }>;
-  onChange: (values: string[]) => void;
+  onChange: (values: BackgroundEntry[]) => void;
 }) {
   return (
     <fieldset className={styles.entryFieldset}>
       <legend>{title}</legend>
-      {values.map((value, index) => (
-        <div className={styles.entryRow} key={`${field}-${index}`}>
+      {values.map((value, index) => {
+        const entry = structuredEntry(value);
+        const update = (field: keyof typeof entry, text: string) => onChange(values.map((v, i) => i === index ? { ...entry, [field]: text } : v));
+        return <div className={styles.entryRow} key={`${field}-${index}`}>
           <label htmlFor={`${field}-${index}`}>{title} entry {index + 1}</label>
-          <textarea
-            id={`${field}-${index}`}
-            maxLength={500}
-            rows={3}
-            value={value}
-            onChange={(event) => onChange(values.map((entry, entryIndex) =>
-              entryIndex === index ? event.target.value : entry))}
-          />
-          <button type="button" onClick={() => onChange(values.filter((_, entryIndex) => entryIndex !== index))}>
-            Remove
-          </button>
-        </div>
-      ))}
-      <button type="button" className={styles.secondaryButton} onClick={() => onChange([...values, ""])}>
+          {([ ["title", "Title / role"], ["organisation", "Organisation"], ["location", "Location (optional)"], ["start", "Start month"], ["end", "End month"] ] as const).map(([key, label]) => <label key={key}>{label}<input type={key === "start" || key === "end" ? "month" : "text"} value={entry[key] === "Present" ? "" : entry[key]} disabled={key === "end" && entry.end === "Present"} maxLength={140} onChange={e => update(key, e.target.value)} /></label>)}
+          <label><input type="checkbox" checked={entry.end === "Present"} onChange={e => update("end", e.target.checked ? "Present" : "")} />Present</label>
+          <textarea id={`${field}-${index}`} {...fieldErrorProps(`${field}.${index}`, errors, undefined, field)} maxLength={4000} rows={4} value={entry.description} onChange={e => update("description", e.target.value)} />
+          <small>Start a line with - or &bull; for a bullet.</small>
+          <button type="button" onClick={() => onChange(values.filter((_, i) => i !== index))}>Remove</button>
+        </div>;
+      })}
+      <button type="button" className={styles.secondaryButton} disabled={values.length >= (field === "education" ? 10 : 15)} onClick={() => onChange([...values, structuredEntry("")])}>
         Add {title.toLowerCase()}
       </button>
       <FieldError field={field} errors={errors} />
@@ -724,6 +711,20 @@ function Field({
   );
 }
 
+type FieldIssue = { field: string; message: string };
+
+function matchesIssue(issue: FieldIssue, field: string) {
+  return issue.field === field || issue.field.startsWith(`${field}.`);
+}
+
+function fieldErrorProps(field: string, errors: FieldIssue[], hint?: string, group = field) {
+  const invalid = errors.some(issue => matchesIssue(issue, field) || issue.field === group);
+  return {
+    "aria-invalid": invalid || undefined,
+    "aria-describedby": [hint, invalid && `profile-error-${group}`].filter(Boolean).join(" ") || undefined,
+  };
+}
+
 function FieldError({
   field,
   errors,
@@ -731,12 +732,9 @@ function FieldError({
   field: string;
   errors: Array<{ field: string; message: string }>;
 }) {
-  const relevant = errors.filter((error) =>
-    error.field === field || error.field.startsWith(`${field}.`),
-  );
-  return relevant.map((error, index) => (
-    <span className={styles.fieldError} role="alert" key={`${error.field}-${index}`}>
-      {error.message}
-    </span>
-  ));
+  const relevant = errors.filter(issue => matchesIssue(issue, field));
+  if (!relevant.length) return null;
+  return <div id={`profile-error-${field}`} role="alert">
+    {relevant.map((error, index) => <span className={styles.fieldError} key={`${error.field}-${index}`}>{error.message}</span>)}
+  </div>;
 }

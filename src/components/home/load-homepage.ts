@@ -4,6 +4,7 @@ import type { Database } from "@/db/client";
 import { countPublishedTalent } from "@/db/queries/talent";
 import { publicCompanies } from "@/partners/service";
 import { listPublicProjects } from "@/projects/public-directory";
+import { storyPosts } from "@/updates/world-content";
 import { publicArticles } from "@/updates/service";
 
 async function loadSection<T>(
@@ -45,7 +46,7 @@ export async function loadHomepage(db: Database, deadlineMs = 5000, statementMs 
     section("projects", listPublicProjects, []),
     section("portfolios", countPublishedTalent, 0),
     section("partners", publicCompanies, []),
-    section("stories", connection => publicArticles(connection, "student_success", 6), []),
+    section("stories", async connection => storyPosts(await publicArticles(connection, "student_success")), []),
     section("updates", connection => publicArticles(connection, "updates", 4), []),
   ]);
   return { projects, portfolios, partners, homeStories, updates };

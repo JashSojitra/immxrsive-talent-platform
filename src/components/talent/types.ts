@@ -4,6 +4,7 @@ export interface FilterOption {
 }
 
 export interface FilterMetadata {
+  availabilityState?: FilterOption[];
   skills: FilterOption[];
   availability: FilterOption[];
   status: FilterOption[];
@@ -15,6 +16,7 @@ export interface TalentDirectoryItem {
   name: string;
   headline: string;
   status: "current" | "alumni";
+  availabilityState?: import("@/profile/availability").PublicAvailabilityState;
   skills: string[];
   availability?: Array<"internship" | "full-time" | "contract">;
   projectEvidenceCount: number;
@@ -23,11 +25,14 @@ export interface TalentDirectoryItem {
 export interface TalentDirectoryResponse {
   items: TalentDirectoryItem[];
   count: number;
+  page?: number;
 }
 
 export interface TalentFilters {
+  page?: number;
   q: string;
   skill: string[];
+  availabilityState?: string[];
   availability: string[];
   status: string[];
 }

@@ -20,6 +20,11 @@ export function EmbedTester({ url, projectId, disabled = false, idPrefix = "embe
   const [result, setResult] = useState<Result | null>(null); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false); const [loaded, setLoaded] = useState(false); const [tested, setTested] = useState("");
   const frame = useRef<HTMLIFrameElement>(null);
+  const testButton = useRef<HTMLButtonElement>(null);
+  function closePreview() {
+    setPreview(false);
+    requestAnimationFrame(() => testButton.current?.focus());
+  }
   async function test() {
     setBusy(true); setError(""); setResult(null); setPreview(false); setLoaded(false);
     try {
@@ -34,7 +39,7 @@ export function EmbedTester({ url, projectId, disabled = false, idPrefix = "embe
   return <section className={styles.card} aria-labelledby={`${idPrefix}-title`}>
     <h3 id={`${idPrefix}-title`}>Test embed</h3>
     <p>Check whether your live demo can be shown inside ImmXrsive before you publish. Nothing is saved.</p>
-    <div className={styles.actions}><button type="button" disabled={disabled || busy || !url.trim()} onClick={() => void test()}>{busy ? "Testing…" : "Test embed"}</button>
+    <div className={styles.actions}><button ref={testButton} type="button" disabled={disabled || busy || !url.trim()} onClick={() => void test()}>{busy ? "Testing…" : "Test embed"}</button>
       {url.trim() && /^https:\/\//i.test(url.trim()) ? <a href={url.trim()} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open in a new tab</a> : null}</div>
     <div role="status" aria-live="polite">
       {error ? <p>{error}</p> : null}
@@ -50,7 +55,7 @@ export function EmbedTester({ url, projectId, disabled = false, idPrefix = "embe
     </div>
     {preview && result && !stale ? <div>
       <iframe ref={frame} title="Embed test preview" src={tested} className={demo.frame} sandbox={DEMO_SANDBOX[result.tier]} allow={DEMO_ALLOW[result.tier]} allowFullScreen={result.tier === "trusted"} referrerPolicy="no-referrer" onLoad={() => setLoaded(true)} />
-      <div className={styles.actions}><button type="button" onClick={() => void requestFrameFullscreen(frame.current)}>Fullscreen preview</button><button type="button" onClick={() => setPreview(false)}>Close preview</button></div>
+      <div className={styles.actions}><button type="button" onClick={closePreview}>Close preview</button><button type="button" onClick={() => void requestFrameFullscreen(frame.current)}>Fullscreen preview</button></div>
     </div> : null}
   </section>;
 }

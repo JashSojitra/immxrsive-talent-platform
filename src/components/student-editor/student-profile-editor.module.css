@@ -141,6 +141,8 @@
 .field textarea:focus-visible,
 .linkRow input:focus-visible {
   border-color: var(--electric);
+  outline: 2px solid var(--electric);
+  outline-offset: 3px;
 }
 
 .hint {
@@ -666,3 +668,6 @@
 
 @media(max-width:600px) { .choiceGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } .choice span { height:100%; line-height:1.5; } }
 .presetChoice[data-preset="spatial"] .presetPreview { transform:none; border-top:3px solid var(--electric); }
+
+.entryRow label { display: grid; gap: 8px; }
+.entryRow input:not([type="checkbox"]) { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: inherit; font: inherit; }

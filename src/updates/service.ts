@@ -1,8 +1,9 @@
+import { publicPeople, resolveFeaturedPerson, saveArticleStudents, staffTaggedStudents, type PublicPerson } from "./people";
 import "server-only";
-import { and, desc, eq, getTableColumns, isNotNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNotNull, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
-import { articles, adminEvents, studentProfiles, mediaAssets, authUsers } from "@/db/schema";
+import { articles, articleStudents, adminEvents, studentProfiles, mediaAssets, authUsers } from "@/db/schema";
 import { fail, lockStaff } from "@/admin/service";
 import { approvedInstitutionalDomains } from "@/verification/config";
 import { normalizeInstitutionalEmail } from "@/verification/validation";
@@ -14,7 +15,7 @@ const { featuredPersonEmail: privateEmailColumn, ...staffArticleFields } = getTa
 const staffProjection = { ...staffArticleFields, hasFeaturedPersonEmail: sql<boolean>`${privateEmailColumn} IS NOT NULL` };
 
 export async function staffArticles(db: Database, actor: string) {
-  return db.transaction(async tx => { await lockStaff(tx, actor); return withoutPublicContacts(await tx.select(staffProjection).from(articles).orderBy(desc(articles.updatedAt))); });
+  return db.transaction(async tx => { await lockStaff(tx, actor); const rows = await tx.select(staffProjection).from(articles).orderBy(desc(articles.updatedAt)); return Promise.all(rows.map(async row => withoutPublicContacts({ ...row, taggedStudents: await staffTaggedStudents(tx, row.id) }))); });
 }
 export async function saveArticle(db: Database, actor: string, raw: unknown) {
   const c = z.object({ id: z.uuid().optional(), version: z.number().int().positive().optional(), action: z.enum(["draft", "in_review", "published", "archived", "request_approval"]), content: articleInput }).strict().parse(raw);
@@ -54,8 +55,11 @@ export async function saveArticle(db: Database, actor: string, raw: unknown) {
       if (issues.length) fail("PUBLICATION_VALIDATION", 422, issues.join(" "));
     }
     const now = new Date();
+    const person = offline ? await resolveFeaturedPerson(tx, { featuredPersonId: content.featuredPersonId, name: content.featuredPersonName, role: content.featuredPersonRole, mediaId: content.featuredPersonMediaId, email: content.featuredPersonEmail === undefined && !before?.featuredPersonEmail ? undefined : featuredPersonEmail }) : null;
+    const { taggedStudents, ...articleContent } = content;
     const values = {
-      ...content,
+      ...articleContent,
+      featuredPersonId: person?.id ?? (content.studentProfileId ? before?.featuredPersonId ?? null : null),
       featuredPersonEmail,
       consentRecordedBy: recordingConsent ? actor : preservedConsent ? before?.consentRecordedBy ?? null : null,
       consentRecordedAt: recordingConsent ? now : preservedConsent ? before?.consentRecordedAt ?? null : null,
@@ -68,13 +72,14 @@ export async function saveArticle(db: Database, actor: string, raw: unknown) {
     const [saved] = before
       ? await tx.update(articles).set(values).where(eq(articles.id, before.id)).returning(staffProjection)
       : await tx.insert(articles).values({ ...values, createdBy: actor }).returning(staffProjection);
-    const snapshot = { articleId: saved.id, previousStatus: before?.status ?? null, status: saved.status, version: saved.version };
+    await saveArticleStudents(tx, actor, saved.id, taggedStudents);
+    const snapshot = { taggedStudents: taggedStudents.length, articleId: saved.id, previousStatus: before?.status ?? null, status: saved.status, version: saved.version };
     await tx.insert(adminEvents).values({ actorUserId: actor, action: `article_${c.action}`, note: "", snapshot });
     if (recordingConsent) await tx.insert(adminEvents).values({
       actorUserId: actor, action: "consent_recorded_offline", note: "",
       snapshot: { articleId: saved.id, recordedAt: now.toISOString(), version: saved.version },
     });
-    return withoutPublicContacts(saved);
+    return withoutPublicContacts({ ...saved, taggedStudents: await staffTaggedStudents(tx, saved.id) });
   });
 }
 export async function studentStoriesForApproval(db: Database, actor: string) {
@@ -121,6 +126,7 @@ export async function publicArticles(db: Pick<Database, "select">, category?: st
     offlineName: articles.featuredPersonName,
     offlineRole: articles.featuredPersonRole,
     offlinePhoto: articles.featuredPersonMediaId,
+    personId: articles.featuredPersonId,
   }).from(articles)
     .leftJoin(studentProfiles, and(eq(studentProfiles.id, articles.studentProfileId), eq(studentProfiles.publicationStatus, "published")))
     .leftJoin(authUsers, eq(authUsers.id, studentProfiles.ownerUserId))
@@ -129,15 +135,23 @@ export async function publicArticles(db: Pick<Database, "select">, category?: st
         : category === "student_success" || category === "event" || category === "news" ? eq(articles.category, category) : undefined))
     .orderBy(desc(articles.publishedAt), desc(articles.id));
   const rows = await (limit ? query.limit(limit) : query);
-  return rows.map(({ profile, offline, offlineName, offlineRole, offlinePhoto, ...post }) => {
-    const student = post.category !== "student_success" ? null
-      : profile?.id && profile.name ? { ...profile, name: profile.name }
-      : offline ? { id: null, name: offlineName, headline: offlineRole, avatarMediaId: offlinePhoto }
+  const tags = rows.length ? await db.select({ articleId: articleStudents.articleId, profileId: studentProfiles.id, name: authUsers.name, headline: studentProfiles.headline, avatar: studentProfiles.avatarMediaId, personId: articleStudents.featuredPersonId, offlineName: articleStudents.name, offlineRole: articleStudents.role, offlinePhoto: articleStudents.mediaId }).from(articleStudents)
+    .leftJoin(studentProfiles, and(eq(studentProfiles.id, articleStudents.profileId), eq(studentProfiles.publicationStatus, "published")))
+    .leftJoin(authUsers, eq(authUsers.id, studentProfiles.ownerUserId)).where(inArray(articleStudents.articleId, rows.map(r => r.id))).orderBy(articleStudents.displayOrder) : [];
+  const people = await publicPeople(db, [...new Set([...rows.map(r => r.personId), ...tags.map(t => t.personId)].filter((id): id is string => Boolean(id)))]);
+  return rows.map(({ profile, offline, offlineName, offlineRole, offlinePhoto, personId, ...post }) => {
+    const student: PublicPerson | null = post.category !== "student_success" ? null
+      : profile?.id && profile.name ? { ...profile, id: profile.id, name: profile.name, headline: profile.headline ?? "" }
+      : offline ? personId && people.get(personId)?.id ? people.get(personId)! : { id: null, name: offlineName, headline: offlineRole, avatarMediaId: offlinePhoto, featuredPersonId: personId ?? post.id }
       : null;
-    return withoutPublicContacts({ ...post, student, studentProfileId: student?.id ?? null });
+    const taggedStudents = tags.filter(t => t.articleId === post.id).flatMap(t => t.profileId && t.name
+      ? [{ id: t.profileId, name: t.name, headline: t.headline!, avatarMediaId: t.avatar } as PublicPerson]
+      : t.personId && people.has(t.personId) ? [people.get(t.personId)!.id ? people.get(t.personId)! : { id: null, name: t.offlineName, headline: t.offlineRole, avatarMediaId: t.offlinePhoto, featuredPersonId: t.personId }] : []);
+    return withoutPublicContacts({ ...post, student, studentProfileId: student?.id ?? null, taggedStudents });
   });
 }
-export type PublicArticle = Awaited<ReturnType<typeof publicArticles>>[number];
+export type PublicArticle = Omit<Awaited<ReturnType<typeof publicArticles>>[number], "taggedStudents"> & { taggedStudents?: PublicPerson[] };
+
 export async function publicArticle(db: Database, slug: string) {
   const rows = await publicArticles(db, undefined, 1, slug);
   return rows[0] ?? null;

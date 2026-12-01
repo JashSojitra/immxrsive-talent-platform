@@ -23,12 +23,13 @@ export function PlaceContent({ place, headingId, headingLevel = 2 }: { place: Pl
       {place.stories && (
         <ul className={styles.cardGrid} aria-label="Student stories">
           {place.stories.map((story, index) => story.kind === "student" ? (
-            <li key={story.name} className={styles.storyCard}>
+            <li key={story.href ?? `${story.name}-${index}`} className={styles.storyCard}>
               <div className={styles.avatar} aria-hidden="true">{story.photo ? <Image src={story.photo} alt="" width={64} height={64} /> : story.initials}</div>
               <div>
                 <p className={styles.cardName}>{story.name}</p>
                 <p className={styles.cardMeta}>{story.role}</p>
                 {story.profileHref && <Link className={styles.cardLink} href={story.profileHref}>View student portfolio</Link>}
+                {story.highlights?.length ? <details><summary>Open highlights</summary><ul>{story.highlights.map(h => <li key={h.href}><small>{h.category === "news" ? "News" : h.category === "event" ? "Event" : "Student highlight"}</small> <Link href={h.href}>{h.title}</Link>{h.date && <time dateTime={h.date}> {new Date(h.date).toLocaleDateString("en-CA", { timeZone: "America/Toronto" })}</time>}<p>{h.excerpt}</p></li>)}</ul></details> : null}
                 {story.href && <a className={styles.cardLink} href={story.href} rel="noopener noreferrer">Read the full story<span aria-hidden="true"> ↗</span></a>}
               </div>
             </li>

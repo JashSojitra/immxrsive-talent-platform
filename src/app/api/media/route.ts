@@ -1,3 +1,4 @@
+import { recordApiFailure, reportApiResponse } from "@/lib/diagnostics";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requireAuthenticatedRequestUser } from "@/auth/server";
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
       return media;
     });
     return Response.json(result, { status: 201, headers: privateHeaders });
-  } catch (e) { const r = errorResponse(e); Object.entries(privateHeaders).forEach(([k,v]) => r.headers.set(k,v)); return r; }
+  } catch (e) { const r = errorResponse(e); if (r.status >= 500) await recordApiFailure("/api/media", e); Object.entries(privateHeaders).forEach(([k,v]) => r.headers.set(k,v)); return r; }
 }
 export async function PATCH(request: Request) {
   try {
@@ -74,5 +75,5 @@ export async function PATCH(request: Request) {
       await tx.update(studentProfiles).set({ avatarMediaId: mediaId, updatedAt: new Date() }).where(eq(studentProfiles.id, profile.id));
     });
     return Response.json({ saved: true }, { headers: privateHeaders });
-  } catch (e) { return errorResponse(e); }
+  } catch (e) { return reportApiResponse("/api/media", e, errorResponse(e)); }
 }

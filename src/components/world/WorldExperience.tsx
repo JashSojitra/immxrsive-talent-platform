@@ -30,7 +30,12 @@ const emptyVolumes = padStoryVolumes([]);
 const emptyPapers: NewsPaper[] = [];
 export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }: { volumes?: StoryVolume[]; papers?: NewsPaper[] }) {
   const router = useRouter();
-  const places = staticPlaces.map(place => place.id === "stories" ? { ...place, stories: volumes.map(v => v.href ? { kind: "student" as const, name: v.name, role: v.role, initials: v.name.split(" ").map(w => w[0]).slice(0, 2).join(""), photo: v.photoUrl ?? undefined, preview: v.excerpt, href: v.href, profileHref: v.profileHref ?? undefined } : { kind: "coming-soon" as const }) } : place.id === "newsstand" ? { ...place, papers } : place);
+  const [storyVolumes, setStoryVolumes] = useState(volumes);
+  const openStory = useCallback((href: string) => {
+    const safe = safeStoryMessage(window.location.origin, window.location.origin, { type: "immxrsive:open-story", href });
+    if (safe) router.push(safe);
+  }, [router]);
+  const places = staticPlaces.map(place => place.id === "stories" ? { ...place, stories: storyVolumes.map(v => v.href ? { kind: "student" as const, name: v.name, role: v.role, initials: v.name.split(" ").map(w => w[0]).slice(0, 2).join(""), photo: v.photoUrl ?? undefined, preview: v.excerpt, highlights: v.highlights, href: v.href, profileHref: v.profileHref ?? undefined } : { kind: "coming-soon" as const }) } : place.id === "newsstand" ? { ...place, papers } : place);
   const labelEls = useRef(new Map<PlaceId, HTMLElement>());
   const worldElRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -129,12 +134,16 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
       try {
         setKiosk(params.has("kiosk"));
         setCoarse(window.matchMedia("(pointer: coarse)").matches);
+        const currentVolumes = await fetch("/api/world/stories", { signal: AbortSignal.timeout(5000) }).then(r => r.ok ? r.json() as Promise<StoryVolume[]> : volumes).catch(() => volumes);
+        if (disposed) return;
+        setStoryVolumes(currentVolumes);
         await document.fonts?.ready;
         if (disposed) return;
         if (params.has("list") || !hasWebGL()) { setPhase("fallback"); return; }
         const { createWorld } = await import("./engine/world");
         if (disposed || !canvasRef.current) return;
-        handle = createWorld(canvasRef.current, { reducedMotion: reduce.matches, fixedQuality: params.has("hq"), papers }, {
+        handle = createWorld(canvasRef.current, { reducedMotion: reduce.matches, fixedQuality: params.has("hq"), papers, volumes: currentVolumes }, {
+          onStory: openStory,
           onNear: id => {
             setNear(id);
             if (id) setAnnouncement(`${placeById(id).name} is nearby. Press E or Enter to go inside.`);
@@ -175,7 +184,7 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
       handle?.dispose();
       worldRef.current = null;
     };
-  }, [noteInput, openPanel, papers]);
+  }, [noteInput, openPanel, openStory, papers, volumes]);
 
   /* The world fills the viewport below the site header. The header is sticky with a portal bar
      that scrolls away, so measure its real height instead of hard-coding it. */
@@ -331,6 +340,7 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers }
                 </button>
               </li>
             ))}
+            {storyVolumes.filter(v => v.href).slice(0, 2).map((story, index) => <li key={story.href}><Link href={story.href!} onClick={e => { e.preventDefault(); noteInput(); openStory(story.href!); }}>Stories House frame {index + 1}: {story.name}</Link></li>)}
           </ul>
         </nav>
       )}
