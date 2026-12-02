@@ -22,8 +22,9 @@ test("the shelf shows only real student content and explicit placeholders", () =
   expect(shelf).not.toContain('"title": "Jash Sojitra"');
   expect(shelf).toContain('fetch("/api/world/stories"');
   expect(shelf).toContain('type: "immxrsive:open-story"');
-  expect(shelf).toContain('id="read-full-story"');
-  expect(shelf).toContain("await loadPublishedStories()");
+  expect(shelf).toContain('link.target = "_top"');
+  expect(shelf).toContain("const storiesPromise = loadPublishedStories()");
+  expect(shelf).toContain("await storiesPromise");
   expect(shelf.match(/"title": "Coming Soon"/g)).toHaveLength(7);
   expect(shelf).toContain('const COVER_ATLAS_DATA = "";');
   expect(existsSync(new URL("../../public/world/students/jash-sojitra.jpg", import.meta.url))).toBe(true);
