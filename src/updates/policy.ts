@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { redactPublicContact } from "@/lib/public-contact";
 
+export const staffEmailConsentSource = "Staff — email";
+export const confirmStaffConsent = "Confirm “Consent handled by staff via email” before publishing.";
+
 export const categories = ["student_success", "event", "news"] as const;
 export const statuses = ["draft", "in_review", "published", "archived"] as const;
 export const categoryLabel = { student_success: "Student stories", event: "Events", news: "News" };
@@ -9,7 +12,7 @@ export function articleSlug(title: string) {
 }
 export const taggedStudentInput = z.union([
   z.object({ profileId: z.uuid(), name: z.string().max(120).optional() }).strict(),
-  z.object({ featuredPersonId: z.uuid().nullable().default(null), name: z.string().trim().min(1).max(120), role: z.string().trim().max(140).default(""), mediaId: z.uuid().nullable().default(null), email: z.email().nullable().optional(), consentSource: z.string().trim().min(1).max(300).refine(v => Boolean(redactPublicContact(v).trim()), "Record the consent source.") }).strict(),
+  z.object({ featuredPersonId: z.uuid().nullable().default(null), name: z.string().trim().min(1).max(120), role: z.string().trim().max(140).default(""), mediaId: z.uuid().nullable().default(null), email: z.email().nullable().optional(), consentSource: z.string().trim().max(300).default("") }).strict(),
 ]);
 export type TaggedStudentInput = z.infer<typeof taggedStudentInput>;
 export const articleInput = z.object({
@@ -30,7 +33,6 @@ export const articleInput = z.object({
   if (v.coverMediaId && !v.coverAlt) ctx.addIssue({ code: "custom", path: ["coverAlt"], message: "Describe the cover image." });
   if (v.category === "student_success" && !v.studentProfileId) {
     if (!redactPublicContact(v.featuredPersonName).trim()) ctx.addIssue({ code: "custom", path: ["featuredPersonName"], message: "Enter the student's name." });
-    if (!redactPublicContact(v.consentSource).trim()) ctx.addIssue({ code: "custom", path: ["consentSource"], message: "Record the source of the student's consent." });
   }
 });
 export type ArticleInput = z.infer<typeof articleInput>;

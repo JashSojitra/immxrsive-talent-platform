@@ -11,5 +11,18 @@ export async function articleMutation(request: Request, student = false) {
     const body = await readBody(request, applicationOrigin);
     const result = await (student ? respondToStory : saveArticle)(getRuntimeDatabase(), actor.id, body);
     return Response.json(result, { headers: privateHeaders });
-  } catch (e) { const response = errorResponse(e); if (response.status >= 500) await recordApiFailure(student ? "/api/student/stories" : "/api/admin/articles", e); Object.entries(privateHeaders).forEach(([k, v]) => response.headers.set(k, v)); return response; }
+  } catch (error) {
+    const response = errorResponse(error);
+    if (response.status >= 500) {
+      const cause = error instanceof Error ? error.cause : undefined;
+      if (!student && cause && typeof cause === "object" && "code" in cause &&
+          cause.code === "23505" && "constraint_name" in cause && cause.constraint_name === "articles_slug_unique") {
+        return Response.json({ error: { message: "This slug is already in use. Choose a different slug and try again." } }, { status: 409, headers: privateHeaders });
+      }
+      await recordApiFailure(student ? "/api/student/stories" : "/api/admin/articles", error);
+      if (!student) return Response.json({ error: { message: "The post could not be saved. Your edits are still here. Try again." } }, { status: 500, headers: privateHeaders });
+    }
+    Object.entries(privateHeaders).forEach(([key, value]) => response.headers.set(key, value));
+    return response;
+  }
 }

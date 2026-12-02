@@ -41,12 +41,18 @@ test("official playable fixture interacts inside an isolated frame while fallbac
     await expect(page.getByRole("status").filter({hasText:"Demo is live"})).toBeVisible();
     const region = page.getByRole("region", { name: "R3 Demo and Fallback QA playable demo" });
     await region.focus();
+    // Interacting inside the frame can nudge the page; start from the same centred position the Play button scrolls to.
+    await region.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await page.clock.fastForward(10_000);
     const prompt = page.getByRole("complementary", { name: "Industry collaboration" });
     await expect(prompt).toBeVisible();
     await expect(region).toBeFocused();
-    const [playerBounds, promptBounds] = await Promise.all([iframe.boundingBox(), prompt.boundingBox()]);
-    expect(playerBounds!.y + playerBounds!.height).toBeLessThanOrEqual(promptBounds!.y);
+    // The prompt sits bottom centre, or top centre when the bottom would cover the player; it never overlaps it.
+    // Placement re-renders after scroll events, so poll until it settles.
+    await expect.poll(async () => {
+      const [playerBounds, promptBounds] = await Promise.all([iframe.boundingBox(), prompt.boundingBox()]);
+      return promptBounds!.y + promptBounds!.height <= playerBounds!.y || playerBounds!.y + playerBounds!.height <= promptBounds!.y;
+    }).toBe(true);
     await page.keyboard.press("Escape");
     await expect(prompt).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Propose a collaboration", exact: true })).toBeVisible();

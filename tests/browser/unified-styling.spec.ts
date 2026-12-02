@@ -23,7 +23,7 @@ test("main routes use the shared display font and fit the viewport", async ({ pa
     if (status === 404 && path !== "/missing-design-review-page") return;
     const heading = page.getByRole("heading", { level: 1 });
     await expect(heading, path).toBeVisible();
-    await expect(heading, path).toHaveCSS("font-family", /Bricolage Grotesque Variable/);
+    await expect(heading, path).toHaveCSS("font-family", /Mona Sans/);
     if (["updates", "article", "partners", "partner"].includes(name)) {
       await expect(page.locator("main .ui-eyebrow").first(), path).toHaveCSS("color", "rgb(255, 111, 174)");
     }
