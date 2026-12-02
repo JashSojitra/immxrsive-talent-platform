@@ -31,18 +31,22 @@ export async function resolveFeaturedPerson(tx: Tx, input: { featuredPersonId?: 
   }
   const [saved] = await tx.insert(featuredPeople).values({ ...values, identityKey: key }).returning(); return saved;
 }
-export async function saveArticleStudents(tx: Tx, actor: string, articleId: string, tags: TaggedStudentInput[]) {
+export async function saveArticleStudents(tx: Tx, actor: string, articleId: string, tags: TaggedStudentInput[], consentSource: string) {
   await tx.delete(articleStudents).where(eq(articleStudents.articleId, articleId));
   const seen = new Set<string>();
   for (const [displayOrder, tag] of tags.entries()) {
     let profileId: string | null = null; let featuredPersonId: string | null = null;
+    let name = "";
     if ("profileId" in tag) {
-      const [profile] = await tx.select({ id: studentProfiles.id }).from(studentProfiles).where(eq(studentProfiles.id, tag.profileId));
-      if (!profile) fail("PROFILE_NOT_FOUND", 422); profileId = profile.id;
+      const [profile] = await tx.select({ id: studentProfiles.id, name: authUsers.name }).from(studentProfiles)
+        .innerJoin(authUsers, eq(authUsers.id, studentProfiles.ownerUserId)).where(eq(studentProfiles.id, tag.profileId));
+      if (!profile) fail("PROFILE_NOT_FOUND", 422, "Choose an existing student profile.");
+      profileId = profile.id;
+      if (consentSource) name = withoutPublicContacts(profile.name).trim();
     } else featuredPersonId = (await resolveFeaturedPerson(tx, { ...tag, email: tag.email })).id;
     const key = profileId ?? featuredPersonId!;
     if (seen.has(key)) continue; seen.add(key);
-    await tx.insert(articleStudents).values({ articleId, profileId, featuredPersonId, displayOrder, recordedBy: actor, ...("profileId" in tag ? {} : { name: withoutPublicContacts(tag.name), role: withoutPublicContacts(tag.role), mediaId: tag.mediaId }), consentSource: "consentSource" in tag ? withoutPublicContacts(tag.consentSource) : "" });
+    await tx.insert(articleStudents).values({ articleId, profileId, featuredPersonId, displayOrder, recordedBy: actor, name, ...("profileId" in tag ? {} : { name: withoutPublicContacts(tag.name), role: withoutPublicContacts(tag.role), mediaId: tag.mediaId }), consentSource });
   }
 }
 export async function staffTaggedStudents(db: Pick<Database, "select">, articleId: string): Promise<TaggedStudentInput[]> {
