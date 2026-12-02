@@ -122,7 +122,10 @@ export async function publicArticles(db: Pick<Database, "select">, category?: st
   const query = db.select({
     ...publicFields,
     profile: { id: studentProfiles.id, name: authUsers.name, headline: studentProfiles.headline, avatarMediaId: studentProfiles.avatarMediaId },
-    offline: hasOfflineConsent,
+    offline: and(hasOfflineConsent, sql`NOT EXISTS (
+      SELECT 1 FROM ${studentProfiles} AS subject WHERE subject.id = ${articles.studentProfileId}
+        AND subject.retired_at IS NOT NULL AND NOT subject.retired_with_public_credit
+    )`)!,
     offlineName: articles.featuredPersonName,
     offlineRole: articles.featuredPersonRole,
     offlinePhoto: articles.featuredPersonMediaId,
@@ -140,13 +143,17 @@ export async function publicArticles(db: Pick<Database, "select">, category?: st
     .leftJoin(authUsers, eq(authUsers.id, studentProfiles.ownerUserId)).where(inArray(articleStudents.articleId, rows.map(r => r.id))).orderBy(articleStudents.displayOrder) : [];
   const people = await publicPeople(db, [...new Set([...rows.map(r => r.personId), ...tags.map(t => t.personId)].filter((id): id is string => Boolean(id)))]);
   return rows.map(({ profile, offline, offlineName, offlineRole, offlinePhoto, personId, ...post }) => {
+    const person = personId ? people.get(personId) : undefined;
     const student: PublicPerson | null = post.category !== "student_success" ? null
       : profile?.id && profile.name ? { ...profile, id: profile.id, name: profile.name, headline: profile.headline ?? "" }
-      : offline ? personId && people.get(personId)?.id ? people.get(personId)! : { id: null, name: offlineName, headline: offlineRole, avatarMediaId: offlinePhoto, featuredPersonId: personId ?? post.id }
+      : offline && person !== null ? person?.id ? person : { id: null, name: offlineName, headline: offlineRole, avatarMediaId: offlinePhoto, featuredPersonId: personId ?? post.id }
       : null;
-    const taggedStudents = tags.filter(t => t.articleId === post.id).flatMap(t => t.profileId && t.name
-      ? [{ id: t.profileId, name: t.name, headline: t.headline!, avatarMediaId: t.avatar } as PublicPerson]
-      : t.personId && people.has(t.personId) ? [people.get(t.personId)!.id ? people.get(t.personId)! : { id: null, name: t.offlineName, headline: t.offlineRole, avatarMediaId: t.offlinePhoto, featuredPersonId: t.personId }] : []);
+    const taggedStudents = tags.filter(t => t.articleId === post.id).flatMap(t => {
+      if (t.profileId && t.name) return [{ id: t.profileId, name: t.name, headline: t.headline!, avatarMediaId: t.avatar } as PublicPerson];
+      const person = t.personId ? people.get(t.personId) : null;
+      if (!person) return [];
+      return [person.id ? person : { id: null, name: t.offlineName, headline: t.offlineRole, avatarMediaId: t.offlinePhoto, featuredPersonId: person.featuredPersonId }];
+    });
     return withoutPublicContacts({ ...post, student, studentProfileId: student?.id ?? null, taggedStudents });
   });
 }
