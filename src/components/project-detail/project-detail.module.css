@@ -22,7 +22,7 @@
 .technologySection,.contributorSection,.assetsSection { display: grid; padding: 48px 0; grid-template-columns: minmax(200px,.6fr) minmax(0,1.4fr); gap: 32px; border-top: 1px solid var(--line); }
 .chapter { margin: 0 0 18px; color: var(--signal); font-size: .75rem; letter-spacing: .08em; }
 .sectionHeading h2,.inquirySection h2 { margin: 0; font-size: clamp(1.8rem,3.5vw,3.2rem); font-weight: 450; line-height: 1.1; letter-spacing: -.045em; }
-.sectionHeading h2 em,.inquirySection h2 em { font-family: "Instrument Serif",Georgia,serif; color: var(--signal); font-weight: 400; }
+.sectionHeading h2 em,.inquirySection h2 em { font-family: var(--font-accent); color: var(--signal); font-weight: 400; }
 .sectionBody > p,.sectionLead { max-width: 720px; color: var(--muted); margin: 0; line-height: 1.7; font-size: .9rem; }
 .technologyList { display: flex; flex-wrap: wrap; list-style: none; gap: 8px; margin: 24px 0 0; padding: 0; }
 .technologyList li { padding: 10px 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }

@@ -1,5 +1,5 @@
 .kinetic { display: inline; white-space: nowrap; }
-/* --k: 0 at rest, 1 under the pointer. Bricolage Grotesque Variable: wdth 75–100, wght 200–800. */
+/* --k: 0 at rest, 1 under the pointer. Mona Sans: wdth 75–125, wght 200–900. */
 .glyph {
   display: inline-block;
   font-stretch: calc(var(--rest-stretch, 84%) + var(--k, 0) * (100% - var(--rest-stretch, 84%)));

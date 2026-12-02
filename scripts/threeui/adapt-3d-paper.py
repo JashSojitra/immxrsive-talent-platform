@@ -32,8 +32,8 @@ def adapt(bundle):
     out = replace(out, "<title>3D Paper</title>", "<title>The XR Times | ImmXrsive</title>")
     out = replace_between(out, '<link rel="icon"', "<style>", "")
     out = replace(out, 'font-family:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;',
-                  'font-family:system-ui,sans-serif;')
-    out = replace(out, 'font-family:"Inter Tight",sans-serif;', 'font-family:Georgia,serif;')
+                  'font-family:"Mona Sans",Arial,sans-serif;')
+    out = replace(out, 'font-family:"Inter Tight",sans-serif;', 'font-family:"Mona Sans",Arial,sans-serif;')
     out = replace(out, "</style>", """
 [hidden]{display:none!important}
 #bg,#dof,#gl,#grain,#grain2,#vig,#hint{visibility:hidden}
@@ -47,16 +47,16 @@ html:has(body:not(.scene-ready)),body:not(.scene-ready){touch-action:auto}
   color:#241c25;box-shadow:0 22px 70px #0008;overflow-wrap:anywhere}
 .scene-ready #reader{position:absolute;width:1px;height:1px;overflow:hidden;
   padding:0;clip-path:inset(50%);pointer-events:none}
-.masthead{font:bold clamp(1.8rem,7vw,3.2rem)/1 Georgia,serif;
+.masthead{font:bold clamp(1.8rem,7vw,3.2rem)/1 "Mona Sans",Arial,sans-serif;
   border-bottom:4px solid #e31c79;padding-bottom:.26em}
 .edition{display:flex;align-items:center;gap:12px;margin:14px 0 20px}
 #category{background:#241c25;color:#ffb0d0;padding:4px 8px;font-size:.82rem;font-weight:700}
-#headline{font:bold clamp(1.65rem,5vw,2.7rem)/1.04 Georgia,serif}
+#headline{font:bold clamp(1.65rem,5vw,2.7rem)/1.04 "Mona Sans",Arial,sans-serif}
 #excerpt{margin-top:16px;line-height:1.55}
 #actions{position:fixed;z-index:7;bottom:max(18px,env(safe-area-inset-bottom));
   left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 12px;
   pointer-events:none}
-#actions button{pointer-events:auto;font:600 .9rem system-ui;color:#f4f0e8;
+#actions button{pointer-events:auto;font:600 .9rem "Mona Sans",Arial,sans-serif;color:#f4f0e8;
   background:#201520;border:1px solid #ff6fae80;border-radius:999px;padding:10px 16px;
   min-height:44px;cursor:pointer}
 #actions button:hover{border-color:#ff6fae;background:#3c1b31}
@@ -177,9 +177,9 @@ const renderer = new T.WebGLRenderer({canvas, context:gl, ...attributes});
     def hashes(tag):
         return " ".join("'sha256-" + base64.b64encode(hashlib.sha256(block.encode()).digest()).decode() + "'"
                         for block in re.findall(rf"<{tag}>(.*?)</{tag}>", out, re.S))
-    policy = (f"default-src 'none'; script-src {hashes('script')}; style-src {hashes('style')}; "
+    policy = (f"default-src 'none'; script-src {hashes('script')}; style-src 'self' {hashes('style')}; font-src 'self'; "
               "img-src data:; base-uri 'none'; form-action 'none'")
-    out = replace(out, "<head>\n", f'<head>\n<meta http-equiv="Content-Security-Policy" content="{policy}">\n')
+    out = replace(out, "<head>\n", f'<head>\n<meta http-equiv="Content-Security-Policy" content="{policy}">\n<link rel="stylesheet" href="./fonts.css">\n')
     return replace(out, "<!doctype html>\n", f"""<!doctype html>
 <!-- ThreeUI 3D Paper, Original, source SHA-256 {SOURCE_SHA}.
      Owner-confirmed free to use. Bundled three.js r149 retains its MIT notice. -->

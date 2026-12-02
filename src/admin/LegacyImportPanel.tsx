@@ -1,5 +1,6 @@
 "use client";
 
+import admin from "./admin.module.css";
 import { useState } from "react";
 import type { LegacyImportReport } from "@/fixtures/legacy-import";
 import styles from "@/components/project-editor/project-editor.module.css";
@@ -67,16 +68,18 @@ export function LegacyImportPanel() {
     {report && <section aria-label="Legacy import report" aria-live="polite">
       <h2>{report.dryRun ? "Dry-run report" : "Import report"}</h2>
       <p>Conflict counts identify records with a review finding, including records eligible for import.</p>
-      <table>
-        <thead><tr><th scope="col">Records</th><th scope="col">Source</th><th scope="col">Created</th><th scope="col">Updated</th><th scope="col">Skipped</th><th scope="col">Conflicts</th></tr></thead>
-        <tbody>{(["students", "projects", "companies", "collaborations"] as const).map(entity => {
-          const count = report.counts[entity];
-          return <tr key={entity}>
-            <th scope="row">{entity}</th><td>{report.validation.source_counts[entity]}</td>
-            <td>{count.created}</td><td>{count.updated}</td><td>{count.skipped}</td><td>{count.conflict}</td>
-          </tr>;
-        })}</tbody>
-      </table>
+      <div className={admin.scroll} tabIndex={0} role="region" aria-label="Legacy import counts">
+        <table>
+          <thead><tr><th scope="col">Records</th><th scope="col">Source</th><th scope="col">Created</th><th scope="col">Updated</th><th scope="col">Skipped</th><th scope="col">Conflicts</th></tr></thead>
+          <tbody>{(["students", "projects", "companies", "collaborations"] as const).map(entity => {
+            const count = report.counts[entity];
+            return <tr key={entity}>
+              <th scope="row">{entity}</th><td>{report.validation.source_counts[entity]}</td>
+              <td>{count.created}</td><td>{count.updated}</td><td>{count.skipped}</td><td>{count.conflict}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </div>
       <h3>Validation findings</h3>
       <ul>
         {report.validation.duplicate_student_candidates.map(row => <li key={row.legacy_id}>

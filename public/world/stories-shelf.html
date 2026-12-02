@@ -17,12 +17,7 @@
     content="The ImmXrsive Stories House: a shelf of student volumes from Algoma University's NCoE ImmXrsive."
   >
   <title>Stories House — ImmXrsive</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap"
-    rel="stylesheet"
-  >
+  <link rel="stylesheet" href="./fonts.css">
   <style>
     :root {
       color-scheme: dark;
@@ -35,8 +30,8 @@
       --walnut-deep: #1c0e0a;
       --rule: rgba(244, 238, 230, 0.24);
       --accent: #e31c79;
-      --serif: "Iowan Old Style", "Baskerville", "Times New Roman", serif;
-      --mono: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      --sans: "Mona Sans", Arial, sans-serif;
+      --mono: "Martian Mono", ui-monospace, monospace;
       --ease-out: cubic-bezier(0.2, 0.72, 0.24, 1);
     }
 
@@ -55,7 +50,7 @@
     }
 
     body {
-      font-family: var(--serif);
+      font-family: var(--sans);
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
     }
@@ -1253,7 +1248,7 @@
     }
 
     .editorial-identity strong {
-      font-family: var(--serif);
+      font-family: var(--sans);
       font-size: clamp(1.2rem, 1.8vw, 1.7rem);
       font-weight: 400;
       letter-spacing: -0.03em;
@@ -1299,7 +1294,7 @@
     .detail-title,
     .fallback__header h2,
     .fallback-book strong {
-      font-family: var(--serif);
+      font-family: var(--sans);
     }
 
     .selection__title {
@@ -1414,7 +1409,7 @@
     .detail-deck {
       max-width: 38em;
       margin-top: 24px;
-      font-family: var(--serif);
+      font-family: var(--sans);
       font-size: clamp(1.05rem, 1.35vw, 1.3rem);
       line-height: 1.5;
     }
@@ -1516,7 +1511,7 @@
 
     .page-status strong {
       overflow: hidden;
-      font-family: var(--serif);
+      font-family: var(--sans);
       font-size: 0.92rem;
       font-weight: 400;
       line-height: 1.2;
@@ -2638,7 +2633,7 @@
       ctx.strokeStyle = book.foil;
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
-      ctx.font = '500 15px Inter, "Helvetica Neue", Arial, sans-serif';
+      ctx.font = '500 15px "Martian Mono", monospace';
       ctx.letterSpacing = "2.8px";
       ctx.fillText(`IMMXRSIVE STORIES  /  ${pad(BOOKS.indexOf(book) + 1)}`, 58, 70);
       ctx.globalAlpha = 0.7;
@@ -2649,10 +2644,10 @@
       ctx.stroke();
       ctx.globalAlpha = 1;
       const printedTitleSize = book.title.length > 10 ? 64 : 78;
-      ctx.font = `400 ${printedTitleSize}px "Iowan Old Style", Baskerville, Georgia, serif`;
+      ctx.font = `400 ${printedTitleSize}px "Mona Sans", Arial, sans-serif`;
       ctx.letterSpacing = "0px";
       ctx.fillText(book.title, 58, 1020);
-      ctx.font = '500 14px Inter, "Helvetica Neue", Arial, sans-serif';
+      ctx.font = '500 14px "Martian Mono", monospace';
       ctx.letterSpacing = "2.4px";
       ctx.fillText(book.discipline.toUpperCase(), 60, 1066);
 
@@ -2673,7 +2668,7 @@
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
 
-      ctx.font = '500 15px Inter, "Helvetica Neue", Arial, sans-serif';
+      ctx.font = '500 15px "Martian Mono", monospace';
       ctx.letterSpacing = "2.8px";
       ctx.fillText(`IMMXRSIVE STORIES  /  ${pad(index)}`, 58, 70);
       ctx.globalAlpha = 0.7;
@@ -2685,9 +2680,9 @@
       ctx.globalAlpha = 1;
 
       const titleSize = book.title.length > 10 ? 64 : 78;
-      ctx.font = `400 ${titleSize}px "Iowan Old Style", Baskerville, Georgia, serif`;
+      ctx.font = `400 ${titleSize}px "Mona Sans", Arial, sans-serif`;
       ctx.fillText(book.title, 58, 1020);
-      ctx.font = '500 14px Inter, "Helvetica Neue", Arial, sans-serif';
+      ctx.font = '500 14px "Martian Mono", monospace';
       ctx.letterSpacing = "2.4px";
       ctx.fillText(book.discipline.toUpperCase(), 60, 1066);
 
@@ -2879,7 +2874,7 @@
         ctx.fillStyle = `rgba(${red},${green},${blue},0.2)`;
         ctx.textAlign = "left";
         ctx.textBaseline = "alphabetic";
-        ctx.font = '500 15px Inter, "Helvetica Neue", Arial, sans-serif';
+        ctx.font = '500 15px "Martian Mono", monospace';
         ctx.letterSpacing = "2px";
         ctx.fillText(book.title.toUpperCase(), 84, 98);
         ctx.fillRect(84, 121, 190, 2);
@@ -2898,7 +2893,7 @@
         }
 
         ctx.globalAlpha = 0.32;
-        ctx.font = '400 17px "Iowan Old Style", Baskerville, Georgia, serif';
+        ctx.font = '400 17px "Mona Sans", Arial, sans-serif';
         ctx.fillText(book.roman, paperCanvas.width - 104, paperCanvas.height - 72);
         ctx.globalAlpha = 1;
       }
@@ -2989,7 +2984,7 @@
         ctx.textBaseline = "alphabetic";
 
         ctx.globalAlpha = 0.58;
-        ctx.font = '500 10px Inter, "Helvetica Neue", Arial, sans-serif';
+        ctx.font = '500 10px "Martian Mono", monospace';
         ctx.letterSpacing = "1.8px";
         ctx.fillText(`IMMXRSIVE STORIES  /  ${book.roman}`, 48, 48);
         ctx.textAlign = "right";
@@ -2999,25 +2994,25 @@
         ctx.globalAlpha = 1;
 
         if (pageIndex === 0) {
-          ctx.font = '500 12px Inter, "Helvetica Neue", Arial, sans-serif';
+          ctx.font = '500 12px "Martian Mono", monospace';
           ctx.letterSpacing = "2.3px";
           ctx.fillText(book.discipline.toUpperCase(), 54, 174);
-          ctx.font = `400 ${book.title.length > 10 ? 48 : 58}px "Iowan Old Style", Baskerville, Georgia, serif`;
+          ctx.font = `400 ${book.title.length > 10 ? 48 : 58}px "Mona Sans", Arial, sans-serif`;
           ctx.letterSpacing = "0px";
           drawWrappedCanvasText(ctx, book.title, 52, 246, 18, 58, 2);
           ctx.globalAlpha = 0.55;
-          ctx.font = '400 22px "Iowan Old Style", Baskerville, Georgia, serif';
+          ctx.font = '400 22px "Mona Sans", Arial, sans-serif';
           drawWrappedCanvasText(ctx, book.note, 54, 462, 36, 30, 4);
         } else if (pageIndex === 1 || pageIndex === 3) {
           const chapterIndex = pageIndex === 1 ? 0 : 1;
-          ctx.font = '500 11px Inter, "Helvetica Neue", Arial, sans-serif';
+          ctx.font = '500 11px "Martian Mono", monospace';
           ctx.letterSpacing = "2px";
           ctx.fillText(`CHAPTER ${pad(chapterIndex + 1)}`, 54, 166);
-          ctx.font = '400 49px "Iowan Old Style", Baskerville, Georgia, serif';
+          ctx.font = '400 49px "Mona Sans", Arial, sans-serif';
           ctx.letterSpacing = "0px";
           drawWrappedCanvasText(ctx, book.chapters[chapterIndex], 52, 244, 18, 54, 3);
           ctx.globalAlpha = 0.52;
-          ctx.font = '400 20px "Iowan Old Style", Baskerville, Georgia, serif';
+          ctx.font = '400 20px "Mona Sans", Arial, sans-serif';
           drawWrappedCanvasText(
             ctx,
             chapterIndex === 0 ? book.note : book.deck,
@@ -3028,7 +3023,7 @@
             6
           );
         } else if (pageIndex === 2) {
-          ctx.font = '500 11px Inter, "Helvetica Neue", Arial, sans-serif';
+          ctx.font = '500 11px "Martian Mono", monospace';
           ctx.letterSpacing = "2px";
           ctx.fillText("PLATE 01  /  SYSTEM MOTIF", 54, 146);
           ctx.save();
@@ -3036,10 +3031,10 @@
           drawMotif(ctx, { ...book, foil: ink }, logicalWidth, logicalHeight * 0.92);
           ctx.restore();
           ctx.globalAlpha = 0.48;
-          ctx.font = '400 17px "Iowan Old Style", Baskerville, Georgia, serif';
+          ctx.font = '400 17px "Mona Sans", Arial, sans-serif';
           drawWrappedCanvasText(ctx, book.theme, 54, 650, 44, 24, 3);
         } else if (pageIndex === 4) {
-          ctx.font = '500 11px Inter, "Helvetica Neue", Arial, sans-serif';
+          ctx.font = '500 11px "Martian Mono", monospace';
           ctx.letterSpacing = "2px";
           ctx.fillText(`NOTES  /  ${book.chapters[1].toUpperCase()}`, 54, 138);
           ctx.globalAlpha = 0.44;
@@ -3052,21 +3047,21 @@
           }
           ctx.globalAlpha = 0.78;
           ctx.strokeRect(54, 654, 404, 54);
-          ctx.font = '500 10px Inter, "Helvetica Neue", Arial, sans-serif';
+          ctx.font = '500 10px "Martian Mono", monospace';
           ctx.letterSpacing = "1.4px";
           ctx.fillText(book.motif.toUpperCase(), 70, 686);
         } else if (pageIndex === 5) {
-          ctx.font = '500 11px Inter, "Helvetica Neue", Arial, sans-serif';
+          ctx.font = '500 11px "Martian Mono", monospace';
           ctx.letterSpacing = "2px";
           ctx.fillText("CHAPTER 03", 54, 166);
-          ctx.font = '400 49px "Iowan Old Style", Baskerville, Georgia, serif';
+          ctx.font = '400 49px "Mona Sans", Arial, sans-serif';
           ctx.letterSpacing = "0px";
           drawWrappedCanvasText(ctx, book.chapters[2], 52, 244, 18, 54, 3);
           ctx.globalAlpha = 0.52;
-          ctx.font = '400 20px "Iowan Old Style", Baskerville, Georgia, serif';
+          ctx.font = '400 20px "Mona Sans", Arial, sans-serif';
           drawWrappedCanvasText(ctx, book.deck, 54, 438, 42, 28, 6);
         } else if (pageIndex === 6) {
-          ctx.font = '500 11px Inter, "Helvetica Neue", Arial, sans-serif';
+          ctx.font = '500 11px "Martian Mono", monospace';
           ctx.letterSpacing = "2px";
           ctx.fillText("PLATE 02  /  TECHNICAL SYSTEM", 54, 146);
           ctx.save();
@@ -3087,17 +3082,17 @@
           }
           ctx.restore();
           ctx.globalAlpha = 0.48;
-          ctx.font = '400 17px "Iowan Old Style", Baskerville, Georgia, serif';
+          ctx.font = '400 17px "Mona Sans", Arial, sans-serif';
           drawWrappedCanvasText(ctx, book.theme, 54, 650, 44, 24, 3);
         } else {
-          ctx.font = '500 11px Inter, "Helvetica Neue", Arial, sans-serif';
+          ctx.font = '500 11px "Martian Mono", monospace';
           ctx.letterSpacing = "2px";
           ctx.fillText("COLOPHON", 54, 164);
-          ctx.font = '400 32px "Iowan Old Style", Baskerville, Georgia, serif';
+          ctx.font = '400 32px "Mona Sans", Arial, sans-serif';
           ctx.letterSpacing = "0px";
           ctx.fillText(book.title, 54, 230);
           ctx.globalAlpha = 0.58;
-          ctx.font = '400 18px "Iowan Old Style", Baskerville, Georgia, serif';
+          ctx.font = '400 18px "Mona Sans", Arial, sans-serif';
           drawWrappedCanvasText(
             ctx,
             `${book.binding}. ${book.format}. Part of the ImmXrsive Stories House shelf.`,
@@ -3108,7 +3103,7 @@
             7
           );
           ctx.globalAlpha = 0.74;
-          ctx.font = '500 10px Inter, "Helvetica Neue", Arial, sans-serif';
+          ctx.font = '500 10px "Martian Mono", monospace';
           ctx.letterSpacing = "1.8px";
           ctx.fillText(`VOLUME ${book.roman}  ·  NCOE IMMXRSIVE`, 54, 676);
         }
@@ -3319,14 +3314,14 @@
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = '500 24px Inter, "Helvetica Neue", Arial, sans-serif';
+      ctx.font = '500 24px "Martian Mono", monospace';
       ctx.letterSpacing = "5px";
       ctx.fillText(book.roman, foilCanvas.width * 0.5, 118);
 
       ctx.save();
       ctx.translate(foilCanvas.width * 0.5, foilCanvas.height * 0.5);
       ctx.rotate(Math.PI / 2);
-      ctx.font = `400 ${book.title.length > 10 ? 58 : 68}px "Iowan Old Style", Baskerville, Georgia, serif`;
+      ctx.font = `400 ${book.title.length > 10 ? 58 : 68}px "Mona Sans", Arial, sans-serif`;
       ctx.letterSpacing = "0px";
       ctx.fillText(book.title, 0, 0);
       ctx.restore();
@@ -3402,7 +3397,7 @@
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
 
-      ctx.font = '500 16px Inter, "Helvetica Neue", Arial, sans-serif';
+      ctx.font = '500 16px "Martian Mono", monospace';
       ctx.letterSpacing = "3px";
       ctx.fillText(`IMMXRSIVE STORIES  /  ${book.roman}`, 68, 82);
       ctx.globalAlpha = 0.72;
@@ -3424,10 +3419,10 @@
       ctx.lineTo(548, 574);
       ctx.stroke();
 
-      ctx.font = `400 ${book.title.length > 10 ? 52 : 62}px "Iowan Old Style", Baskerville, Georgia, serif`;
+      ctx.font = `400 ${book.title.length > 10 ? 52 : 62}px "Mona Sans", Arial, sans-serif`;
       ctx.letterSpacing = "0px";
       ctx.fillText(book.title, 68, 956);
-      ctx.font = '500 15px Inter, "Helvetica Neue", Arial, sans-serif';
+      ctx.font = '500 15px "Martian Mono", monospace';
       ctx.letterSpacing = "2.6px";
       ctx.fillText(book.discipline.toUpperCase(), 70, 1004);
       ctx.globalAlpha = 0.68;
@@ -6054,9 +6049,12 @@
       );
 
       try {
-        await document.fonts.load("600 82px Inter");
+        await Promise.all([
+          document.fonts.load('400 82px "Mona Sans"'),
+          document.fonts.load('500 15px "Martian Mono"'),
+        ]);
       } catch (error) {
-        // The system sans-serif fallback keeps the interface usable offline.
+        // The system fallback fonts keep the interface usable offline.
       }
 
       try {

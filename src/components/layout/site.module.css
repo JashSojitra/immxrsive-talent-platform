@@ -48,7 +48,7 @@
 .footerInner { width: var(--content); margin: 0 auto; }
 .footerTop { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 40px; padding: 72px 0 40px; }
 .footerBrand { margin: 0 0 16px; font-family: var(--font-display); font-size: clamp(2.2rem, 4vw, 3.4rem); font-weight: 540; font-stretch: 84%; letter-spacing: -.05em; line-height: .98; }
-.footerBrand em { font-family: var(--font-serif); color: var(--flare); font-weight: 400; letter-spacing: -.02em; }
+.footerBrand em { font-style: normal; text-transform: uppercase; font-family: var(--font-accent); color: var(--flare); font-weight: 400; letter-spacing: .025em; }
 .footerTop p:not(.footerBrand) { margin: 0; font-size: .88rem; line-height: 1.7; color: var(--muted); }
 .footerTop nav { display: flex; flex-direction: column; gap: 2px; }
 .footerLabel { margin-bottom: 10px; font-family: var(--font-mono); font-size: .64rem; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }

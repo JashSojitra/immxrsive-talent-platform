@@ -33,3 +33,11 @@ test("shelf avatar styles preserve a circle in both pointer labels and the stati
   expect(shelf).toContain("flex: 0 0 44px");
   expect(shelf).toContain("width: 96px; height: 96px; aspect-ratio: 1; object-fit: cover; border-radius: 50%");
 });
+
+test("shelf text and canvas labels use the bundled site fonts", () => {
+  expect(shelf).toContain('href="./fonts.css"');
+  expect(shelf).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+  for (const family of ["Mona Sans", "Martian Mono"]) {
+    expect(shelf).toMatch(new RegExp(`document\\.fonts\\.load\\('[^']+"${family}"'`));
+  }
+});

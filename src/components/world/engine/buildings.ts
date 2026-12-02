@@ -36,7 +36,9 @@ const glass = (color: number, emissive = color, intensity = 0.25) =>
 /** Unlit and over-bright so the bloom pass picks it up. */
 const neon = (color: number, boost = 2.2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(boost), toneMapped: false });
 
-const FONT = '"Bricolage Grotesque Variable", "Onest", Arial, sans-serif';
+function worldFont() {
+  return getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim() || "Arial, sans-serif";
+}
 
 function canvasTexture(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement("canvas");
@@ -228,7 +230,7 @@ function podiumFront() {
     ctx.fillStyle = "#e31c79";
     ctx.fillRect(655, 246, 18, 36);
     ctx.fillStyle = "#f4f0e8";
-    ctx.font = `600 30px ${FONT}`;
+    ctx.font = `600 30px ${worldFont()}`;
     ctx.textBaseline = "middle";
     ctx.fillText("ALGOMA UNIVERSITY", 690, 265);
     // Entrance doors under the canopy.
@@ -308,9 +310,9 @@ function portraitTexture(initials: string | null, photo?: string) {
     ctx.fillStyle = "#f4f0e8";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `600 ${initials ? 104 : 54}px ${FONT}`;
+    ctx.font = `600 ${initials ? 104 : 54}px ${worldFont()}`;
     ctx.fillText(initials ?? "XR", 128, 150);
-    ctx.font = `500 26px ${FONT}`;
+    ctx.font = `500 26px ${worldFont()}`;
     ctx.globalAlpha = 0.8;
     ctx.fillText(initials ? "STUDENT STORY" : "ImmXrsive", 128, 262);
   });
@@ -402,10 +404,10 @@ function holoTexture(title: string | undefined, subtitle: string) {
     ctx.lineWidth = 6;
     ctx.strokeRect(6, 6, 500, 308);
     ctx.fillStyle = accentColor;
-    ctx.font = `500 26px ${FONT}`;
+    ctx.font = `500 26px ${worldFont()}`;
     ctx.fillText(subtitle.toUpperCase(), 32, 60);
     ctx.fillStyle = "#f4f0e8";
-    ctx.font = `700 ${text.length > 9 ? 64 : 84}px ${FONT}`;
+    ctx.font = `700 ${text.length > 9 ? 64 : 84}px ${worldFont()}`;
     ctx.fillText(text.replace(/\s+/g, " "), 30, 190, 452);
     ctx.fillStyle = accentColor;
     ctx.globalAlpha = 0.5;
@@ -491,7 +493,7 @@ function buildDock(dockBay: THREE.Vector3): Omit<Building, "id"> {
     ctx.fillStyle = "#e31c79";
     ctx.fillRect(0, 118, 512, 10);
     ctx.fillStyle = "#f4f0e8";
-    ctx.font = `700 58px ${FONT}`;
+    ctx.font = `700 58px ${worldFont()}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("WORK WITH US", 256, 62);
@@ -610,7 +612,7 @@ function buildLaunchpad(): Omit<Building, "id"> {
     ctx.strokeRect(8, 8, 240, 368);
     ctx.fillStyle = "#f4f0e8";
     ctx.textAlign = "center";
-    ctx.font = `600 30px ${FONT}`;
+    ctx.font = `600 30px ${worldFont()}`;
     ctx.fillText("SCAN TO JOIN", 128, 330);
   });
   const qrImage = new Image();
@@ -660,7 +662,7 @@ export function buildNewsstand(papers: NewsPaper[]): Omit<Building, "id"> {
   }
   const signTexture = canvasTexture(512, 112, ctx => {
     ctx.fillStyle = "#f4f0e8"; ctx.fillRect(0, 0, 512, 112);
-    ctx.fillStyle = "#582c83"; ctx.font = `bold 78px ${FONT}`;
+    ctx.fillStyle = "#582c83"; ctx.font = `bold 78px ${worldFont()}`;
     ctx.textAlign = "center"; ctx.fillText("UPDATES", 256, 84);
   });
   group.add(mesh(new THREE.PlaneGeometry(5, 1), new THREE.MeshBasicMaterial({ map: signTexture }), 0, 4.45, 1));
