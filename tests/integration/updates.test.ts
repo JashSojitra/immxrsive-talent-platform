@@ -54,12 +54,12 @@ test("offline consent publishes, stays private, then links on verification and s
     authorDisplayName: "Staff editor", featuredPersonName: "Offline student", featuredPersonRole: "XR designer",
     consentSource: "Email, Nov 10 2026", featuredPersonEmail: address.toUpperCase(),
   };
-  await expect(saveArticle(db, actor, { action: "published", content: { ...content, consentSource: "" } })).rejects.toBeTruthy();
-  await expect(saveArticle(db, actor, { action: "published", content: { ...content, consentSource: address } })).rejects.toThrow("Record the source of the student's consent.");
-  await expect(saveArticle(db, actor, { action: "published", content: { ...content, featuredPersonEmail: "other@example.test" } })).rejects.toMatchObject({ status: 422 });
-  const saved = await saveArticle(db, actor, { action: "published", content });
+  await expect(saveArticle(db, actor, { action: "published", content })).rejects.toMatchObject({ code: "STAFF_CONSENT_REQUIRED" });
+  await expect(saveArticle(db, actor, { action: "draft", staffEmailConsent: false, content })).rejects.toMatchObject({ code: "STAFF_CONSENT_REQUIRED" });
+  await expect(saveArticle(db, actor, { action: "published", staffEmailConsent: true, content: { ...content, featuredPersonEmail: "other@example.test" } })).rejects.toMatchObject({ status: 422 });
+  const saved = await saveArticle(db, actor, { action: "published", staffEmailConsent: true, content });
   const [stored] = await db.select().from(articles).where(eq(articles.id, saved.id));
-  expect(stored).toMatchObject({ featuredPersonEmail: address, consentRecordedBy: actor, studentApprovedAt: null });
+  expect(stored).toMatchObject({ featuredPersonEmail: address, consentSource: "Staff — email", consentRecordedBy: actor, studentApprovedAt: null });
   expect(stored.consentRecordedAt).toBeInstanceOf(Date);
   expect(Object.keys(saved)).not.toContain("featuredPersonEmail");
   expect(JSON.stringify(await staffArticles(db, actor))).not.toContain(address.toUpperCase());
@@ -87,8 +87,8 @@ test("offline consent publishes, stays private, then links on verification and s
   await db.update(studentProfiles).set({ publicationStatus: "published", studentStatus: "current", headline: "Published role" }).where(eq(studentProfiles.id, profile.id));
   expect((await publicArticle(db, content.slug))?.student).toMatchObject({ id: profile.id, name: "Verified student", headline: "Published role" });
 
-  const later = await saveArticle(db, actor, { action: "published", content: { ...content, slug: "later-student-story" } });
-  const draft = await saveArticle(db, actor, { action: "draft", content: { ...content, slug: "matched-story-draft" } });
+  const later = await saveArticle(db, actor, { action: "published", staffEmailConsent: true, content: { ...content, slug: "later-student-story" } });
+  const draft = await saveArticle(db, actor, { action: "draft", staffEmailConsent: true, content: { ...content, slug: "matched-story-draft" } });
   await syncSignedInCredits(db, id);
   await syncSignedInCredits(db, id);
   const [matchedDraft] = await db.select().from(articles).where(eq(articles.id, draft.id));
@@ -109,4 +109,25 @@ test("offline consent publishes, stays private, then links on verification and s
   expect(audit.map(event => event.action)).toEqual(expect.arrayContaining(["consent_recorded_offline", "article_profile_linked", "article_takedown_requested"]));
   expect(JSON.stringify(audit)).not.toMatch(/@algomau\.ca/i);
   expect(await db.select().from(studentAffiliations).where(eq(studentAffiliations.userId, id))).toHaveLength(1);
+});
+
+test("staff can publish a linked story before the student publishes a profile", async () => {
+  const content = {
+    ...emptyArticle, category: "student_success", studentProfileId: profileId,
+    title: "Staff consent fixture", slug: "staff-consent-fixture", excerpt: "Test excerpt",
+    bodyMarkdown: "Test content", authorDisplayName: "Test staff",
+  };
+  const publish = { action: "published", staffEmailConsent: true, content };
+  await expect(saveArticle(c.db, outsider, publish)).rejects.toMatchObject({ status: 403 });
+  const draft = await saveArticle(c.db, actor, { action: "draft", staffEmailConsent: false, content });
+  expect(draft.consentRecordedAt).toBeNull();
+  await c.db.update(studentProfiles).set({ publicationStatus: "unpublished" }).where(eq(studentProfiles.id, profileId));
+  try {
+    const saved = await saveArticle(c.db, actor, { ...publish, id: draft.id, version: draft.version });
+    expect(saved).toMatchObject({ status: "published", studentApprovedAt: null, consentSource: "Staff — email", consentRecordedBy: actor });
+    expect(saved.consentRecordedAt).toBeInstanceOf(Date);
+    expect((await publicArticle(c.db, content.slug))?.student).toMatchObject({ id: null, name: "Synthetic updates user 1" });
+  } finally {
+    await c.db.update(studentProfiles).set({ publicationStatus: "published" }).where(eq(studentProfiles.id, profileId));
+  }
 });
