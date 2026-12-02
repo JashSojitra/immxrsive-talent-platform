@@ -31,7 +31,7 @@ export default async function Home() {
       <WorkIndex projects={featured} />
       <Manifesto />
       <Skiper28 text="Talent is more than a list of skills. See the work behind the profile: shared projects, visible contributions, and the people building what comes next." />
-      <StudentStories stories={homeStories} />
+      {launch.showStudentStories && <StudentStories stories={homeStories} />}
       <UpdatesHighlights posts={updates} />
       {launch.showTalent && <><Skiper31 text="Find the person behind the possibility." /><PeopleHeading /></>}
       {launch.showPartners && <Connection partners={partnerNames} />}

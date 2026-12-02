@@ -1,5 +1,4 @@
 import { launch } from "@/config/launch";
-import { INDUSTRY_INTAKE_URL } from "@/config/launch";
 /**
  * Content for the ImmXrsive World (/world).
  *
@@ -8,7 +7,7 @@ import { INDUSTRY_INTAKE_URL } from "@/config/launch";
  * The 3D engine and the accessible list view both render from this single source.
  */
 
-export type PlaceId = "hub" | "queen" | "stories" | "showcase" | "dock" | "launchpad" | "newsstand";
+export type PlaceId = "hub" | "queen" | "stories" | "showcase" | "launchpad" | "newsstand";
 
 export type WorldLink = { label: string; href: string; external?: boolean };
 
@@ -99,16 +98,6 @@ const allPlaces: Place[] = [
     links: [{ label: "Browse all projects", href: "/projects" }, { label: "XR showcase", href: "/showcase" }],
   },
   {
-    id: "dock",
-    name: "Industry Dock",
-    kicker: "For industry",
-    title: "Bring us a real problem.",
-    body: "Partners work with students on authentic projects, demos and pilots. Start a conversation and we'll find the right people.",
-    lat: 42,
-    lon: -144,
-    links: [{ label: "Industry partners", href: "/partners" }, { label: "Propose a collaboration", href: INDUSTRY_INTAKE_URL, external: true }],
-  },
-  {
     id: "launchpad",
     name: "Launchpad",
     kicker: "Join in",
@@ -121,16 +110,19 @@ const allPlaces: Place[] = [
 ];
 
 export const places: readonly Place[] = allPlaces
-  .filter(place => launch.showPartnersInWorld || place.id !== "dock")
+  .filter(place => launch.showStudentStories || place.id !== "stories")
   .map(place => ({ ...place, links: place.links.filter(({ href }) =>
     (launch.showTalent || href !== "/talent") &&
     (launch.showProjectsDirectory || href !== "/projects") &&
     (launch.showPartners || href !== "/partners")) }));
 
+/** Every place, including ones switched off for launch; for tests and previews only. */
+export const allWorldPlaces: readonly Place[] = allPlaces;
+
 export const placeById = (id: PlaceId) => places.find(place => place.id === id)!;
 
 /** Order used by the guided tour. */
-const fullTour: PlaceId[] = ["hub", "queen", "stories", "newsstand", "showcase", "dock", "launchpad"];
+const fullTour: PlaceId[] = ["hub", "queen", "stories", "newsstand", "showcase", "launchpad"];
 export const tourOrder: readonly PlaceId[] = fullTour.filter(id => places.some(place => place.id === id));
 
 /** Unit vector for a latitude/longitude pair, y-up. */

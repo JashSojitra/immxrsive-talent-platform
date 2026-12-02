@@ -89,7 +89,7 @@ test("reduced motion stays readable, disables spatial transforms and keeps the c
     expect(await section.locator("[data-motion-static]").first().evaluate(element => getComputedStyle(element).transform)).toBe("none");
   }
   expect(await page.evaluate(() => document.documentElement.classList.contains("lenis"))).toBe(false);
-  await expect(page.getByRole("list", { name: "Student stories" })).toBeVisible();
+  if (launch.showStudentStories) await expect(page.getByRole("list", { name: "Student stories" })).toBeVisible();
   if (!launch.showProjectsDirectory) {
     expect((await page.goto("/projects"))?.status()).toBe(404);
     return;
@@ -115,8 +115,10 @@ test("public routes fit 390px and 1440px with real rendered component captures",
     const name = route === "/" ? "home" : route.slice(1);
     await page.screenshot({ path: `output/skiper-regression/${name}-${width}.png`, fullPage: true });
     if (route === "/") {
-      await page.getByRole("list", { name: "Student stories" }).scrollIntoViewIfNeeded();
-      await page.screenshot({ path: `output/skiper-regression/stories-${width}.png` });
+      if (launch.showStudentStories) {
+        await page.getByRole("list", { name: "Student stories" }).scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `output/skiper-regression/stories-${width}.png` });
+      }
       await page.locator('[data-skiper="28"]').evaluate(element => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY + element.clientHeight * .55));
       await page.screenshot({ path: `output/skiper-regression/perspective-${width}.png` });
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -140,7 +142,8 @@ test("native scrolling and the server rendered project index remain available wi
   await page.goto("/");
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
   const story = page.getByRole("list", { name: "Student stories" });
-  await expect(story.getByRole("heading", { name: "Stories coming soon" })).toBeVisible();
+  if (launch.showStudentStories) await expect(story.getByRole("heading", { name: "Stories coming soon" })).toBeVisible();
+  else await expect(story).toHaveCount(0);
   await expect(page.getByRole("link", { name: /All updates/ })).toHaveAttribute("href", "/updates");
   await page.getByRole("main").getByRole("link", { name: "See the showcase", exact: true }).first().click();
   await expect(page).toHaveURL(/\/showcase$/);

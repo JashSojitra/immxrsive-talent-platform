@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { INDUSTRY_INTAKE_URL } from "../../src/config/launch";
+import { launch } from "../../src/config/launch";
 
 const disableWebGL = (page: Page) => page.addInitScript(() => {
   const original = HTMLCanvasElement.prototype.getContext;
@@ -61,6 +62,7 @@ test("smooth scrolling is limited to the homepage and the project index stays ke
 
 
 test("homepage stories use approved content and preserve project discovery", async ({ page }) => {
+  test.skip(!launch.showStudentStories, "Student stories are switched off for launch (src/config/launch.ts).");
   const width = test.info().project.name === "mobile-390" ? 390 : 1440;
   await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
   await page.emulateMedia({ reducedMotion: "reduce" });

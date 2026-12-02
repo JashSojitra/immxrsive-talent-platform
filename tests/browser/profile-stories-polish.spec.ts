@@ -7,6 +7,7 @@ import sharp from "sharp";
 import { eq, inArray } from "drizzle-orm";
 import { createDatabase } from "../../src/db/client";
 import * as s from "../../src/db/schema";
+import { launch } from "../../src/config/launch";
 const origin = "http://127.0.0.1:3100";
 test("profile geometry, circular avatars, skill entry and published story frames", async ({ page }, info) => {
   test.setTimeout(180_000);
@@ -71,6 +72,7 @@ test("profile geometry, circular avatars, skill entry and published story frames
     for (const [index, status] of (["published", "published", "draft"] as const).entries()) {
       const [article] = await c.db.insert(s.articles).values({ slug: `polish-story-${index}-${suffix}`, title: `Fixture success story ${index}`, category: "student_success", status, excerpt: "Building useful immersive experiences.", bodyMarkdown: "A synthetic story for browser verification.", studentProfileId: profile.id, studentApprovedAt: new Date(), publishedAt: new Date(Date.now() + index * 1000), authorDisplayName: "Fixture editor", createdBy: owner, updatedBy: owner }).returning(); articleIds.push(article.id);
     }
+    if (launch.showStudentStories) {
     const volumes = await (await page.request.get("/api/world/stories")).json(); expect(volumes[0].href).toBe(`/updates/polish-story-1-${suffix}`); expect(volumes[0].highlights.map((h: { href: string }) => h.href)).toEqual([`/updates/polish-story-1-${suffix}`, `/updates/polish-story-0-${suffix}`]); expect(volumes[1].href).toBeNull(); expect(JSON.stringify(volumes)).not.toContain(`polish-story-2-${suffix}`);
     await page.goto("/world");
     const enter = page.getByRole("button", { name: "Enter the world" }); const fallback = page.getByRole("heading", { level: 1, name: "ImmXrsive World" });
@@ -84,6 +86,7 @@ test("profile geometry, circular avatars, skill entry and published story frames
       await page.screenshot({ path: `${shots}/world-${width}.png` }); await page.keyboard.press("Enter"); await expect(page).toHaveURL(new RegExp(`polish-story-1-${suffix}$`));
     } else { await fallback.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shots}/world-${width}.png`, fullPage: true }); await page.getByText("Open highlights").first().click(); await page.getByRole("link", { name: /Read the full story/ }).first().click(); await expect(page).toHaveURL(new RegExp(`polish-story-1-${suffix}$`)); }
     await page.goto("/world?list"); await expect(page.getByRole("list", { name: "Student stories" })).toContainText("Morgan Chen");
+    } else expect(JSON.stringify(await (await page.request.get("/api/world/stories")).json())).not.toContain(`polish-story-`);
     await page.goto("/admin/skills"); await expect(page.getByRole("heading", { name: "Skills", exact: true })).toBeVisible(); await expect(page.getByRole("group", { name: /Spatial Interfaces/ })).toBeVisible();
     await page.screenshot({ path: `${shots}/admin-skills-${width}.png`, fullPage: true });
   } finally {

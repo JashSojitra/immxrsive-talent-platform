@@ -6,11 +6,13 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { createDatabase } from "../../src/db/client";
 import * as schema from "../../src/db/schema";
+import { launch } from "../../src/config/launch";
 
 const origin = "http://127.0.0.1:3100";
 const blockedContact = /[\w.+-]+(?:@|&#64;|&#x40;|%40)[\w.-]+\.[a-z]{2,}|mailto:|705-555-0109/i;
 
 test("offline story publishing and every public application route keep student contact private", async ({ page, browser }) => {
+  test.skip(!launch.showStudentStories, "Student stories are switched off for launch (src/config/launch.ts).");
   test.setTimeout(120_000);
   page.setDefaultTimeout(8000);
   const connection = createDatabase(process.env.TEST_DATABASE_URL!);
