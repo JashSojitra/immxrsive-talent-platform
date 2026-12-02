@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "./setup";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { WorldListView } from "@/components/world/WorldExperience";
@@ -37,4 +37,22 @@ test("the list fallback links featured work in exhibit order", () => {
   expect(list.getByText("Public summary")).toBeVisible();
   expect(list.getByText("WebXR")).toBeVisible();
   expect(screen.queryByText("Featured work coming soon")).not.toBeInTheDocument();
+});
+
+test("the list fallback includes the story spread content and its article link", () => {
+  const story = {
+    kind: "student" as const, name: "Fixture student", role: "Student", initials: "FS", preview: "Story excerpt",
+    highlights: [{ title: "Published story", date: "2025-01-02T12:00:00Z", excerpt: "Story excerpt",
+      href: "/updates/published-story", category: "student_success" as const,
+      cover: { url: "/media/00000000-0000-4000-8000-000000000001?variant=directory", alt: "Story cover" },
+    }],
+  };
+  render(<WorldListView places={places.map(place => place.id === "stories" ? { ...place, stories: [story] } : place)} />);
+  const list = within(screen.getByRole("list", { name: "Student stories" }));
+  fireEvent.click(list.getByText("Open highlights"));
+  expect(list.getByRole("img", { name: "Story cover" })).toBeVisible();
+  expect(list.getByRole("heading", { name: "Published story" })).toBeVisible();
+  expect(list.getByText("Story excerpt")).toBeVisible();
+  expect(list.getByText("January 2, 2025")).toBeVisible();
+  expect(list.getByRole("link", { name: "Read the full story" })).toHaveAttribute("href", "/updates/published-story");
 });
