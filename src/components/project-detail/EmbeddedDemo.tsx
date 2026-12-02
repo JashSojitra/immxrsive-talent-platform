@@ -39,8 +39,11 @@ export function EmbeddedDemo({ title, url, tier, frame, promptedRef, onLoad, onE
       const gap = 8;
       const bottomTop = window.innerHeight - POPUP_BOTTOM_OFFSET - prompt.height;
       const coversBottom = player.bottom + gap > bottomTop && player.top < window.innerHeight;
-      const fitsTop = player.top >= POPUP_TOP_OFFSET + prompt.height + gap;
-      setPlacement(coversBottom && fitsTop ? "top" : "bottom");
+      if (!coversBottom) { setPlacement("bottom"); return; }
+      // Neither spot is fully clear on very small screens: use whichever covers less of the player.
+      const bottomOverlap = player.bottom + gap - bottomTop;
+      const topOverlap = POPUP_TOP_OFFSET + prompt.height + gap - player.top;
+      setPlacement(topOverlap <= 0 || topOverlap < bottomOverlap ? "top" : "bottom");
     }
     place();
     window.addEventListener("scroll", place, { passive: true });
