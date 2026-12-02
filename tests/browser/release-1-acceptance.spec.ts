@@ -1,6 +1,11 @@
+import { launch } from "../../src/config/launch";
 import { expect, test, type Page } from "@playwright/test";
 
 test("Scenario A: search and filters lead through project evidence to project inquiry", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await mockInquirySuccess(page);
   await page.goto("/talent#directory");
   await page.getByRole("searchbox", { name: /search talent/i }).fill("Unity");
@@ -20,6 +25,10 @@ test("Scenario A: search and filters lead through project evidence to project in
 });
 
 test("Scenario B: two-skill AND, individual removal, Clear All, and student inquiry", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await mockInquirySuccess(page);
   await page.goto("/talent#directory");
   await toggleFilter(page, "Unity");
@@ -60,7 +69,7 @@ test("Scenario D: unpublished and invalid routes fail safely", async ({ page }) 
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: /not available/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /talent/i }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: /showcase/i }).first()).toBeVisible();
   }
 });
 
@@ -77,7 +86,7 @@ test("Scenario E: P07 remains usable beside its broken optional URL", async ({ p
 test("Scenario F: the complete workflow has no overflow at 390px", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile-390", "mobile-only acceptance scenario");
   await mockInquirySuccess(page);
-  for (const path of ["/talent#directory", "/students/S01", "/projects/P01", "/inquiry/project/P01"]) {
+  for (const path of ["/showcase", "/students/S01", "/projects/P01", "/inquiry/project/P01"]) {
     await page.goto(path);
     const width = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
@@ -91,6 +100,10 @@ test("Scenario F: the complete workflow has no overflow at 390px", async ({ page
 });
 
 test("Scenario G: keyboard-only controls expose focus throughout the core workflow", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/talent#directory");
   const search = page.getByRole("searchbox", { name: /search talent/i });
   await tabTo(page, search, 10);
@@ -112,6 +125,10 @@ test("Scenario G: keyboard-only controls expose focus throughout the core workfl
 });
 
 test("Scenario H: reduced motion preserves the complete core workflow", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/talent#directory");
   await expect(page.getByLabel("17 matches")).toBeVisible();
@@ -124,6 +141,10 @@ test("Scenario H: reduced motion preserves the complete core workflow", async ({
 });
 
 test("Scenario I: missing WebGL leaves the core workflow functional", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
   await page.goto("/talent#directory");
   await expect(page.getByLabel("17 matches")).toBeVisible();

@@ -38,10 +38,10 @@ describe("visitor-initiated isolated project experience", () => {
     expect(screen.getByAltText("A diagram of the prototype")).toBeVisible();
     act(() => vi.runOnlyPendingTimers()); expect(screen.getByRole("status")).toHaveTextContent("Demo stopped");
   });
-  test("a frame load event never claims a working demo, and external launch remains available", () => {
+  test("a frame load reports the live state and keeps external launch available", () => {
     vi.useFakeTimers(); render(<ProjectDemo title="Project" assets={assets} />); fireEvent.click(screen.getByRole("button", { name: /Play Demo/ }));
     fireEvent.load(screen.getByTitle("Project playable demo")); act(() => vi.advanceTimersByTime(10_001));
-    expect(screen.getByRole("status")).toHaveTextContent("does not confirm the demo works");
+    expect(screen.getByText("Demo is live")).toHaveAttribute("role", "status");
     expect(screen.getByRole("link", { name: /Open Externally/ })).toHaveAttribute("rel", "noopener noreferrer");
   });
   test("missing fallback media and unplayable video retain descriptions, links and other evidence", () => {

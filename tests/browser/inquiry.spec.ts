@@ -1,6 +1,11 @@
+import { launch } from "../../src/config/launch";
 import { expect, test } from "@playwright/test";
 
 test("student inquiry renders trusted source context and a locked form", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/inquiry/student/S01"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/inquiry/student/S01");
   await expect(page.getByRole("heading", { level: 1, name: "Avery Chen" })).toBeVisible();
   await expect(page.getByText("XR Developer focused on training simulations", { exact: true })).toBeVisible();
@@ -42,6 +47,10 @@ test("template reset protects substantial edits and restores source context", as
 });
 
 test("unresolved prompts are blocked locally while custom bracket text is allowed", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/inquiry/student/S01"))?.status()).toBe(404);
+    return;
+  }
   let requestCount = 0;
   await page.route("**/api/v1/inquiries", (route) => {
     requestCount += 1;
@@ -66,6 +75,10 @@ test("unresolved prompts are blocked locally while custom bracket text is allowe
 });
 
 test("accessible validation feedback retains entered employer values", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/inquiry/student/S01"))?.status()).toBe(404);
+    return;
+  }
   await page.route("**/api/v1/inquiries", (route) => route.fulfill({
     status: 422,
     contentType: "application/json",
@@ -108,6 +121,10 @@ test("duplicate submission is blocked while pending and success is announced", a
 });
 
 test("backend failure is recoverable without losing data", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/inquiry/student/S01"))?.status()).toBe(404);
+    return;
+  }
   await page.route("**/api/v1/inquiries", (route) => route.fulfill({
     status: 500,
     contentType: "application/json",
@@ -122,6 +139,10 @@ test("backend failure is recoverable without losing data", async ({ page }) => {
 });
 
 test("invalid and unpublished student inquiry routes are indistinguishable", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/inquiry/student/S01"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/inquiry/student/INVALID");
   await expect(page.getByRole("heading", { name: /inquiry source.*not available/i })).toBeVisible();
   const unknownText = await page.locator("main").innerText();
@@ -133,10 +154,14 @@ test("invalid and unpublished student inquiry routes are indistinguishable", asy
 test("invalid project inquiry route has a useful unavailable state", async ({ page }) => {
   await page.goto("/inquiry/project/INVALID");
   await expect(page.getByRole("heading", { name: /inquiry source.*not available/i })).toBeVisible();
-  await expect(page.getByRole("link", { name: /return to talent index/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /see the showcase/i })).toBeVisible();
 });
 
 test("keyboard workflow and visible focus cover every form control", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/inquiry/student/S01"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/inquiry/student/S01");
   for (const control of [
     page.getByLabel(/company name/i),
@@ -153,6 +178,10 @@ test("keyboard workflow and visible focus cover every form control", async ({ pa
 });
 
 test("reduced motion leaves context and form immediately complete", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/inquiry/student/S01"))?.status()).toBe(404);
+    return;
+  }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/inquiry/student/S01");
   await expect(page.locator("main[data-motion]")).toHaveAttribute("data-motion", "stable");

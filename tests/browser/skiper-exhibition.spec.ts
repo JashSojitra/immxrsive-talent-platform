@@ -1,6 +1,11 @@
+import { launch } from "../../src/config/launch";
 import { expect, test } from "@playwright/test";
 
 test("registry carousel responds to buttons, pagination, keyboard and dragging, then opens real project evidence", async ({ page }) => {
+  if (!launch.showProjectsDirectory) {
+    expect((await page.goto("/projects"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/projects");
   const carousel = page.locator('[data-skiper="47"]');
   await carousel.scrollIntoViewIfNeeded();
@@ -45,7 +50,7 @@ test("registry carousel responds to buttons, pagination, keyboard and dragging, 
 
 test("actual scroll components transform as the visitor moves through the story", async ({ page }) => {
   await page.goto("/");
-  for (const id of ["28", "31"]) {
+  for (const id of launch.showTalent ? ["28", "31"] : ["28"]) {
     const section = page.locator(`[data-skiper="${id}"]`).first();
     const animated = section.locator("[data-motion-static]").first();
     await section.evaluate(element => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - window.innerHeight * .8));
@@ -56,12 +61,12 @@ test("actual scroll components transform as the visitor moves through the story"
 });
 
 test("registry navigation rolls on hover and remains keyboard and touch navigable", async ({ page }) => {
-  await page.goto("/talent");
+  await page.goto("/contact");
   const menu = page.getByRole("button", { name: "Open navigation menu" });
   const mobile = await menu.isVisible();
   if (mobile) await menu.tap();
   const nav = page.getByRole("navigation", { name: mobile ? "Mobile navigation" : "Main navigation", exact: true });
-  const link = nav.getByRole("link", { name: "Projects", exact: true });
+  const link = nav.getByRole("link", { name: "Showcase", exact: true });
   const roll = link.locator('[data-skiper="58"]');
   await expect(roll).toBeVisible();
   if (!mobile) {
@@ -70,14 +75,14 @@ test("registry navigation rolls on hover and remains keyboard and touch navigabl
   }
   await link.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/projects$/);
-  await expect(page.locator('[data-skiper="47"]')).toBeVisible();
+  await expect(page).toHaveURL(/\/showcase$/);
+  await expect(page.getByRole("main")).toBeVisible();
 });
 
 test("reduced motion stays readable, disables spatial transforms and keeps the carousel functional", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  for (const id of ["28", "31"]) {
+  for (const id of launch.showTalent ? ["28", "31"] : ["28"]) {
     const section = page.locator(`[data-skiper="${id}"]`).first();
     await section.scrollIntoViewIfNeeded();
     await expect(section).toBeVisible();
@@ -85,6 +90,10 @@ test("reduced motion stays readable, disables spatial transforms and keeps the c
   }
   expect(await page.evaluate(() => document.documentElement.classList.contains("lenis"))).toBe(false);
   await expect(page.getByRole("list", { name: "Student stories" })).toBeVisible();
+  if (!launch.showProjectsDirectory) {
+    expect((await page.goto("/projects"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/projects");
   const carousel = page.locator('[data-skiper="47"]');
   await carousel.scrollIntoViewIfNeeded();
@@ -99,7 +108,7 @@ test("public routes fit 390px and 1440px with real rendered component captures",
   page.on("pageerror", error => errors.push(error.message));
   const width = info.project.name === "mobile-390" ? 390 : 1440;
   await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
-  for (const route of ["/", "/talent", "/projects", "/showcase", "/partners"]) {
+  for (const route of ["/", "/showcase", "/contact"]) {
     await page.goto(route);
     await expect(page.getByRole("main")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -110,8 +119,6 @@ test("public routes fit 390px and 1440px with real rendered component captures",
       await page.screenshot({ path: `output/skiper-regression/stories-${width}.png` });
       await page.locator('[data-skiper="28"]').evaluate(element => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY + element.clientHeight * .55));
       await page.screenshot({ path: `output/skiper-regression/perspective-${width}.png` });
-      await page.locator('[data-skiper="31"]').scrollIntoViewIfNeeded();
-      await page.screenshot({ path: `output/skiper-regression/text-scroll-${width}.png` });
       await page.evaluate(() => window.scrollTo(0, 0));
       const menu = page.getByRole("button", { name: "Open navigation menu" });
       if (await menu.isVisible()) {
@@ -120,7 +127,7 @@ test("public routes fit 390px and 1440px with real rendered component captures",
         await expect(lastDestination).toHaveCSS("opacity", "1");
         await expect(lastDestination).toHaveCSS("transform", "none");
       }
-      else await page.getByRole("navigation", { name: "Main navigation", exact: true }).getByRole("link", { name: "Projects", exact: true }).hover();
+      else await page.getByRole("navigation", { name: "Main navigation", exact: true }).getByRole("link", { name: "Showcase", exact: true }).hover();
       await page.screenshot({ path: `output/skiper-regression/navigation-${width}.png` });
     }
   }
@@ -135,8 +142,8 @@ test("native scrolling and the server rendered project index remain available wi
   const story = page.getByRole("list", { name: "Student stories" });
   await expect(story.getByRole("heading", { name: "Stories coming soon" })).toBeVisible();
   await expect(page.getByRole("link", { name: /All updates/ })).toHaveAttribute("href", "/updates");
-  await page.getByRole("main").getByRole("link", { name: "View all projects", exact: true }).click();
-  await expect(page).toHaveURL(/\/projects$/);
+  await page.getByRole("main").getByRole("link", { name: "See the showcase", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/showcase$/);
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.classList.contains("lenis"))).toBe(false);
   await context.close();

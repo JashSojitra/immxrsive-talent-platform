@@ -3,10 +3,11 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { PublicProjectAsset } from "@/db/queries/project-detail";
-import { DEMO_ALLOW, DEMO_SANDBOX, defaultDisplayMode, demoTier, mayEmbedDemo, safeEvidenceUrl } from "@/projects/evidence-url";
+import { defaultDisplayMode, demoTier, mayEmbedDemo, safeEvidenceUrl } from "@/projects/evidence-url";
 import type { DemoPresentation } from "@/projects/demo-presentation";
 import { demoAvailabilityMessages } from "@/projects/demo-availability";
 import { useSmallScreen, requestFrameFullscreen } from "./demo-frame";
+import { EmbeddedDemo } from "./EmbeddedDemo";
 import styles from "./project-demo.module.css";
 
 const WAIT_MS = 10_000;
@@ -26,6 +27,7 @@ export function ProjectDemo({ title, assets, demo }: { title: string; assets: Pu
   const [tier, setTier] = useState<"standard" | "trusted">("standard");
   const small = useSmallScreen();
   const player = useRef<HTMLIFrameElement>(null); const launch = useRef<HTMLButtonElement>(null); const fallback = useRef<HTMLDivElement>(null);
+  const promptedRef = useRef(false);
   const active = ["loading", "loaded", "waiting"].includes(state);
   const embeddable = Boolean(playable) && mode === "embed";
   useEffect(() => {
@@ -39,7 +41,6 @@ export function ProjectDemo({ title, assets, demo }: { title: string; assets: Pu
     // The tier is resolved in the browser too, so this origin can never be framed with its own origin.
     setTier(demoTier(playable.url, Boolean(demo?.trusted), window.location.origin));
     setNotice(""); setSession(n => n + 1); setState("loading");
-    requestAnimationFrame(() => player.current?.focus());
   }
   function stop() { setState("stopped"); setNotice(""); requestAnimationFrame(() => launch.current?.focus()); }
   async function fullscreen() { if (!(await requestFrameFullscreen(player.current))) setNotice("Full screen is not available on this device. Use Open Externally for the largest view."); }
@@ -60,12 +61,11 @@ export function ProjectDemo({ title, assets, demo }: { title: string; assets: Pu
       {fallbacks.length ? <button onClick={() => { fallback.current?.scrollIntoView({ behavior: "auto", block: "start" }); fallback.current?.focus(); }}>View Fallback</button> : null}
     </div>
     {!unavailable && (embeddable || state === "external") ? <div className={styles.playerShell}>
-      <p role="status" aria-live="polite" className={styles.state}>{notice || (state === "idle" ? `Ready when you are. No interactive demo has been loaded.${small ? " On a phone, Open Externally usually works best." : ""}` : state === "loading" ? "Loading the demo frame. Availability has not been confirmed." : state === "loaded" ? "The frame navigation finished; this does not confirm the demo works. If it is blank or blocked, open externally or use fallback evidence." : state === "waiting" ? "The demo may be slow, blocked or unsupported. Its availability cannot be confirmed here. Retry, open externally, or use fallback evidence." : state === "external" ? "This experience is available through external launch. Use Open Externally or alternate evidence." : "Demo stopped. Project details and fallback evidence are still available.")}</p>
+      <p role="status" aria-live="polite" className={styles.state}>{notice || (state === "idle" ? `Ready when you are. No interactive demo has been loaded.${small ? " On a phone, Open Externally usually works best." : ""}` : state === "loading" ? "Loading the demo…" : state === "loaded" ? "Demo is live" : state === "waiting" ? "The demo may be slow, blocked or unsupported. Its availability cannot be confirmed here. Retry, open externally, or use fallback evidence." : state === "external" ? "This experience is available through external launch. Use Open Externally or alternate evidence." : "Demo stopped. Project details and fallback evidence are still available.")}</p>
       {active && playable ? <>
-        <iframe key={session} ref={player} title={`${title} playable demo`} src={playable.url} className={styles.frame}
-          sandbox={DEMO_SANDBOX[tier]} referrerPolicy="no-referrer" allow={DEMO_ALLOW[tier]} allowFullScreen={tier === "trusted"}
-          onLoad={() => setState(current => current === "loading" ? "loaded" : current)} />
         <div className={styles.actions}><button onClick={stop}>Stop / Close demo</button><button onClick={() => void fullscreen()}>Fullscreen</button><button onClick={start}>Retry demo</button></div>
+        <EmbeddedDemo key={session} frame={player} title={`${title} playable demo`} url={playable.url} tier={tier} promptedRef={promptedRef}
+          onLoad={() => setState("loaded")} onError={() => setState("waiting")} />
       </> : embeddable && state !== "idle" ? <div className={styles.actions}><button onClick={start}>Retry demo</button></div> : null}
       <small>Some sites refuse to be shown inside other pages or need features this player does not provide. If the demo is blank or does not respond, use Open Externally. No camera, microphone, location or account access is granted here.</small>
     </div> : null}

@@ -1,4 +1,5 @@
 "use client";
+import { launch } from "@/config/launch";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
@@ -24,7 +25,7 @@ export function WorkIndex({ projects }: { projects: HomeProject[] }) {
   return <section className={styles.work} aria-labelledby="work-title">
     <ScanReveal className={styles.sectionHeading}>
       <div><p className="ui-eyebrow">01 / The work</p><h2 id="work-title">From possibility<br />to <em>proof.</em></h2></div>
-      <div><p>Real projects. Visible contributions.{" "}<br />A closer look at what students are building.</p><Link href="/projects">View all projects <span aria-hidden="true">&#8599;</span></Link></div>
+      <div><p>Real projects. Visible contributions.{" "}<br />A closer look at what students are building.</p><Link href={launch.showProjectsDirectory ? "/projects" : "/showcase"}>{launch.showProjectsDirectory ? "View all projects" : "See the showcase"} <span aria-hidden="true">&#8599;</span></Link></div>
     </ScanReveal>
     {projects.length ? <div className={styles.workGrid}>
       <ol className={styles.workList}>
@@ -60,6 +61,6 @@ export function WorkIndex({ projects }: { projects: HomeProject[] }) {
           </AnimatePresence>
         </TiltSurface>
       </div>
-    </div> : <div className="ui-empty">Featured projects are taking shape. <Link href="/projects">Explore all published projects.</Link></div>}
+    </div> : <div className="ui-empty">Featured projects are taking shape. <Link href={launch.showProjectsDirectory ? "/projects" : "/showcase"}>{launch.showProjectsDirectory ? "Explore all published projects." : "See the showcase."}</Link></div>}
   </section>;
 }

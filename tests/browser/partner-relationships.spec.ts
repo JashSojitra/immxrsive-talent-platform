@@ -1,9 +1,14 @@
+import { launch } from "../../src/config/launch";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { createDatabase } from "../../src/db/client";
 import * as s from "../../src/db/schema";
 
 test("public relationships are discoverable in both directions and labeled separately",async({page})=>{
+  if (!launch.showPartners) {
+    expect((await page.goto("/partners"))?.status()).toBe(404);
+    return;
+  }
  const c=createDatabase(process.env.TEST_DATABASE_URL!);
  try {
   const actor=randomUUID(),reviewer=randomUUID();

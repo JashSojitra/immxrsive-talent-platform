@@ -108,7 +108,7 @@ test("offline story publishing and every public application route keep student c
       "/world?list", "/student/sign-in", "/admin/sign-in", "/missing-public-route",
     ]) {
       const response = await visitor.goto(`${origin}${path}`, { waitUntil: "domcontentloaded" });
-      expect(response?.status(), path).toBe(path === "/missing-public-route" ? 404 : 200);
+      expect(response?.status(), path).toBe(/^\/(talent|projects|partners|missing-public-route)$|^\/(partners\/|inquiry\/(student|partner)\/)/.test(path) ? 404 : 200);
       expect(await response!.text(), path).not.toMatch(blockedContact);
       if (["/", "/updates"].includes(path)) {
         const story = visitor.getByRole("article").filter({ hasText: title });

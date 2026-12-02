@@ -1,8 +1,9 @@
+import { launch } from "@/config/launch";
 import Link from "next/link";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { loadHomepage } from "@/components/home/load-homepage";
 import { UpdatesHighlights } from "@/components/home/UpdatesHighlights";
-import { featuredProjects, listPublicProjects } from "@/projects/public-directory";
+import { featuredProjects } from "@/projects/public-directory";
 import { Connection } from "@/components/home/Connection";
 import { HomeHero } from "@/components/home/HomeHero";
 import { Manifesto } from "@/components/home/Manifesto";
@@ -27,14 +28,13 @@ export default async function Home() {
     <SmoothScroll />
     <main className={styles.home}>
       <HomeHero stats={{ projects: projects.length, portfolios, partners: partners.length }} />
+      <WorkIndex projects={featured} />
       <Manifesto />
       <Skiper28 text="Talent is more than a list of skills. See the work behind the profile: shared projects, visible contributions, and the people building what comes next." />
       <StudentStories stories={homeStories} />
       <UpdatesHighlights posts={updates} />
-      <WorkIndex projects={featured} />
-      <Skiper31 text="Find the person behind the possibility." />
-      <PeopleHeading />
-      <Connection partners={partnerNames} />
+      {launch.showTalent && <><Skiper31 text="Find the person behind the possibility." /><PeopleHeading /></>}
+      {launch.showPartners && <Connection partners={partnerNames} />}
       <section className={styles.studentCallout} aria-labelledby="student-callout-title">
         <svg className={styles.calloutRing} viewBox="0 0 400 400" fill="none" aria-hidden="true"><defs><linearGradient id="callout-gate" x1="40" y1="40" x2="360" y2="360" gradientUnits="userSpaceOnUse"><stop stopColor="var(--brand-pink)" /><stop offset="1" stopColor="var(--brand-cold-purple)" /></linearGradient><radialGradient id="callout-core" cx="200" cy="200" r="190" gradientUnits="userSpaceOnUse"><stop stopColor="var(--brand-pink)" stopOpacity=".16" /><stop offset="1" stopColor="var(--brand-pink)" stopOpacity="0" /></radialGradient><filter id="callout-glow"><feGaussianBlur stdDeviation="6" /></filter></defs><path d="M143 12h114l131 131v114L257 388H143L12 257V143Z" fill="url(#callout-core)" /><path d="M143 12h114l131 131v114L257 388H143L12 257V143Z" stroke="url(#callout-gate)" strokeWidth="5" opacity=".35" filter="url(#callout-glow)" /><path d="M143 12h114l131 131v114L257 388H143L12 257V143Z" stroke="url(#callout-gate)" strokeWidth="1.2" opacity=".8" /></svg>
         <p className="ui-eyebrow">Your next chapter</p>

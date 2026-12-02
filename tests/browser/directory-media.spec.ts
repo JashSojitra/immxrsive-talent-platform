@@ -1,3 +1,4 @@
+import { launch } from "../../src/config/launch";
 import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
@@ -8,6 +9,10 @@ import { DEMO_FIXTURE } from "../../src/projects/evidence-url";
 import scale from "../../data/fixtures/final/scale_fixture.json" with { type: "json" };
 
 test("talent and project listings request bounded thumbnails and defer full media", async ({ page }) => {
+  if (!launch.showProjectsDirectory) {
+    expect((await page.goto("/projects"))?.status()).toBe(404);
+    return;
+  }
   const { db, client } = createDatabase(process.env.TEST_DATABASE_URL!);
   const owner = randomUUID();
   const projectId = randomUUID();

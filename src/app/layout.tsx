@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { ProjectDisclaimer } from "@/components/brand/BrandLogo";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { FloatingCollaboration } from "@/components/layout/FloatingCollaboration";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 
 import "../../public/threeui/fonts.css";
@@ -31,7 +32,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body>
         <noscript><style>{`[data-motion-static] { opacity: 1 !important; transform: none !important; clip-path: none !important; } [data-skiper="28"] > div { height: auto !important; } [data-skiper="28"] > div > div { position: static !important; } [data-skiper="47"] .swiper-wrapper { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px; } [data-skiper="47"] .swiper-button-next, [data-skiper="47"] .swiper-button-prev { display: none; }`}</style></noscript>
         <SiteHeader />
-        <div id="site-content" className="site-content" tabIndex={-1}>{children}</div>
+        <div id="site-content" className="site-content" tabIndex={-1}>{children}<FloatingCollaboration /></div>
         <SiteFooter />
         <ProjectDisclaimer />
       </body>

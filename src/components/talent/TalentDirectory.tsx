@@ -1,4 +1,5 @@
 "use client";
+import { launch } from "@/config/launch";
 import { DIRECTORY_PAGE_SIZE, directoryPageCount, parseDirectoryPage } from "@/lib/directory-pagination";
 import { availabilityLabels } from "@/profile/availability";
 import Image from "next/image";
@@ -251,7 +252,7 @@ export function TalentDirectory({ initialSearch = "" }: { initialSearch?: string
         <p className={`ui-eyebrow ${styles.eyebrow}`}>The talent directory</p>
         <h1 id="hero-title" className="ui-display">Discover the people<br />building what&apos;s <em className="ui-display-accent">next.</em></h1>
         <p>Explore published student and alumni portfolios. Find skills, see the work, and start a conversation.</p>
-        <div className={styles.directoryLinks}><Link href="/projects">Explore their projects <span aria-hidden="true">&#8599;</span></Link><Link href="/student">Create your profile <span aria-hidden="true">&#8599;</span></Link></div>
+        <div className={styles.directoryLinks}>{launch.showProjectsDirectory && <Link href="/projects">Explore their projects <span aria-hidden="true">&#8599;</span></Link>}<Link href="/student">Create your profile <span aria-hidden="true">&#8599;</span></Link></div>
       </section>
       <Skiper31 text="One field. Many dimensions." />
       <section id="directory" className={styles.directory} aria-label="Talent directory">

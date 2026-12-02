@@ -42,7 +42,7 @@ export default defineConfig({
       GITHUB_CLIENT_ID: "browser-test-client-id",
       GITHUB_CLIENT_SECRET: "browser-test-client-secret",
     },
-    url: "http://127.0.0.1:3100/talent",
+    url: "http://127.0.0.1:3100/contact",
     reuseExistingServer: false,
     timeout: 120_000,
   },

@@ -1,3 +1,4 @@
+import { launch } from "@/config/launch";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -17,6 +18,7 @@ export default async function StudentInquiryPage({
 }: {
   params: Promise<{ studentId: string }>;
 }) {
+  if (!launch.showTalent) notFound();
   const { studentId } = await params;
   const profile = await getPublicStudentProfile(studentId);
   if (!profile) notFound();
