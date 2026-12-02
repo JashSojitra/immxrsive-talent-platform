@@ -30,7 +30,8 @@ test("site and World reader fonts are served locally", async ({ page }) => {
   await expect(page.locator("h1")).toHaveCSS("font-stretch", "84%");
   for (const path of ["/world/stories-shelf.html", "/world/news-paper.html"]) {
     await page.goto(path);
-    await expect(page.locator("body")).toHaveCSS("font-family", /Mona Sans/);
+    // The shelf body is set in mono by design; the reader uses Mona Sans. Both must come from the local font files.
+    await expect(page.locator("body")).toHaveCSS("font-family", /Mona Sans|Martian Mono/);
   }
   expect(externalFontRequests).toEqual([]);
 });

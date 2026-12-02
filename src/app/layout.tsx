@@ -9,9 +9,9 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 
 import "./globals.css";
 
-const monaSans = Mona_Sans({ subsets: ["latin"], display: "optional", axes: ["wdth"], variable: "--font-mona-sans", fallback: ["Arial", "sans-serif"] });
-const jersey = Jersey_10({ subsets: ["latin"], display: "optional", weight: "400", variable: "--font-jersey-10", fallback: ["Arial", "sans-serif"] });
-const martianMono = Martian_Mono({ subsets: ["latin"], display: "optional", variable: "--font-martian-mono", fallback: ["ui-monospace", "monospace"] });
+const monaSans = Mona_Sans({ subsets: ["latin"], display: "swap", axes: ["wdth"], variable: "--font-mona-sans", fallback: ["Arial", "sans-serif"] });
+const jersey = Jersey_10({ subsets: ["latin"], display: "swap", weight: "400", variable: "--font-jersey-10", fallback: ["Arial", "sans-serif"] });
+const martianMono = Martian_Mono({ subsets: ["latin"], display: "swap", variable: "--font-martian-mono", fallback: ["ui-monospace", "monospace"] });
 
 export const metadata: Metadata = {
   title: {

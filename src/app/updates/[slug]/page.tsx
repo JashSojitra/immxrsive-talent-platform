@@ -1,4 +1,5 @@
 import { launch } from "@/config/launch";
+import { TaggedStudents } from "@/updates/TaggedStudents";
 import { ArticleCover } from "@/updates/Cover";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -17,8 +18,11 @@ const getPost = cache((slug: string) => publicArticle(getRuntimeDatabase(), slug
 type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const a = await getPost((await params).slug); if (!a) return { title: "Post unavailable", robots: { index: false } };
-  const url = `${siteUrl}/updates/${a.slug}`; const image = `${siteUrl}${a.student?.avatarMediaId || a.coverMediaId ? `/media/${a.student?.avatarMediaId ?? a.coverMediaId}` : "/updates/og"}`;
-  return { title: a.title, description: a.excerpt, alternates: { canonical: url }, openGraph: { type: "article", title: a.title, description: a.excerpt, url, images: [{ url: image, alt: a.student?.avatarMediaId ? a.student.name : a.coverAlt || "ImmXrsive Updates & Stories" }], publishedTime: a.publishedAt?.toISOString(), modifiedTime: a.updatedAt.toISOString(), authors: [a.authorDisplayName] }, twitter: { card: "summary_large_image", title: a.title, description: a.excerpt, images: [image] } };
+  const url = `${siteUrl}/updates/${a.slug}`;
+  const imageId = a.coverMediaId ?? a.student?.avatarMediaId;
+  const image = `${siteUrl}${imageId ? `/media/${imageId}` : "/updates/og"}`;
+  const imageAlt = a.coverMediaId ? a.coverAlt : a.student?.avatarMediaId ? a.student.name : "ImmXrsive Updates & Stories";
+  return { title: a.title, description: a.excerpt, alternates: { canonical: url }, openGraph: { type: "article", title: a.title, description: a.excerpt, url, images: [{ url: image, alt: imageAlt }], publishedTime: a.publishedAt?.toISOString(), modifiedTime: a.updatedAt.toISOString(), authors: [a.authorDisplayName] }, twitter: { card: "summary_large_image", title: a.title, description: a.excerpt, images: [image] } };
 }
 export default async function ArticlePage({ params }: Props) {
   const a = await getPost((await params).slug); if (!a) notFound(); const db = getRuntimeDatabase();
@@ -50,6 +54,7 @@ export default async function ArticlePage({ params }: Props) {
         <ReadingProgress>
           <Markdown body={a.bodyMarkdown} numberedSections />
         </ReadingProgress>
+        <TaggedStudents students={a.taggedStudents} />
         {a.tags.length > 0 && <p>Tags: {a.tags.join(" · ")}</p>}
         {student && <aside className={styles.cardBody}>
           {student.avatarMediaId
