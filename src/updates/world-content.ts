@@ -1,5 +1,5 @@
 import type { PublicArticle } from "./service";
-export type StoryHighlight = { title: string; date: string; excerpt: string; href: string; category: "student_success" | "news" | "event" };
+export type StoryHighlight = { title: string; date: string; excerpt: string; href: string; category: "student_success" | "news" | "event"; cover?: { url: string; alt: string } | null };
 export type StoryVolume = { key?: string; highlights?: StoryHighlight[]; name: string; role: string; photoUrl: string | null; excerpt: string; href: string | null; profileHref?: string | null };
 export const NEWSSTAND_SLOTS = 5;
 export type NewsPaper = {
@@ -18,14 +18,18 @@ export function formatPaperDate(date: string): string {
 }
 
 export const comingSoonVolume: StoryVolume = { name: "Coming Soon", role: "Student story", photoUrl: null, excerpt: "A student story is being prepared.", href: null, highlights: [] };
-export function padStoryVolumes(volumes: StoryVolume[]): StoryVolume[] { return Array.from({ length: 7 }, (_, index) => volumes[index] ?? { ...comingSoonVolume }); }
+export function padStoryVolumes(volumes: StoryVolume[]): StoryVolume[] { return Array.from({ length: Math.max(7, volumes.length) }, (_, index) => volumes[index] ?? { ...comingSoonVolume }); }
+function articleCover(post: PublicArticle) {
+  return post.coverMediaId ? { url: "/media/" + post.coverMediaId + "?variant=directory", alt: post.coverAlt } : null;
+}
+
 export function newsstandPapers(posts: PublicArticle[]): NewsPaper[] {
   return posts.flatMap(p => {
     if (p.category !== "event" && p.category !== "news") return [];
     return [{
       title: p.title, date: p.publishedAt ? new Date(p.publishedAt).toISOString() : "",
       excerpt: p.excerpt, href: `/updates/${p.slug}`, category: p.category,
-      cover: p.coverMediaId ? { url: `/media/${p.coverMediaId}?variant=directory`, alt: p.coverAlt } : null,
+      cover: articleCover(p),
     }];
   }).slice(0, NEWSSTAND_SLOTS);
 }
@@ -54,7 +58,16 @@ export function studentBooks(posts: PublicArticle[]): StoryVolume[] {
         books.set(key, book);
       }
       const href = `/updates/${post.slug}`;
-      if (!book.highlights!.some(h => h.href === href)) book.highlights!.push({ title: post.title, date: post.publishedAt ? new Date(post.publishedAt).toISOString() : "", excerpt: post.excerpt, href, category: post.category });
+      if (!book.highlights!.some(highlight => highlight.href === href)) {
+        book.highlights!.push({
+          title: post.title,
+          date: post.publishedAt ? new Date(post.publishedAt).toISOString() : "",
+          excerpt: post.excerpt,
+          href,
+          category: post.category,
+          cover: articleCover(post),
+        });
+      }
     }
   }
   return [...books.values()];
