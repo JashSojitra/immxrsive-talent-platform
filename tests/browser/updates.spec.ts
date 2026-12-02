@@ -60,5 +60,5 @@ test("staff publishes an event, public discovery works, and a story uses staff e
     await expect(page.getByRole("heading", { name: "Dry-run report" })).toBeVisible();
     await page.getByRole("button", { name: "Import", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Import complete" })).toContainText("Created 0, updated 0, skipped 0. Errors and warnings 0.");
-  } finally {if(fixtureUserId) await c.db.update(s.studentProfiles).set({publicationStatus:"unpublished"}).where(eq(s.studentProfiles.ownerUserId,fixtureUserId));await c.client.end();}
+  } finally {if(fixtureUserId) await c.db.update(s.articles).set({status:"archived"}).where(eq(s.articles.createdBy,fixtureUserId));if(fixtureUserId) await c.db.update(s.studentProfiles).set({publicationStatus:"unpublished"}).where(eq(s.studentProfiles.ownerUserId,fixtureUserId));await c.client.end();}
 });
