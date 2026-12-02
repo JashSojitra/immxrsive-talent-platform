@@ -1,9 +1,9 @@
 import "server-only";
 import { withoutPublicContacts } from "@/lib/public-contact";
-import { and, eq, inArray, desc, isNull, sql } from "drizzle-orm";
+import { and, count, eq, inArray, desc, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
-import { partnerCompanies as companies, partnerCollaborations as collaborations, partnerRequests as requests, partnerEvents as events, partnerCollaborationProjects as edges, partnerCollaborationParticipants as participants, projectOfficialVerifications as official, projectVerifiedPartners as partners, projects, studentProfiles, studentAffiliations, authUsers, projectMemberships } from "@/db/schema";
+import { partnerCompanies as companies, partnerCollaborations as collaborations, partnerRequests as requests, partnerEvents as events, partnerCollaborationProjects as edges, partnerCollaborationParticipants as participants, projectOfficialVerifications as official, projectVerifiedPartners as partners, projects, studentProfiles, studentAffiliations, authUsers, projectMemberships, inquiries, partnerInquiries } from "@/db/schema";
 import { lockStaff, fail } from "@/admin/service";
 import { companySchema, collaborationSchema, requestSchema, normalizedDomain } from "./policy";
 import { fetchCompanyHtml, parseCompanyHtml } from "./import";
@@ -13,6 +13,14 @@ type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 async function audit(tx: Tx, actorUserId: string, action: string, subjectId: string, snapshot: unknown) { await tx.insert(events).values({ actorUserId, action, subjectId, snapshot }); }
 function version(actual: number, expected: number) { if(actual !== expected) fail("EDIT_CONFLICT",409,"This record changed. Reload before saving."); }
 const id = z.uuid();
+export async function staffInquiryTotals(db: Database, actor: string) {
+  return db.transaction(async tx => {
+    await lockStaff(tx, actor);
+    const [contextual] = await tx.select({ total: count() }).from(inquiries);
+    const [partner] = await tx.select({ total: count() }).from(partnerInquiries);
+    return { contextual: contextual.total, partner: partner.total };
+  });
+}
 export async function staffQueue(db: Database, actor: string) {
  return db.transaction(async tx => {
   const role = await lockStaff(tx,actor);

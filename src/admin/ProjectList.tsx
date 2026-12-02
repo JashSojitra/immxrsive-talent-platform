@@ -9,14 +9,15 @@ import admin from "./admin.module.css";
 type ProjectRow = Awaited<ReturnType<typeof adminList>>["projects"][number];
 type ShowcaseResult = Awaited<ReturnType<typeof setProjectShowcase>>;
 
-export function AdminProjectList({ rows, initialStatus = "all", canCurate = false }: {
+export function AdminProjectList({ rows, initialStatus = "all", initialSort = "updated", canCurate = false }: {
   rows: ProjectRow[];
   initialStatus?: string;
+  initialSort?: "updated" | "showcase";
   canCurate?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState(initialStatus);
-  const [sort, setSort] = useState("updated");
+  const [sort, setSort] = useState<string>(initialSort);
   const [saved, setSaved] = useState<Record<string, ShowcaseResult>>({});
   const filtered = rows.map(row => ({ ...row, ...saved[row.id] }))
     .filter(row => (status === "all" || status === row.lifecycle)

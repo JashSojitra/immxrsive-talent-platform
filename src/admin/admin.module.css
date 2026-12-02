@@ -6,7 +6,6 @@
 .frame { display:grid; grid-template-columns:210px minmax(0,1fr); gap:40px; padding-top:32px; }
 .accessFrame { max-width:720px; margin:64px auto 40px; padding:32px; background:var(--surface); border:1px solid var(--line); }
 .sidebar { display:flex; flex-direction:column; gap:5px; align-self:start; position:sticky; top:100px; }
-.sidebar > p { margin:6px 12px 16px; font-size:.68rem; letter-spacing:.13em; text-transform:uppercase; color:var(--muted); }
 .sidebar a { display:flex; align-items:center; min-height:46px; padding:12px; border:1px solid transparent; text-decoration:none; color:var(--muted); font-size:.8rem; }
 .sidebar a[aria-current="page"] { border-color:var(--line); background:var(--surface-raised); color:var(--bone); box-shadow:inset 2px 0 var(--signal); }
 .main { min-width:0; }
@@ -40,7 +39,7 @@
 .status[data-status="draft"] { color:var(--signal); }
 @media (hover:hover) and (pointer:fine) { .sidebar a:hover { color:var(--bone); background:var(--surface); } .metrics a:hover { border-color:var(--muted); } .projectRow h2 a:hover { color:var(--signal); } }
 @media(max-width:1000px) { .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .frame { gap:24px; grid-template-columns:180px minmax(0,1fr); } }
-@media(max-width:760px) { .frame { grid-template-columns:minmax(0,1fr); gap:28px; padding-top:20px; } .sidebar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); position:static; gap:4px; } .sidebar > p { grid-column:1/-1; margin-left:0; } .sidebar a { font-size:.75rem; border-color:var(--line); } .filters { grid-template-columns:minmax(0,1fr); gap:0; } .toolbar { align-items:center; } .role { margin-left:0; } .toolbar > p { font-size:.76rem; gap:8px; } .accessFrame { padding:24px; margin-top:32px; } .metrics a { padding:18px; } }
+@media(max-width:760px) { .frame { grid-template-columns:minmax(0,1fr); gap:28px; padding-top:20px; } .sidebar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); position:static; gap:4px; } .sidebar a { font-size:.75rem; border-color:var(--line); } .filters { grid-template-columns:minmax(0,1fr); gap:0; } .toolbar { align-items:center; } .role { margin-left:0; } .toolbar > p { font-size:.76rem; gap:8px; } .accessFrame { padding:24px; margin-top:32px; } .metrics a { padding:18px; } }
 @media(prefers-reduced-motion:reduce) { .portal * { scroll-behavior:auto; animation:none; transition:none; } }
 
 .queueMetrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
@@ -69,3 +68,42 @@
 .cleanupTable { min-width: 42rem; }
 .cleanupTable input[type="checkbox"] { width: 1.25rem; height: 1.25rem; accent-color: var(--signal); }
 .cleanupTable th[scope="row"] { color: var(--bone); font-size: inherit; }
+
+.pageHeader {
+  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.pageHeader h1 { margin: 0; }
+.sidebar { gap: .75rem; }
+@media (min-width: 761px) {
+  .sidebar { max-height: calc(100dvh - 110px); overflow-y: auto; }
+  .sidebar a:focus-visible { outline-offset: -3px; }
+}
+.sidebar a { min-height: 44px; padding: .55rem .75rem; overflow-wrap: anywhere; }
+.navGroup { border-top: 1px solid var(--line); padding-top: .5rem; }
+.navGroup > p {
+  margin: .25rem .75rem;
+  color: var(--muted);
+  font: 500 .68rem/1.5 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.summaryMetrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.metrics a { overflow-wrap: anywhere; }
+.metrics strong, .main td, .role { font-family: var(--font-mono); }
+.metrics strong { font-size: clamp(1.3rem, 2.5vw, 2.1rem); }
+.main :is(fieldset, input, select, textarea, .scroll) { min-width: 0; max-width: 100%; }
+.main pre { max-width: 100%; overflow: auto; }
+.main .scroll:focus-visible { outline-offset: 2px; }
+.portal :is(button, a[data-github-sign-in]) { max-width: 100%; white-space: normal; }
+
+@media (max-width: 1100px) {
+  .summaryMetrics { grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); }
+}
+@media (max-width: 760px) {
+  .sidebar { align-items: start; gap: .75rem; }
+  .sidebar > a { grid-column: 1 / -1; }
+  .navGroup a { border-color: transparent; }
+  .main td, .main th { padding-inline: .55rem; }
+}

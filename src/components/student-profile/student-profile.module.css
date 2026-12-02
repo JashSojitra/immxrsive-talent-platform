@@ -183,7 +183,7 @@
 .page[data-preset="editorial"] .hero { grid-template-columns: .7fr 2.3fr; padding-top: 110px; }
 .page[data-preset="editorial"] .sectionHeading h2,
 .page[data-preset="editorial"] .inquirySection h2 {
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   letter-spacing: -.055em;
 }
 .page[data-preset="editorial"] .hero h1 { max-width: 900px; font-size: clamp(5rem, 9vw, 8.4rem); }

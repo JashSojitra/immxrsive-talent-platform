@@ -17,7 +17,7 @@
 .card h2 a, .card h3 a { text-decoration: none; text-underline-offset: .2em; text-decoration-thickness: 1px; }
 .card h2 a:hover, .card h3 a:hover, .card h2 a:focus-visible, .card h3 a:focus-visible { text-decoration: underline; }
 .card a:focus-visible { outline: 2px solid var(--flare); outline-offset: 4px; }
-.meta { display: flex; flex-wrap: wrap; gap: .8rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.meta { font-family: var(--font-mono); display: flex; flex-wrap: wrap; gap: .8rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 .body { max-width: 760px; margin: 3rem auto; line-height: 1.8; overflow-wrap: anywhere; }
 .body h2 { font-size: 2rem; margin-top: 2rem; }
 .body a { color: var(--flare); text-decoration: underline; }
@@ -38,3 +38,24 @@
 .storySubject { display: flex; gap: .65rem; align-items: center; }
 .storySubject img { border-radius: 50%; object-fit: cover; }
 .storySubject small { display: block; color: var(--muted); }
+
+.readingProgress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 210;
+  height: 3px;
+  background: var(--flare);
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+.sectionHeading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: .75rem;
+}
+.sectionNumber {
+  font: 500 .8rem/1 var(--font-mono);
+  color: var(--flare);
+}

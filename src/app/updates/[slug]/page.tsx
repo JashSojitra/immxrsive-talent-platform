@@ -8,6 +8,7 @@ import { notFound } from "next/navigation";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { publicArticle, publicArticles } from "@/updates/service";
 import { categoryLabel, readingMinutes, siteUrl } from "@/updates/policy";
+import { ReadingProgress } from "@/updates/ReadingProgress";
 import { Markdown } from "@/updates/Markdown";
 import { ArticleCard } from "@/updates/Cards";
 import styles from "@/updates/updates.module.css";
@@ -24,5 +25,48 @@ export default async function ArticlePage({ params }: Props) {
   const { student } = a;
   const related = await publicArticles(db, a.category, 4);
   const schema = { "@context": "https://schema.org", "@type": "BlogPosting", headline: a.title, description: a.excerpt, datePublished: a.publishedAt?.toISOString(), dateModified: a.updatedAt.toISOString(), author: { "@type": "Person", name: a.authorDisplayName }, about: student ? { "@type": "Person", name: student.name, jobTitle: student.headline || undefined, image: student.avatarMediaId ? `${siteUrl}/media/${student.avatarMediaId}` : undefined, url: student.id ? `${siteUrl}/students/${student.id}` : undefined } : undefined, mainEntityOfPage: `${siteUrl}/updates/${a.slug}`, image: `${siteUrl}${a.coverMediaId ? `/media/${a.coverMediaId}` : "/updates/og"}` };
-  return <main className={styles.page}><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} /><Link href="/updates">All updates</Link><article><header className={styles.heading}><div className={styles.meta}><span className="ui-eyebrow">{categoryLabel[a.category]}</span>{a.publishedAt && <time dateTime={a.publishedAt.toISOString()}>{a.publishedAt.toLocaleDateString("en-CA", { timeZone: "America/Toronto" })}</time>}<span>{readingMinutes(a.bodyMarkdown)} min read</span></div><h1 className="ui-display">{a.title}</h1><p>{a.excerpt}</p><p>By {a.authorDisplayName}</p></header><ArticleCover article={a} hero /><div className={styles.body}>{a.category === "event" && (a.eventName || a.eventDate || a.eventLocation) && <aside><h2>Event details</h2><p>{a.eventName}</p>{a.eventDate && <time dateTime={a.eventDate}>{a.eventDate}</time>}<p>{a.eventLocation}</p></aside>}<Markdown body={a.bodyMarkdown} />{a.tags.length>0 && <p>Tags: {a.tags.join(" · ")}</p>}{student && <aside className={styles.cardBody}>{student.avatarMediaId && <Image src={`/media/${student.avatarMediaId}`} alt="" width={96} height={96} className={styles.avatar} unoptimized />}{!student.avatarMediaId && <span className={`${styles.avatar} ${styles.avatarFallback}`} aria-hidden="true">{student.name.charAt(0)}</span>}<h2>{student.name}</h2><p>{student.headline}</p>{student.id && <Link href={`/students/${student.id}`}>View portfolio</Link>} <Link className="ui-button ui-button-primary" href={launch.showTalent && student.id ? `/inquiry/student/${student.id}` : `/contact?story=${a.slug}`}>Ask ImmXrsive to connect you</Link></aside>}</div></article>{related.some(r=>r.id!==a.id) && <section><h2>Related posts</h2><div className={styles.grid}>{related.filter(r=>r.id!==a.id).slice(0,3).map(r=><ArticleCard key={r.id} article={r} />)}</div></section>}</main>;
+  return <main className={styles.page}>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
+    <Link href="/updates">All updates</Link>
+    <article>
+      <header className={styles.heading}>
+        <div className={styles.meta}>
+          <span className="ui-eyebrow">{categoryLabel[a.category]}</span>
+          {a.publishedAt && <time dateTime={a.publishedAt.toISOString()}>{a.publishedAt.toLocaleDateString("en-CA", { timeZone: "America/Toronto" })}</time>}
+          <span>{readingMinutes(a.bodyMarkdown)} min read</span>
+        </div>
+        <h1 className="ui-display">{a.title}</h1>
+        <p>{a.excerpt}</p>
+        <p>By {a.authorDisplayName}</p>
+      </header>
+      <ArticleCover article={a} hero />
+      <div className={styles.body}>
+        {a.category === "event" && (a.eventName || a.eventDate || a.eventLocation) && <aside>
+          <h2>Event details</h2>
+          <p>{a.eventName}</p>
+          {a.eventDate && <time dateTime={a.eventDate}>{a.eventDate}</time>}
+          <p>{a.eventLocation}</p>
+        </aside>}
+        <ReadingProgress>
+          <Markdown body={a.bodyMarkdown} numberedSections />
+        </ReadingProgress>
+        {a.tags.length > 0 && <p>Tags: {a.tags.join(" · ")}</p>}
+        {student && <aside className={styles.cardBody}>
+          {student.avatarMediaId
+            ? <Image src={`/media/${student.avatarMediaId}`} alt="" width={96} height={96} className={styles.avatar} unoptimized />
+            : <span className={`${styles.avatar} ${styles.avatarFallback}`} aria-hidden="true">{student.name.charAt(0)}</span>}
+          <h2>{student.name}</h2>
+          <p>{student.headline}</p>
+          {student.id && <Link href={`/students/${student.id}`}>View portfolio</Link>}{" "}
+          <Link className="ui-button ui-button-primary" href={launch.showTalent && student.id ? `/inquiry/student/${student.id}` : `/contact?story=${a.slug}`}>Ask ImmXrsive to connect you</Link>
+        </aside>}
+      </div>
+    </article>
+    {related.some(post => post.id !== a.id) && <section>
+      <h2>Related posts</h2>
+      <div className={styles.grid}>
+        {related.filter(post => post.id !== a.id).slice(0, 3).map(post => <ArticleCard key={post.id} article={post} />)}
+      </div>
+    </section>}
+  </main>;
 }

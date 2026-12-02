@@ -1,6 +1,6 @@
 ﻿// @vitest-environment jsdom
 import "./setup";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 vi.mock("next/navigation", () => ({ usePathname: () => "/admin/projects/new" }));
 import { AdminNavigation } from "@/admin/AdminNavigation";
@@ -10,7 +10,12 @@ test("admin navigation highlights the specific destination and shows eligible ac
   expect(screen.getByRole("link", { name: "Create project" })).toHaveAttribute("aria-current", "page");
   expect(screen.getByRole("link", { name: "Project library" })).not.toHaveAttribute("aria-current");
   expect(screen.getByRole("link", { name: "Staff access" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Launch cleanup" })).toHaveAttribute("href", "/admin/launch-cleanup");
+  const nav = screen.getByRole("navigation", { name: "Administration" });
+  for (const name of ["Content", "Projects", "People", "Site & launch", "System"]) {
+    expect(within(nav).getByRole("region", { name })).toBeVisible();
+  }
+  expect(within(screen.getByRole("region", { name: "Site & launch" })).getByRole("link", { name: "Launch cleanup" }))
+    .toHaveAttribute("href", "/admin/launch-cleanup");
 });
 
 test("curator navigation omits write and role administration actions", () => {
