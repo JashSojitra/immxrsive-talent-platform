@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { CollaborationLink } from "@/components/layout/CollaborationLink";
 import { DEMO_ALLOW, DEMO_SANDBOX, type DemoTier } from "@/projects/evidence-url";
 import styles from "./project-demo.module.css";
 
 export const COLLABORATION_DELAY_MS = 10_000;
+const POPUP_BOTTOM_OFFSET = 76;
+const POPUP_TOP_OFFSET = 16;
 
 type Props = {
   title: string;
@@ -25,6 +27,26 @@ export function EmbeddedDemo({ title, url, tier, frame, promptedRef, onLoad, onE
   const [delayElapsed, setDelayElapsed] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const showPopup = loaded && delayElapsed && !dismissed;
+  const [placement, setPlacement] = useState<"bottom" | "top">("bottom");
+
+  // Keep the prompt off the player: bottom centre by default, top centre when the bottom would cover the demo.
+  useLayoutEffect(() => {
+    if (!showPopup) return;
+    function place() {
+      const player = frame.current?.getBoundingClientRect();
+      const prompt = popup.current?.getBoundingClientRect();
+      if (!player || !prompt) return;
+      const gap = 8;
+      const bottomTop = window.innerHeight - POPUP_BOTTOM_OFFSET - prompt.height;
+      const coversBottom = player.bottom + gap > bottomTop && player.top < window.innerHeight;
+      const fitsTop = player.top >= POPUP_TOP_OFFSET + prompt.height + gap;
+      setPlacement(coversBottom && fitsTop ? "top" : "bottom");
+    }
+    place();
+    window.addEventListener("scroll", place, { passive: true });
+    window.addEventListener("resize", place);
+    return () => { window.removeEventListener("scroll", place); window.removeEventListener("resize", place); };
+  }, [showPopup, frame]);
 
   useEffect(() => {
     const element = region.current;
@@ -65,7 +87,7 @@ export function EmbeddedDemo({ title, url, tier, frame, promptedRef, onLoad, onE
       />
     </div>
     {showPopup && createPortal(
-      <aside className={styles.collaborationPopup} ref={popup} aria-label="Industry collaboration">
+      <aside className={`${styles.collaborationPopup} ${placement === "top" ? styles.collaborationPopupTop : ""}`} data-placement={placement} ref={popup} aria-label="Industry collaboration">
         <p role="status">Like what you see? Propose a collaboration with ImmXrsive</p>
         <CollaborationLink className="ui-button ui-button-primary" />
         <button type="button" aria-label="Close collaboration prompt" onClick={() => {

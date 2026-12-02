@@ -48,7 +48,10 @@ test("official playable fixture interacts inside an isolated frame while fallbac
     // Interacting inside the frame can nudge the page; measure from the same centred position the Play button scrolls to.
     await region.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
     const [playerBounds, promptBounds] = await Promise.all([iframe.boundingBox(), prompt.boundingBox()]);
-    expect(playerBounds!.y + playerBounds!.height).toBeLessThanOrEqual(promptBounds!.y);
+    // The prompt sits bottom centre, or top centre when the bottom would cover the player; it never overlaps it.
+    const promptAbove = promptBounds!.y + promptBounds!.height <= playerBounds!.y;
+    const promptBelow = playerBounds!.y + playerBounds!.height <= promptBounds!.y;
+    expect(promptAbove || promptBelow).toBe(true);
     await page.keyboard.press("Escape");
     await expect(prompt).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Propose a collaboration", exact: true })).toBeVisible();

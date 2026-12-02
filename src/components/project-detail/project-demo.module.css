@@ -79,6 +79,7 @@
   color: var(--bone);
   box-shadow: 0 8px 32px rgb(0 0 0 / .45);
 }
+.collaborationPopupTop { inset: calc(16px + env(safe-area-inset-top)) auto auto 50%; }
 .collaborationPopup p { margin: 0; font-weight: 650; }
 .collaborationPopup button {
   position: absolute;
