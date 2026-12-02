@@ -1,19 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { LegacyImportReport } from "@/fixtures/legacy-import";
 import styles from "@/components/project-editor/project-editor.module.css";
+
+const entities = ["students", "projects", "companies", "collaborations"] as const;
 
 export function LegacyImportPanel() {
   const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState<string>();
   const [report, setReport] = useState<LegacyImportReport>();
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [operation, setOperation] = useState<"preview" | "import">();
+  const pending = useRef(false);
+  const busy = operation !== undefined;
 
   async function submit(dryRun: boolean) {
-    if (!file || (!dryRun && preview === undefined)) return;
-    setBusy(true);
+    if (pending.current || !file || (!dryRun && preview === undefined)) return;
+    pending.current = true;
+    setOperation(dryRun ? "preview" : "import");
     setMessage("");
     setReport(undefined);
     if (dryRun) setPreview(undefined);
@@ -33,22 +38,35 @@ export function LegacyImportPanel() {
       });
       if (!response.ok) {
         if (response.status === 422) {
-          const failure = await response.json() as { error?: { details?: { field: string }[] } };
-          const fields = failure.error?.details?.map(detail => detail.field || "export").join(", ");
-          throw new Error(fields ? `Check these fields in the legacy export: ${fields}.` : "Check the legacy export format.");
+          const failure = await response.json();
+          const details = failure.error?.details?.map((detail: { field: string; message: string }) => `${detail.field || "Export"} — ${detail.message}`).join(" ");
+          throw new Error(details || "Check the legacy export format and run a new preview.");
         }
         if (response.status === 413) throw new Error("Choose a smaller JSON export.");
         if (response.status === 401 || response.status === 403) throw new Error("Sign in with an administrator account to import.");
-        throw new Error("Legacy import failed. Check the database connection and migrations.");
+        throw new Error("The legacy import could not run. Check the import diagnostics and try again.");
       }
       setReport(await response.json() as LegacyImportReport);
       setPreview(dryRun ? source : undefined);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Legacy import failed.");
+      setMessage(`${dryRun ? "Dry run failed" : "Import failed"} — ${error instanceof Error ? error.message : "Try again."}`);
     } finally {
-      setBusy(false);
+      pending.current = false;
+      setOperation(undefined);
     }
   }
+
+  const totals = report && entities.reduce((total, entity) => ({
+    created: total.created + report.counts[entity].created,
+    updated: total.updated + report.counts[entity].updated,
+    skipped: total.skipped + report.counts[entity].skipped,
+  }), { created: 0, updated: 0, skipped: 0 });
+
+  const findings = report ? report.issues.length + report.validation.duplicate_student_candidates.length
+    + report.validation.broken_references.length : 0;
+  const summary = report && totals && (report.dryRun
+    ? `Dry run complete. Would create ${totals.created}, update ${totals.updated}, and skip ${totals.skipped}. Errors and warnings ${findings}.`
+    : `Import complete. Created ${totals.created}, updated ${totals.updated}, skipped ${totals.skipped}. Errors and warnings ${findings}.`);
 
   return <section className={styles.card}>
     <p>Choose a legacy JSON export and review the dry-run report before importing.</p>
@@ -59,17 +77,19 @@ export function LegacyImportPanel() {
       setMessage("");
     }} /></label>
     <div className={styles.actions}>
-      <button type="button" onClick={() => void submit(true)} disabled={!file || busy}>Dry run</button>
-      <button type="button" onClick={() => void submit(false)} disabled={preview === undefined || busy}>Import</button>
+      <button type="button" onClick={() => void submit(true)} disabled={!file || busy}>{operation === "preview" ? "Checking export…" : "Dry run"}</button>
+      <button type="button" onClick={() => void submit(false)} disabled={preview === undefined || busy}>{operation === "import" ? "Importing…" : "Import"}</button>
     </div>
-    {busy && <p role="status">Processing legacy export…</p>}
+    <p role="status">{operation === "preview" ? "Checking the legacy export…" :
+      operation === "import" ? "Importing the legacy export…" :
+        summary}</p>
     {message && <p role="alert">{message}</p>}
-    {report && <section aria-label="Legacy import report" aria-live="polite">
+    {report && <section aria-label="Legacy import report">
       <h2>{report.dryRun ? "Dry-run report" : "Import report"}</h2>
       <p>Conflict counts identify records with a review finding, including records eligible for import.</p>
       <table>
         <thead><tr><th scope="col">Records</th><th scope="col">Source</th><th scope="col">Created</th><th scope="col">Updated</th><th scope="col">Skipped</th><th scope="col">Conflicts</th></tr></thead>
-        <tbody>{(["students", "projects", "companies", "collaborations"] as const).map(entity => {
+        <tbody>{entities.map(entity => {
           const count = report.counts[entity];
           return <tr key={entity}>
             <th scope="row">{entity}</th><td>{report.validation.source_counts[entity]}</td>
@@ -77,7 +97,8 @@ export function LegacyImportPanel() {
           </tr>;
         })}</tbody>
       </table>
-      <h3>Validation findings</h3>
+      <h3>Errors and warnings</h3>
+      <p>Skipped records can include unchanged records and duplicates.</p>
       <ul>
         {report.validation.duplicate_student_candidates.map(row => <li key={row.legacy_id}>
           {row.legacy_id} may duplicate {row.possible_duplicate_of} ({row.reason}).

@@ -56,9 +56,12 @@ test("offline story publishing and every public application route keep student c
     await page.getByLabel("Private Algoma email").fill(address.toUpperCase());
     await page.getByLabel("Body (Markdown)").fill(`The team built a useful prototype. [Email](mailto:${address}) or call 705-555-0109.`);
     const publish = page.getByRole("button", { name: "Publish", exact: true });
+    const consent = page.getByRole("checkbox", { name: /Consent handled by staff via email/ });
+    await expect(consent).toBeChecked();
+    await consent.uncheck();
     await publish.click();
-    await expect(page.getByText("Record the source of the student's consent.")).toBeVisible();
-    await page.getByLabel("Consent source").fill("Email, Nov 10 2026");
+    await expect(page.getByRole("group", { name: "Post details" }).getByRole("alert")).toContainText("before publishing");
+    await consent.check();
     const upload = page.getByRole("group", { name: "Student story photo" });
     await upload.locator("input[type=file]").setInputFiles({
       name: "synthetic-story-photo.png", mimeType: "image/png",
@@ -109,7 +112,9 @@ test("offline story publishing and every public application route keep student c
     ]) {
       const response = await visitor.goto(`${origin}${path}`, { waitUntil: "domcontentloaded" });
       expect(response?.status(), path).toBe(/^\/(talent|projects|partners|missing-public-route)$|^\/(partners\/|inquiry\/(student|partner)\/)/.test(path) ? 404 : 200);
-      expect(await response!.text(), path).not.toMatch(blockedContact);
+      // Encoded npm scopes in generated JavaScript chunk names are not addresses.
+      const html = (await response!.text()).replace(/\/_next\/static\/chunks\/[\w.%~-]+\.js\b/g, "");
+      expect(html, path).not.toMatch(blockedContact);
       if (["/", "/updates"].includes(path)) {
         const story = visitor.getByRole("article").filter({ hasText: title });
         await expect(story.getByText("Student without a platform profile", { exact: false })).toBeVisible();

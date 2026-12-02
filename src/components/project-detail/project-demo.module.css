@@ -79,6 +79,7 @@
   color: var(--bone);
   box-shadow: 0 8px 32px rgb(0 0 0 / .45);
 }
+.collaborationPopupTop { inset: calc(16px + env(safe-area-inset-top)) auto auto 50%; }
 .collaborationPopup p { margin: 0; font-weight: 650; }
 .collaborationPopup button {
   position: absolute;
@@ -92,5 +93,10 @@
   font: inherit;
   font-size: 1.5rem;
   cursor: pointer;
+}
+@media (max-width: 560px) {
+  /* Compact on phones so the prompt fits beside the player: the sentence stays available to screen readers. */
+  .collaborationPopup { padding: 8px 58px 8px 12px; }
+  .collaborationPopup p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .collaborationPopup :is(a, button):focus-visible { outline: 2px solid var(--electric); outline-offset: 3px; }
