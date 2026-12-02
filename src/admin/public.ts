@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { adminCreditLinks, adminProjectDetails, projects, studentAffiliations, studentProfiles } from "@/db/schema";
 import type { PublicProjectDetail } from "@/db/queries/project-detail";
@@ -6,12 +6,16 @@ import type { AdminContent } from "./policy";
 import { resolvedEmailCredits } from "./credit-queries";
 import { queryProjectScreenshots } from "@/projects/screenshot-queries";
 export type PublicAdminPresentation = Omit<AdminContent, "credits">;
-export function projectPresentation(id: string, content: AdminContent, links: Set<string> = new Set(), emailLinks = new Map<number, string>()): PublicProjectDetail {
+export function projectPresentation(id: string, content: AdminContent, links: Set<string> = new Set(), emailLinks = new Map<number, string>(), hiddenCredits = new Set<number>()): PublicProjectDetail {
   const { credits, ...presentation } = content;
   return {
     id, title: content.title, description: content.description, domain: content.domain, technologies: content.technologies, projectDate: content.startDate, projectStatus: content.projectStatus,
     managementMode: "ADMIN_MANAGED", adminPresentation: presentation,
-    contributors: credits.map((c, i) => { const profileId = emailLinks.get(i) ?? c.profileId?.toLowerCase(); return { studentId: `credit-${i}`, name: c.name, role: c.role, headline: "Project credit", statement: c.statement, profileUrl: profileId && links.has(profileId) ? `/students/${profileId}` : "" }; }),
+    contributors: credits.flatMap((c, i) => {
+      if (hiddenCredits.has(i)) return [];
+      const profileId = emailLinks.get(i) ?? c.profileId?.toLowerCase();
+      return [{ studentId: `credit-${i}`, name: c.name, role: c.role, headline: "Project credit", statement: c.statement, profileUrl: profileId && links.has(profileId) ? `/students/${profileId}` : "" }];
+    }),
     assets: [
       ...(content.originalRepository ? [{ type: "source", label: "Original source repository", url: content.originalRepository }] : []),
       ...(content.adaptedRepository ? [{ type: "source", label: "Adapted demo source", url: content.adaptedRepository }] : []),
@@ -30,8 +34,16 @@ export async function queryAdminPublicProject(db: Database, id: string) {
     .innerJoin(studentProfiles, eq(studentProfiles.id, adminCreditLinks.profileId))
     .innerJoin(studentAffiliations, eq(studentAffiliations.userId, studentProfiles.ownerUserId))
     .where(and(eq(adminCreditLinks.projectId, id), inArray(studentProfiles.id, ids), eq(studentProfiles.publicationStatus, "published"), eq(studentAffiliations.status, "verified"))) : [];
+  const suppressed = ids.length ? await db.select({ id: studentProfiles.id }).from(studentProfiles).where(and(
+    inArray(studentProfiles.id, ids), isNotNull(studentProfiles.retiredAt), eq(studentProfiles.retiredWithPublicCredit, false),
+  )) : [];
+  const hiddenProfiles = new Set(suppressed.map(profile => profile.id));
+  const hiddenCredits = new Set(resolved.filter(credit => hiddenProfiles.has(credit.profileId)).map(credit => credit.creditIndex));
+  row.content.credits.forEach((credit, index) => {
+    if (credit.profileId && hiddenProfiles.has(credit.profileId.toLowerCase())) hiddenCredits.add(index);
+  });
   const emailLinks = new Map(resolved.filter(c => c.publicationStatus === "published").map(c => [c.creditIndex, c.profileId]));
-  return { ...projectPresentation(row.id, row.content, new Set([...profiles.map(p => p.id), ...emailLinks.values()]), emailLinks), screenshots: await queryProjectScreenshots(db, [id]) };
+  return { ...projectPresentation(row.id, row.content, new Set([...profiles.map(p => p.id), ...emailLinks.values()]), emailLinks, hiddenCredits), screenshots: await queryProjectScreenshots(db, [id]) };
 }
 export interface CuratedCredit { projectId: string; title: string; summary: string; domain: string; roles: string[]; technologies: string[]; published?: boolean }
 // Read-only reverse view of admin_credit_links. A credit is descriptive
