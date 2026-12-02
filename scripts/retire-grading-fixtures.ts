@@ -1,27 +1,18 @@
 import "dotenv/config";
 
-import { readFile } from "node:fs/promises";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { canManage } from "../src/admin/policy";
 import { createDatabase } from "../src/db/client";
 import { logicalDatabaseIdentity } from "../src/db/safety";
 import { adminEvents, legacyIdentityMap, partnerCompanies, projects, students, studioRoles } from "../src/db/schema";
+import { gradingIdentities } from "../src/fixtures/grading-identities";
 import type { Role } from "../src/studio/policy";
 
-const entities = ["students", "projects", "companies"] as const;
-type Entity = typeof entities[number];
+type Entity = Exclude<keyof typeof gradingIdentities, "collaborations">;
 type Target = { entity: Entity; id: string; legacyId: string; from: string; to: string };
 const auditAction = "retire_grading_fixture";
 
 class UsageError extends Error {}
-
-async function fixtureIds(file: string) {
-  const source = JSON.parse(await readFile(new URL(`../data/fixtures/final/${file}`, import.meta.url), "utf8")) as
-    Record<Entity, { id?: string; legacy_id?: string }[]>;
-  return Object.fromEntries(entities.map(entity => [
-    entity, source[entity].map(row => row.legacy_id ?? row.id!),
-  ])) as Record<Entity, string[]>;
-}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -34,8 +25,6 @@ async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new UsageError("DATABASE_URL is required.");
   const database = logicalDatabaseIdentity(url).key;
-  const legacy = await fixtureIds("legacy_export.json");
-  const scale = await fixtureIds("scale_fixture.json");
   const { db, client } = createDatabase(url);
   try {
     const changes = await db.transaction(async tx => {
@@ -51,7 +40,7 @@ async function main() {
       await tx.execute(sql`select pg_advisory_xact_lock(192843, 17)`);
       const scope = (entity: Entity) => and(
         eq(legacyIdentityMap.entityType, entity),
-        inArray(legacyIdentityMap.legacyId, [...legacy[entity], ...scale[entity]]),
+        inArray(legacyIdentityMap.legacyId, gradingIdentities[entity]),
       );
       const priorEvents = await tx.select({
         entity: sql<string>`${adminEvents.snapshot}->>'entity'`,
