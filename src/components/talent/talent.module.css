@@ -61,7 +61,7 @@
 .cardTopline { display: flex; justify-content: space-between; gap: 10px; font-size: .72rem; color: var(--muted); }
 .cardTopline span:last-child { color: var(--electric); }
 .cardIdentity { display: grid; grid-template-columns: 48px minmax(0,1fr); gap: 14px; align-items: start; margin: 26px 0 22px; }
-.avatarMark { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 50%; background: color-mix(in srgb,var(--signal) 12%,var(--ink)); color: var(--signal); font-family: "Instrument Serif",Georgia,serif; font-size: 1.65rem; }
+.avatarMark { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 50%; background: color-mix(in srgb,var(--signal) 12%,var(--ink)); color: var(--signal); font-family: var(--font-accent); text-transform: uppercase; font-size: 1.65rem; }
 .cardIdentity h3 { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; }
 .cardIdentity p { margin: 7px 0 0; color: var(--muted); font-size: .875rem; line-height: 1.55; }
 .skillList { display: flex; flex-wrap: wrap; align-content: start; list-style: none; gap: 6px; padding: 0; margin: 0 0 24px; }

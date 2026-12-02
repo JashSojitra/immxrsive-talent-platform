@@ -22,6 +22,35 @@ test("anonymous administrator access and forged requests are denied", async ({ p
     const response = await request.get(path); expect(response.status()).toBe(401); expect(response.headers()["cache-control"]).toContain("no-store");
   }
 });
+test("dashboard groups staff navigation and links to existing sections", async ({ page }) => {
+  const c = createDatabase(process.env.TEST_DATABASE_URL!);
+  try {
+    const { user } = await signInAdmin(page, c.db);
+    await c.db.insert(s.studioRoles).values({ userId: user.id, role: "xr_admin" });
+    await page.goto("/admin");
+    const navigation = page.getByRole("navigation", { name: "Administration" });
+    for (const name of ["Content", "Projects", "People", "Site & launch", "System"]) {
+      await expect(navigation.getByRole("region", { name })).toBeVisible();
+    }
+    await expect(navigation.getByRole("link", { name: "Launch cleanup" })).toHaveCount(0);
+    const summary = page.getByRole("navigation", { name: "Dashboard summary" });
+    for (const label of ["Pending reviews", "Published projects", "Stories & updates", "Inquiries", "Featured items"]) {
+      await expect(summary.getByRole("link", { name: label })).toContainText(/\d/);
+    }
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await summary.getByRole("link", { name: "Featured items" }).click();
+    await expect(page.getByLabel("Sort projects")).toHaveValue("showcase");
+    await page.goto("/admin");
+    await summary.getByRole("link", { name: "Inquiries" }).click();
+    await expect(page).toHaveURL(/\/admin\/partners#inquiries$/);
+    await expect(page.getByRole("heading", { name: "Inquiries", exact: true })).toBeVisible();
+    await c.db.update(s.studioRoles).set({ role: "platform_super_admin" }).where(eq(s.studioRoles.userId, user.id));
+    await page.goto("/admin");
+    await expect(navigation.getByRole("link", { name: "Launch cleanup" })).toBeVisible();
+  } finally {
+    await c.client.end();
+  }
+});
 test("staff import, configure, credit, preview and publish without student account", async ({ page }, info) => {
   test.setTimeout(90000);
   const c = createDatabase(process.env.TEST_DATABASE_URL!); const db = c.db;
@@ -275,6 +304,7 @@ test("launch cleanup is super-admin only and requires a reviewed confirmation", 
     await db.insert(s.projects).values({ id, title, description: "Fixture evidence", domain: "XR", publicationStatus: "published" });
     await page.goto("/admin/launch-cleanup");
     await expect(page.getByRole("heading", { name: "Launch cleanup" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
     const selection = page.getByRole("checkbox", { name: `Select ${title}` });
     await expect(selection).toBeChecked();
     await page.getByRole("button", { name: "Clear selection" }).click();

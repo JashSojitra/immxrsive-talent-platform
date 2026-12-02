@@ -3,7 +3,8 @@
      Owner-confirmed free to use. Bundled three.js r149 retains its MIT notice. -->
 <html lang="en">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-il9ySZA7VNMPefcIaZ0v7S1qHQdBpM1BN30fAbtaInE=' 'sha256-nqlt82QDCKprXMU7Oi210z0w9dsNY9kHKLwGuB016FM='; style-src 'sha256-RXSGPuGrRV+J7/GDnAXgwgz3k6CZQQQ2pFmIJWh4hFI='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-il9ySZA7VNMPefcIaZ0v7S1qHQdBpM1BN30fAbtaInE=' 'sha256-nqlt82QDCKprXMU7Oi210z0w9dsNY9kHKLwGuB016FM='; style-src 'self' 'sha256-gRs+JNJnA/IN0vci90bd69ROPyzdg0h5v+sQJdV94io='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="./fonts.css">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The XR Times | ImmXrsive</title>
@@ -14,7 +15,7 @@ html,body{height:100%;background:var(--bg);overflow:hidden;
   touch-action:none;overscroll-behavior:none}
 body{
   color:var(--ink);
-  font-family:system-ui,sans-serif;
+  font-family:"Mona Sans",Arial,sans-serif;
   -webkit-font-smoothing:antialiased;
 }
 .mono{font-size:10px;letter-spacing:.2em;text-transform:uppercase;font-weight:500;color:var(--dim)}
@@ -23,7 +24,7 @@ body{
 #bg{position:fixed;inset:0;z-index:1;overflow:hidden}
 #bg h1{
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-  font-family:Georgia,serif;font-weight:600;letter-spacing:-.055em;
+  font-family:"Mona Sans",Arial,sans-serif;font-weight:600;letter-spacing:-.055em;
   font-size:clamp(96px,18.6vw,420px);line-height:.8;white-space:nowrap;
   color:rgba(242,242,240,.125);
   -webkit-user-select:none;user-select:none;
@@ -60,16 +61,16 @@ html:has(body:not(.scene-ready)),body:not(.scene-ready){touch-action:auto}
   color:#241c25;box-shadow:0 22px 70px #0008;overflow-wrap:anywhere}
 .scene-ready #reader{position:absolute;width:1px;height:1px;overflow:hidden;
   padding:0;clip-path:inset(50%);pointer-events:none}
-.masthead{font:bold clamp(1.8rem,7vw,3.2rem)/1 Georgia,serif;
+.masthead{font:bold clamp(1.8rem,7vw,3.2rem)/1 "Mona Sans",Arial,sans-serif;
   border-bottom:4px solid #e31c79;padding-bottom:.26em}
 .edition{display:flex;align-items:center;gap:12px;margin:14px 0 20px}
 #category{background:#241c25;color:#ffb0d0;padding:4px 8px;font-size:.82rem;font-weight:700}
-#headline{font:bold clamp(1.65rem,5vw,2.7rem)/1.04 Georgia,serif}
+#headline{font:bold clamp(1.65rem,5vw,2.7rem)/1.04 "Mona Sans",Arial,sans-serif}
 #excerpt{margin-top:16px;line-height:1.55}
 #actions{position:fixed;z-index:7;bottom:max(18px,env(safe-area-inset-bottom));
   left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 12px;
   pointer-events:none}
-#actions button{pointer-events:auto;font:600 .9rem system-ui;color:#f4f0e8;
+#actions button{pointer-events:auto;font:600 .9rem "Mona Sans",Arial,sans-serif;color:#f4f0e8;
   background:#201520;border:1px solid #ff6fae80;border-radius:999px;padding:10px 16px;
   min-height:44px;cursor:pointer}
 #actions button:hover{border-color:#ff6fae;background:#3c1b31}

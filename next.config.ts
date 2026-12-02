@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
         { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
         { key: "Referrer-Policy", value: "no-referrer" },
       ] },
+      // The sandboxed Newsstand reader has an opaque origin and fetches public font files.
+      { source: "/world/fonts/:file", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
       { source: "/fixtures/r3/:path*", headers: [
         { key: "Content-Security-Policy", value: "default-src 'none'; script-src 'sha256-GF6VgUgnDup4061I2zIcOH9SjC3Q0Lc0+e/rbWFwA2g='; style-src 'sha256-q2PDlbSsnFa4xp1uzpfOpE8q2Z61v5Vyi2mk/eN3cnE='; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts" },
         { key: "Referrer-Policy", value: "no-referrer" },

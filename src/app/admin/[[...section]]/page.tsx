@@ -19,7 +19,7 @@ import { approvedInstitutionalDomains } from "@/verification/config";
 import { staffArticles } from "@/updates/service";
 import { ArticleEditor } from "@/updates/Editor";
 import { ArticleList } from "@/updates/List";
-import { staffQueue } from "@/partners/service";
+import { staffInquiryTotals, staffQueue } from "@/partners/service";
 import { PartnerStaff } from "@/partners/Staff";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -39,7 +39,7 @@ import styles from "@/components/project-editor/project-editor.module.css";
 import admin from "@/admin/admin.module.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Administration", robots: { index: false, follow: false } };
-export default async function AdminPage({ params, searchParams }: { params: Promise<{ section?: string[] }>; searchParams: Promise<{ status?: string; q?: string | string[] }> }) {
+export default async function AdminPage({ params, searchParams }: { params: Promise<{ section?: string[] }>; searchParams: Promise<{ status?: string; q?: string | string[]; sort?: string }> }) {
   const { section = [] } = await params;
   const path = `/admin${section.length ? `/${section.join("/")}` : ""}`;
   const user = await getAuthenticatedUser();
@@ -123,7 +123,16 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
     if (!project) notFound();
     return shell(project.title, <DemoAvailabilityEditor projectId={project.id} initial={await queryDemoAvailability(db, project.id)} />);
   }
-  if (section.join("/") === "partners") return shell("Partnerships & review tasks", <PartnerStaff data={await staffQueue(db,user.id)} />);
+  if (section.join("/") === "partners") {
+    const [queue, inquiries] = await Promise.all([staffQueue(db, user.id), staffInquiryTotals(db, user.id)]);
+    return shell("Partnerships & review tasks", <>
+      <section id="inquiries">
+        <h2>Inquiries</h2>
+        <p>{inquiries.contextual} contextual · {inquiries.partner} partner</p>
+      </section>
+      <PartnerStaff data={queue} />
+    </>);
+  }
   if (section[0] === "updates") {
     const rows = await staffArticles(db, user.id);
     if (section.length === 1) return shell("Updates & Stories", <ArticleList rows={rows} />);
@@ -133,11 +142,47 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
     return shell("Edit post", <ArticleEditor initial={{ ...post, studentApprovedAt: post.studentApprovedAt?.toISOString() ?? null }} canEdit={canManage(identity.role)} />);
   }
   if (!section.length) {
-    const [data, events, queue] = await Promise.all([adminList(db, user.id), adminActivity(db, user.id), staffQueue(db,user.id)]);
-    return shell("Your platform at a glance.", <><p>Review what needs attention, curate project experiences and manage industry relationships. Student-owned work keeps its separate consent and approval process.</p><div className={styles.actions}>{canManage(identity.role) && <><Link href="/admin/projects/new">Create project</Link><Link href="/admin/projects/new#intake-repository">Import repository</Link></>}<Link href="/admin/reviews">Review technical readiness</Link></div><div className={admin.metrics}>{["draft", "published", "unpublished", "archived"].map(state => <Link key={state} href={`/admin/projects?status=${state}`}><strong>{data.projects.filter(p => p.lifecycle === state).length}</strong>{state}</Link>)}</div><h2>Staff work queue</h2><div className={`${admin.metrics} ${admin.queueMetrics}`}><Link href="/admin/partners#verification"><strong>{queue.requests.filter(r=>r.request.kind === "verification" && r.request.status === "pending").length}</strong>Verification requests</Link><Link href="/admin/partners#companies"><strong>{queue.companies.filter(c=>c.status === "draft").length + queue.imports.length}</strong>Company drafts / imports</Link><Link href="/admin/partners#association"><strong>{queue.requests.filter(r=>r.request.kind === "association" && r.request.status === "pending").length}</strong>Association requests</Link></div><h2>Recently updated</h2><AdminProjectList rows={data.projects.slice(0, 6)} /><h2>Recent activity</h2><EventList events={events.slice(0, 5)} /></>);
+    const [data, events, queue, articles, inquiries] = await Promise.all([
+      adminList(db, user.id, true),
+      adminActivity(db, user.id),
+      staffQueue(db, user.id),
+      staffArticles(db, user.id),
+      staffInquiryTotals(db, user.id),
+    ]);
+    const managed = data.projects.filter(project => project.managementMode === "ADMIN_MANAGED");
+    const summary = [
+      { href: "/admin/reviews", label: "Pending reviews", count: managed.filter(p => p.lifecycle === "draft" || p.lifecycle === "unpublished").length },
+      { href: "/admin/projects?status=published", label: "Published projects", count: data.projects.filter(p => p.lifecycle === "published").length },
+      { href: "/admin/updates", label: "Stories & updates", count: articles.length },
+      { href: "/admin/partners#inquiries", label: "Inquiries", count: inquiries.contextual + inquiries.partner },
+      { href: "/admin/projects?sort=showcase", label: "Featured items", count: data.projects.filter(p => p.featured).length },
+    ];
+    return shell("Your platform at a glance.", <>
+      <nav className={`${admin.metrics} ${admin.summaryMetrics}`} aria-label="Dashboard summary">
+        {summary.map(metric => <Link key={metric.href} href={metric.href}><strong>{metric.count}</strong>{metric.label}</Link>)}
+      </nav>
+      <div className={styles.actions}>
+        {canManage(identity.role) && <><Link href="/admin/projects/new">Create project</Link><Link href="/admin/projects/new#intake-repository">Import repository</Link></>}
+        <Link href="/admin/reviews">Review technical readiness</Link>
+      </div>
+      <h2>Managed projects by status</h2>
+      <div className={admin.metrics}>
+        {["draft", "published", "unpublished", "archived"].map(state => <Link key={state} href={`/admin/projects?status=${state}`}><strong>{managed.filter(p => p.lifecycle === state).length}</strong>{state}</Link>)}
+      </div>
+      <h2>Staff work queue</h2>
+      <div className={`${admin.metrics} ${admin.queueMetrics}`}>
+        <Link href="/admin/partners#verification"><strong>{queue.requests.filter(r => r.request.kind === "verification" && r.request.status === "pending").length}</strong>Verification requests</Link>
+        <Link href="/admin/partners#companies"><strong>{queue.companies.filter(c => c.status === "draft").length + queue.imports.length}</strong>Company drafts / imports</Link>
+        <Link href="/admin/partners#association"><strong>{queue.requests.filter(r => r.request.kind === "association" && r.request.status === "pending").length}</strong>Association requests</Link>
+      </div>
+      <h2>Recently updated</h2>
+      <AdminProjectList rows={managed.slice(0, 6)} />
+      <h2>Recent activity</h2>
+      <EventList events={events.slice(0, 5)} />
+    </>);
   }
   if (section[0] === "projects") {
-    if (section.length === 1) { const data = await adminList(db, user.id, true); const filter = (await searchParams).status; return shell("Project library", <><p>Choose featured projects and their display order. Students continue to manage their own project content.</p>{canManage(identity.role) && <Link href="/admin/projects/new">Create / import project</Link>}<AdminProjectList rows={data.projects} canCurate={canManage(data.role)} initialStatus={["draft", "published", "unpublished", "archived"].includes(filter ?? "") ? filter : "all"} /></>); }
+    if (section.length === 1) { const data = await adminList(db, user.id, true); const { status: filter, sort } = await searchParams; return shell("Project library", <><p>Choose featured projects and their display order. Students continue to manage their own project content.</p>{canManage(identity.role) && <Link href="/admin/projects/new">Create / import project</Link>}<AdminProjectList rows={data.projects} canCurate={canManage(data.role)} initialSort={sort === "showcase" ? "showcase" : "updated"} initialStatus={["draft", "published", "unpublished", "archived"].includes(filter ?? "") ? filter : "all"} /></>); }
     if (section[1] === "new" && section.length === 2) return shell("Create a project", canManage(identity.role) ? <AdminEditor vocabulary={await getTechnologyVocabulary(db)} approvedDomains={[...approvedInstitutionalDomains()]} role={identity.role} /> : <p>Your curator role can review existing projects. Creation requires XR admin or platform super admin access.</p>);
     if (section.length > 3 || section[2] && !["edit", "preview", "demo"].includes(section[2])) notFound();
     let detail;
