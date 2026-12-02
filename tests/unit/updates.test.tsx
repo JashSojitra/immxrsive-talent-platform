@@ -28,3 +28,25 @@ test("image processing strips EXIF/GPS, converts WebP and bounds dimensions", as
   const avatar = await processImage(input,"avatar"); const meta = await sharp(avatar.bytes).metadata(); expect(meta.format).toBe("webp"); expect(meta.exif).toBeUndefined(); expect(meta.xmp).toBeUndefined(); expect(meta.icc).toBeUndefined(); expect([meta.width,meta.height]).toEqual([512,512]);
   expect((await processImage(input,"article_cover")).width).toBe(1600); expect((await processImage(input,"article_inline")).width).toBe(1400); await expect(processImage(Buffer.from("not an image"),"avatar")).rejects.toThrow(); await expect(processImage(Buffer.alloc(8*1024*1024+1),"avatar")).rejects.toThrow();
 });
+async function animatedGif(frames = 3, width = 64, height = 48) {
+  const colours = ["red", "green", "blue", "white", "black"];
+  const strip = await sharp({ create: { width, height: height * frames, channels: 3, background: "black" } })
+    .composite(await Promise.all(Array.from({ length: frames }, async (_, index) => ({
+      input: await sharp({ create: { width, height, channels: 3, background: colours[index % colours.length] } }).png().toBuffer(),
+      top: index * height, left: 0,
+    })))).raw().toBuffer();
+  return sharp(strip, { raw: { width, height: height * frames, channels: 3, pageHeight: height } as never }).gif({ loop: 0, delay: Array(frames).fill(100) }).toBuffer();
+}
+test("animated GIF screenshots and story images stay animated as WebP; profile photos keep the first frame", async () => {
+  const gif = await animatedGif();
+  expect((await sharp(gif).metadata()).pages).toBe(3);
+  const screenshot = await processImage(gif, "project_screenshot");
+  const shot = await sharp(screenshot.bytes, { animated: true }).metadata();
+  expect(shot.format).toBe("webp"); expect(shot.pages).toBe(3); expect(screenshot.height).toBe(48);
+  expect((await sharp((await processImage(gif, "article_cover")).bytes).metadata()).pages).toBe(3);
+  const avatar = await processImage(gif, "avatar");
+  expect((await sharp(avatar.bytes).metadata()).pages ?? 1).toBe(1);
+});
+test("very long animations are refused", async () => {
+  await expect(processImage(await animatedGif(301, 8, 8), "project_screenshot")).rejects.toThrow(/shorter or smaller/);
+});
