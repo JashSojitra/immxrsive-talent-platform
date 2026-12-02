@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { launch } from "@/config/launch";
 
-import { latLonToUnit, places, tourOrder } from "@/components/world/world-content";
+import { latLonToUnit, places, tourOrder, allWorldPlaces } from "@/components/world/world-content";
 
 test("every world place is unique, on the planet and part of the tour", () => {
   const ids = places.map(place => place.id);
@@ -24,7 +24,7 @@ test("world links are either internal routes or HTTPS pages opened as external",
 });
 
 test("static world content has a story placeholder and no bundled showcase projects", () => {
-  const stories = places.find(place => place.id === "stories")!.stories!;
+  const stories = allWorldPlaces.find(place => place.id === "stories")!.stories!;
   const students = stories.filter(story => story.kind === "student");
   expect(students).toHaveLength(0);
   expect(stories.filter(story => story.kind === "coming-soon").length).toBeGreaterThan(0);
@@ -43,7 +43,8 @@ test("latitude/longitude map to unit vectors with the hub on the north pole", ()
   }
 });
 
-test("the hidden Industry Dock is absent from places and the tour", () => {
-  expect(places.some(place => place.id === "dock")).toBe(launch.showPartnersInWorld);
-  expect(tourOrder.includes("dock")).toBe(launch.showPartnersInWorld);
+test("the Industry Dock is gone and the Stories House follows the student stories switch", () => {
+  expect(places.map(place => place.name)).not.toContain("Industry Dock");
+  expect(places.some(place => place.id === "stories")).toBe(launch.showStudentStories);
+  expect(tourOrder.includes("stories")).toBe(launch.showStudentStories);
 });

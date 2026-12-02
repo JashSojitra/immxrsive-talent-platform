@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { createDatabase } from "../../src/db/client";
 import * as s from "../../src/db/schema";
+import { launch } from "../../src/config/launch";
 const origin="http://127.0.0.1:3100";
 test("staff publishes an event, public discovery works, and a story uses staff email consent",async({page},info)=>{
   test.setTimeout(90000); const c=createDatabase(process.env.TEST_DATABASE_URL!);let fixtureUserId:string|undefined;
@@ -67,8 +68,10 @@ test("staff publishes an event, public discovery works, and a story uses staff e
     await page.getByText(story.title,{exact:true}).click();
     await expect(page.getByRole("link",{name:"Read the published story"})).toHaveAttribute("href", `/updates/${story.slug}`);
     await expect(page.getByRole("button",{name:"Ask staff to take this down"})).toBeVisible();
+    if (launch.showStudentStories) {
     await page.goto(`/updates/${story.slug}`);await expect(page.getByRole("link",{name:"View portfolio",exact:true})).toHaveAttribute("href",`/students/${profile.id}`);await page.getByRole("link",{name:"View portfolio",exact:true}).click();await expect(page.getByRole("link",{name:`Featured story: ${story.title}`})).toHaveAttribute("href",`/updates/${story.slug}`);
     await page.goto("/");await expect(page.getByRole("list",{name:"Student stories"}).getByRole("link",{name:"Read the story"})).toBeVisible();await page.screenshot({path:`test-results/home-published-${info.project.name}.png`,fullPage:true});
+    } else expect((await page.goto(`/updates/${story.slug}`))?.status()).toBe(404);
     await page.goto("/admin/imports/legacy");
     await page.getByLabel("Legacy export").setInputFiles({
       name: "empty-export.json", mimeType: "application/json",

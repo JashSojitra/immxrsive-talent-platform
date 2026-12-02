@@ -22,7 +22,7 @@ export type PlaceFrame = {
   plaza: number;
 };
 
-const plazaSize: Record<PlaceId, number> = { hub: 0.2, queen: 0.26, stories: 0.2, showcase: 0.2, dock: 0.2, launchpad: 0.18, newsstand: 0.16 };
+const plazaSize: Record<PlaceId, number> = { hub: 0.2, queen: 0.26, stories: 0.2, showcase: 0.2, launchpad: 0.18, newsstand: 0.16 };
 
 function frameFor(id: PlaceId, lat: number, lon: number): PlaceFrame {
   const n = new THREE.Vector3(...latLonToUnit(lat, lon)).normalize();
@@ -47,12 +47,6 @@ export function stepAlong(n: THREE.Vector3, t: THREE.Vector3, angle: number, out
   return out.copy(n).multiplyScalar(Math.cos(angle)).addScaledVector(t, Math.sin(angle)).normalize();
 }
 
-/** The bay sits behind (south of) the Industry Dock. */
-export const bayCentre = (() => {
-  const dock = frames.dock;
-  return dock ? stepAlong(dock.n, dock.front.clone().negate(), 0.36) : null;
-})();
-const BAY_RADIUS = 0.2;
 
 /** Radius of the ground at direction `n`. Shared by the mesh and everything placed on it. */
 export function surfaceRadius(n: THREE.Vector3) {
@@ -65,7 +59,6 @@ export function surfaceRadius(n: THREE.Vector3) {
     const w = smoothstep(frame.plaza * 0.7, frame.plaza * 1.35, angle);
     h = PLAZA_LIFT + (h - PLAZA_LIFT) * w;
   }
-  if (bayCentre) h -= (1 - smoothstep(BAY_RADIUS * 0.45, BAY_RADIUS, n.angleTo(bayCentre))) * 2.2;
   return PLANET_RADIUS + h;
 }
 
@@ -263,7 +256,6 @@ export function buildScatter(arcs: Array<[THREE.Vector3, THREE.Vector3]>) {
   group.name = "scatter";
   const isClear = (n: THREE.Vector3, margin: number) => {
     for (const frame of Object.values(frames)) if (n.angleTo(frame.n) < frame.plaza * 1.15 + margin) return false;
-    if (bayCentre && n.angleTo(bayCentre) < BAY_RADIUS + 0.03) return false;
     for (const [a, b] of arcs) if (angleToArc(n, a, b) < 1.5 / PLANET_RADIUS) return false;
     return surfaceRadius(n) > WATER_RADIUS + 0.12;
   };

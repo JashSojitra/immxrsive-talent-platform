@@ -9,7 +9,7 @@ import { accent, brand } from "./palette";
 import { drawNewspaper } from "./newspaper";
 import { mulberry32 } from "./noise";
 import { XR_ICON_PATHS, XR_ICON_VIEWBOX } from "./xr-icon";
-import { bayCentre, frames, placeOnSurface, stepAlong, WATER_RADIUS } from "./terrain";
+import { frames, placeOnSurface, stepAlong, WATER_RADIUS } from "./terrain";
 
 export type Building = {
   id: PlaceId;
@@ -492,108 +492,6 @@ export function buildShowcase(projects: readonly ShowcaseProject[] = []): Omit<B
   };
 }
 
-/* ---------- Industry Dock ---------- */
-
-function buildDock(dockBay: THREE.Vector3): Omit<Building, "id"> {
-  const group = new THREE.Group();
-  // Warehouse with a gabled roof.
-  group.add(mesh(new THREE.BoxGeometry(6.4, 3.2, 4.4), solid(brand.coldPurple), 0, 1.6, -0.6));
-  const gable = new THREE.Shape([new THREE.Vector2(-2.4, 0), new THREE.Vector2(2.4, 0), new THREE.Vector2(0, 1.7)]);
-  const roofGeometry = new THREE.ExtrudeGeometry(gable, { depth: 6.8, bevelEnabled: false });
-  roofGeometry.translate(0, 0, -3.4);
-  const roof = mesh(roofGeometry, solid(0x2b2b3f), 0, 3.2, -0.6);
-  roof.rotation.y = Math.PI / 2;
-  group.add(roof);
-  const sign = canvasTexture(512, 128, ctx => {
-    ctx.fillStyle = "#14112b";
-    ctx.fillRect(0, 0, 512, 128);
-    ctx.fillStyle = "#e31c79";
-    ctx.fillRect(0, 118, 512, 10);
-    ctx.fillStyle = "#f4f0e8";
-    ctx.font = `700 58px ${worldFont()}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("WORK WITH US", 256, 62);
-  });
-  group.add(mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshBasicMaterial({ map: sign }), 0, 2.65, 1.62));
-  group.add(mesh(new THREE.BoxGeometry(2.6, 1.9, 0.2), neon(brand.pink, 1.1), 0, 0.95, 1.65));
-  group.add(edges(new THREE.BoxGeometry(6.4, 3.2, 4.4), brand.pink, 0.5).translateY(1.6).translateZ(-0.6));
-
-  // Containers.
-  const containerColors = [brand.pink, brand.darkBlue, brand.warmPurple, brand.plum, 0x2e6a7a];
-  containerColors.forEach((color, i) => {
-    const c = mesh(new THREE.BoxGeometry(2.4, 1.1, 1.1), solid(color, { roughness: 0.5 }), 4.6 + (i % 2) * 0.2, 0.55 + Math.floor(i / 2) * 1.1, 1.4 - (i % 2) * 1.3);
-    group.add(c);
-  });
-
-  // Crane.
-  const crane = new THREE.Group();
-  crane.position.set(-4.6, 0, -1.5);
-  crane.add(mesh(new THREE.BoxGeometry(0.5, 7, 0.5), solid(0xe0b14a), 0, 3.5, 0));
-  const arm = new THREE.Group();
-  arm.position.y = 7;
-  arm.add(mesh(new THREE.BoxGeometry(0.4, 0.4, 7), solid(0xe0b14a), 0, 0, -2));
-  const beacon = mesh(new THREE.SphereGeometry(0.18, 8, 6), neon(0xff3355, 2.5), 0, 0.35, -5.4);
-  arm.add(beacon);
-  crane.add(arm);
-  group.add(crane);
-
-  // Pier into the bay (behind the warehouse).
-  // The planet curves away, so the pier tilts down to meet the water.
-  const pier = new THREE.Group();
-  pier.position.set(1.5, 0.05, -2.6);
-  pier.rotation.x = 0.17;
-  pier.add(mesh(new THREE.BoxGeometry(2.2, 0.3, 7), solid(0x4b3a5a), 0, 0, -3.5));
-  for (let i = 0; i < 4; i++) for (const x of [-1, 1]) pier.add(mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.4, 5), solid(0x2a2236), x, -1.1, -1 - i * 1.8));
-  group.add(pier);
-
-  // Lighthouse at the end of the pier.
-  const lighthouse = new THREE.Group();
-  lighthouse.position.set(1.5, -1.25, -9.4);
-  for (let i = 0; i < 4; i++) {
-    const r0 = 0.9 - i * 0.12;
-    lighthouse.add(mesh(new THREE.CylinderGeometry(r0 - 0.12, r0, 1.3, 10), solid(i % 2 ? 0xf4f0e8 : brand.pink), 0, 0.65 + i * 1.3, 0));
-  }
-  lighthouse.add(mesh(new THREE.SphereGeometry(0.42, 10, 8), neon(accent.warmWindow, 2.4), 0, 5.6, 0));
-  const beam = mesh(new THREE.ConeGeometry(1.2, 9, 16, 1, true), new THREE.MeshBasicMaterial({ color: accent.warmWindow, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  beam.rotation.z = Math.PI / 2;
-  beam.position.x = 4.5;
-  const beamPivot = new THREE.Group();
-  beamPivot.position.y = 5.6;
-  beamPivot.add(beam);
-  lighthouse.add(beamPivot);
-  group.add(lighthouse);
-  group.add(light(brand.pink, 35, 20, 4));
-
-  // A little ferry that loops around the bay (world space).
-  const ferry = new THREE.Group();
-  ferry.add(mesh(new THREE.BoxGeometry(1.4, 0.6, 3.2), solid(0xf4f0e8), 0, 0.2, 0));
-  ferry.add(mesh(new THREE.BoxGeometry(1.1, 0.7, 1.4), solid(brand.darkBlue, { emissive: new THREE.Color(0x335dff), emissiveIntensity: 0.5 }), 0, 0.85, -0.2));
-  ferry.add(mesh(new THREE.SphereGeometry(0.12, 6, 4), neon(brand.pink, 2.5), 0, 1.35, -0.2));
-  const ferryTangent = new THREE.Vector3();
-  const ferryNormal = new THREE.Vector3();
-  const bayAxisA = new THREE.Vector3().crossVectors(dockBay, new THREE.Vector3(0, 1, 0)).normalize();
-  const bayAxisB = new THREE.Vector3().crossVectors(dockBay, bayAxisA).normalize();
-
-  return {
-    group,
-    extras: [ferry],
-    height: 8,
-    footprint: 4.6,
-    update: time => {
-      beamPivot.rotation.y = time * 1.4;
-      arm.rotation.y = Math.sin(time * 0.35) * 0.8;
-      beacon.visible = Math.sin(time * 5) > 0;
-      const a = time * 0.16;
-      ferryTangent.copy(bayAxisA).multiplyScalar(Math.cos(a)).addScaledVector(bayAxisB, Math.sin(a));
-      stepAlong(dockBay, ferryTangent, 0.08, ferryNormal);
-      const heading = bayAxisA.clone().multiplyScalar(-Math.sin(a)).addScaledVector(bayAxisB, Math.cos(a));
-      placeOnSurface(ferry, ferryNormal, heading, 0);
-      ferry.position.copy(ferryNormal).multiplyScalar(WATER_RADIUS + 0.1 + Math.sin(time * 2) * 0.05);
-    },
-  };
-}
-
 /* ---------- Launchpad ---------- */
 
 function buildLaunchpad(): Omit<Building, "id"> {
@@ -754,7 +652,6 @@ export function buildBuildings(
     queen: buildQueen,
     stories: () => buildStories(volumes),
     showcase: () => buildShowcase(showcase),
-    dock: () => buildDock(bayCentre!),
     launchpad: buildLaunchpad,
     newsstand: () => buildNewsstand(papers),
   };
