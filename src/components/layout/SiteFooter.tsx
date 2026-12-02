@@ -1,3 +1,4 @@
+import { launch } from "@/config/launch";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import styles from "./site.module.css";
@@ -6,7 +7,7 @@ export function SiteFooter() {
     <div className={styles.footerInner}>
       <div className={styles.footerTop}>
         <div><p className={styles.footerBrand}>Ideas deserve<br /><em>an audience.</em></p><p>Discover the people and projects<br />shaping immersive experiences.</p></div>
-        <nav aria-label="Footer navigation"><span className={styles.footerLabel}>Explore</span><Link href="/talent">Discover talent</Link><Link href="/projects">Explore projects</Link><Link href="/showcase">Experience the showcase</Link><Link href="/updates">Updates</Link><Link href="/world">ImmXrsive World</Link><Link href="/partners">Industry partners</Link></nav>
+        <nav aria-label="Footer navigation"><span className={styles.footerLabel}>Explore</span>{launch.showTalent && <Link href="/talent">Discover talent</Link>}{launch.showProjectsDirectory && <Link href="/projects">Explore projects</Link>}<Link href="/showcase">Experience the showcase</Link><Link href="/updates">Updates</Link><Link href="/world">ImmXrsive World</Link>{launch.showPartners && <Link href="/partners">Industry partners</Link>}</nav>
         <nav aria-label="Get involved"><span className={styles.footerLabel}>Get involved</span><Link href="/student/dashboard">Student workspace</Link><Link href="/help">Help &amp; resources</Link><Link href="/admin">Staff / Admin Portal</Link><Link href="/contact">Start an inquiry</Link><span>COSC 3506 · Brampton</span></nav>
       </div>
       <BrandLogo className={styles.footerLogo} />

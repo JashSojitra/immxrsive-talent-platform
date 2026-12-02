@@ -1,3 +1,4 @@
+import { launch } from "@/config/launch";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getRuntimeDatabase } from "@/db/runtime";
@@ -6,6 +7,7 @@ import { companyWebsiteUrl } from "@/partners/policy";
 import styles from "@/partners/partners.module.css";
 export const dynamic = "force-dynamic";
 export default async function PartnerPage({ params }: { params: Promise<{ companyId: string }> }) {
+  if (!launch.showPartners) notFound();
   const company = await publicPartner(getRuntimeDatabase(), (await params).companyId);
   if (!company) notFound();
   const website = companyWebsiteUrl(company.content.website);

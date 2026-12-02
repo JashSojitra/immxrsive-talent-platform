@@ -1,3 +1,4 @@
+import { places } from "../world-content";
 import { NEWSSTAND_SLOTS, type NewsPaper } from "@/updates/world-content";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -474,7 +475,7 @@ export function buildShowcase(projects: readonly ShowcaseProject[] = []): Omit<B
 
 /* ---------- Industry Dock ---------- */
 
-function buildDock(): Omit<Building, "id"> {
+function buildDock(dockBay: THREE.Vector3): Omit<Building, "id"> {
   const group = new THREE.Group();
   // Warehouse with a gabled roof.
   group.add(mesh(new THREE.BoxGeometry(6.4, 3.2, 4.4), solid(brand.coldPurple), 0, 1.6, -0.6));
@@ -552,8 +553,8 @@ function buildDock(): Omit<Building, "id"> {
   ferry.add(mesh(new THREE.SphereGeometry(0.12, 6, 4), neon(brand.pink, 2.5), 0, 1.35, -0.2));
   const ferryTangent = new THREE.Vector3();
   const ferryNormal = new THREE.Vector3();
-  const bayAxisA = new THREE.Vector3().crossVectors(bayCentre, new THREE.Vector3(0, 1, 0)).normalize();
-  const bayAxisB = new THREE.Vector3().crossVectors(bayCentre, bayAxisA).normalize();
+  const bayAxisA = new THREE.Vector3().crossVectors(dockBay, new THREE.Vector3(0, 1, 0)).normalize();
+  const bayAxisB = new THREE.Vector3().crossVectors(dockBay, bayAxisA).normalize();
 
   return {
     group,
@@ -566,7 +567,7 @@ function buildDock(): Omit<Building, "id"> {
       beacon.visible = Math.sin(time * 5) > 0;
       const a = time * 0.16;
       ferryTangent.copy(bayAxisA).multiplyScalar(Math.cos(a)).addScaledVector(bayAxisB, Math.sin(a));
-      stepAlong(bayCentre, ferryTangent, 0.08, ferryNormal);
+      stepAlong(dockBay, ferryTangent, 0.08, ferryNormal);
       const heading = bayAxisA.clone().multiplyScalar(-Math.sin(a)).addScaledVector(bayAxisB, Math.cos(a));
       placeOnSurface(ferry, ferryNormal, heading, 0);
       ferry.position.copy(ferryNormal).multiplyScalar(WATER_RADIUS + 0.1 + Math.sin(time * 2) * 0.05);
@@ -734,11 +735,11 @@ export function buildBuildings(
     queen: buildQueen,
     stories: () => buildStories(volumes),
     showcase: () => buildShowcase(showcase),
-    dock: buildDock,
+    dock: () => buildDock(bayCentre!),
     launchpad: buildLaunchpad,
     newsstand: () => buildNewsstand(papers),
   };
-  return (Object.keys(builders) as PlaceId[]).map(id => {
+  return places.map(({ id }) => {
     const built = builders[id]();
     const frame = frames[id];
     placeOnSurface(built.group, frame.n, frame.front);

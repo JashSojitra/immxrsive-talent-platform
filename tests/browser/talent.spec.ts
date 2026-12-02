@@ -1,3 +1,4 @@
+import { launch } from "../../src/config/launch";
 import { expect, test } from "@playwright/test";
 import fixtureStudents from "../../data/fixtures/students.json" with { type: "json" };
 import { parseTalentSearchExpression, TalentSearchSyntaxError } from "../../src/validation/talent-query";
@@ -55,10 +56,14 @@ test.beforeEach(async ({ page }) => {
 test("homepage introduces the platform and links to discovery", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("main").getByRole("link", { name: "Discover talent", exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "Propose a collaboration", exact: true })).toBeVisible();
 });
 
 test("directory workflow remains functional and URL-addressable", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/talent");
   await expect(page.getByRole("heading", { name: /discover the people/i })).toBeVisible();
   await expect(page.getByLabel("17 matches")).toBeVisible();
@@ -75,6 +80,10 @@ test("directory workflow remains functional and URL-addressable", async ({ page 
 });
 
 test("student access is discoverable and keyboard-operable in public navigation", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/talent");
   const menu = page.getByRole("button", { name: "Open navigation menu" });
   if (await menu.isVisible()) await menu.click();
@@ -89,6 +98,10 @@ test("student access is discoverable and keyboard-operable in public navigation"
 });
 
 test("advanced expressions remain URL-addressable and browser history restores them", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/talent");
   const search = page.getByRole("searchbox", { name: /search talent/i });
   await search.fill("Unity | Blender, artist");
@@ -106,6 +119,10 @@ test("advanced expressions remain URL-addressable and browser history restores t
 });
 
 test("search tips are keyboard-accessible and malformed searches retain results", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/talent#directory");
   const help = page.getByRole("button", { name: "Search tips" });
   await help.focus();
@@ -126,6 +143,10 @@ test("search tips are keyboard-accessible and malformed searches retain results"
 });
 
 test("keyboard focus is visible and filters operate without a pointer", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/talent#directory");
   const search = page.getByRole("searchbox", { name: /search talent/i });
   await page.locator("body").focus();
@@ -146,6 +167,10 @@ test("keyboard focus is visible and filters operate without a pointer", async ({
 });
 
 test("390px layout has no horizontal document overflow", async ({ page }, testInfo) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   test.skip(testInfo.project.name !== "mobile-390", "mobile-only assertion");
   await page.goto("/talent#directory");
   await expect(page.getByLabel("17 matches")).toBeVisible();
@@ -162,6 +187,10 @@ test("390px layout has no horizontal document overflow", async ({ page }, testIn
 });
 
 test("reduced motion keeps the complete directory usable", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/talent#directory");
   await expect(page.getByLabel("17 matches")).toBeVisible();
@@ -173,6 +202,10 @@ test("reduced motion keeps the complete directory usable", async ({ page }) => {
 });
 
 test("a WebGL context failure leaves the directory intact", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
@@ -183,6 +216,10 @@ test("a WebGL context failure leaves the directory intact", async ({ page }) => 
 });
 
 test("motion-disabled directory preserves filtering", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.addInitScript(() => {
     window.__IMMXRSIVE_DISABLE_MOTION__ = true;
   });
@@ -194,6 +231,10 @@ test("motion-disabled directory preserves filtering", async ({ page }) => {
 });
 
 test("focused removed card hands focus to the result summary", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/talent#directory");
   const avery = page.getByRole("link", { name: /view avery chen/i });
   await avery.focus();
@@ -206,6 +247,10 @@ test("focused removed card hands focus to the result summary", async ({ page }) 
 });
 
 test("directory responds to reduced motion changes without navigation", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/talent");
   await expect(page.locator("main")).toHaveAttribute("data-motion", "ready");
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -214,6 +259,10 @@ test("directory responds to reduced motion changes without navigation", async ({
 });
 
 test("directory navigation does not start a background rendering loop", async ({ page }) => {
+  if (!launch.showTalent) {
+    expect((await page.goto("/talent"))?.status()).toBe(404);
+    return;
+  }
   await page.goto("/talent");
   await expect(page.getByLabel("17 matches")).toBeVisible();
   await expect(page.locator("canvas")).toHaveCount(0);

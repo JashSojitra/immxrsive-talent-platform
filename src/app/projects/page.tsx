@@ -1,3 +1,5 @@
+import { launch } from "@/config/launch";
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getRuntimeDatabase } from "@/db/runtime";
@@ -10,6 +12,7 @@ import styles from "@/components/discovery/discovery.module.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title:"Explore projects",description:"Discover published student work and staff-curated projects across XR, software and creative technology." };
 export default async function ProjectsPage({searchParams}:{searchParams:Promise<{q?:string;domain?:string;managed?:string;page?:string}>}) {
+  if (!launch.showProjectsDirectory) notFound();
   const params = await searchParams;
   const q = typeof params.q === "string" ? redactPublicContact(params.q.trim().slice(0,500)) : "";
   const domain = typeof params.domain === "string" ? redactPublicContact(params.domain) : "";
@@ -40,6 +43,6 @@ export default async function ProjectsPage({searchParams}:{searchParams:Promise<
       <span>Page {page} of {pageCount}</span>
       {page < pageCount && <Link className="ui-button" href={pageHref(page + 1)} prefetch={false}>Next</Link>}
     </nav>}
-    {!total && <div className="ui-empty"><h2>{filtered ? "No projects match these filters." : "The next idea is on its way."}</h2><p>{filtered ? "Try a broader search or clear your filters to explore all published work." : "Published student work and curated projects will appear here."}</p><Link href={filtered ? "/projects" : "/talent"}>{filtered ? "Clear filters" : "Meet the talent"}</Link></div>}
+    {!total && <div className="ui-empty"><h2>{filtered ? "No projects match these filters." : "The next idea is on its way."}</h2><p>{filtered ? "Try a broader search or clear your filters to explore all published work." : "Published student work and curated projects will appear here."}</p><Link href={filtered ? "/projects" : launch.showTalent ? "/talent" : "/showcase"}>{filtered ? "Clear filters" : launch.showTalent ? "Meet the talent" : "See the showcase"}</Link></div>}
   </main>;
 }

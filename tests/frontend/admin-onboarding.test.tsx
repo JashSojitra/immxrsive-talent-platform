@@ -47,7 +47,7 @@ test("embed launches explicitly with opaque sandbox and persistent fallback", as
   expect(document.querySelector("iframe")).toBeNull(); expect(screen.getByText(initial.fallbackText)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Launch embedded experience" }));
   const frame = document.querySelector("iframe")!; expect(frame.getAttribute("sandbox")).toBe("allow-scripts"); expect(frame.getAttribute("allow")).toContain("camera 'none'");
-  fireEvent.load(frame); expect(screen.getByRole("status").textContent).toContain("If framing is blocked"); expect(screen.getByText(initial.fallbackText)).toBeDefined();
+  fireEvent.load(frame); expect(screen.getByRole("status").textContent).toContain("Demo is live"); expect(screen.getByText(initial.fallbackText)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Close experience" })); expect(document.querySelector("iframe")).toBeNull();
 });
 test("native devices, unavailable media and mobile alternative retain meaningful evidence", () => {

@@ -107,9 +107,8 @@ test("independent students consent, own their evidence, restore relationships an
           headers: { Origin: origin }, data: { availability: "archived", replacementUrl: null },
         })).status()).toBe(403);
         const partnerResponse = await other.request.get(`/partners/${company.id}`);
-        expect(partnerResponse.status()).toBe(200);
+        expect(partnerResponse.status()).toBe(404);
         const html = await partnerResponse.text();
-        expect(html).toContain("Anonymized collaboration");
         for (const secret of [profiles[0], id, requestNote, "Restricted private title", "Restricted limited title", "Restricted description", "Restricted outcome"]) {
           expect(html).not.toContain(secret);
         }

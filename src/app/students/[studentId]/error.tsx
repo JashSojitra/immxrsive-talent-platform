@@ -1,5 +1,6 @@
 "use client";
 
+import { launch } from "@/config/launch";
 import Link from "next/link";
 
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -11,7 +12,7 @@ export default function StudentProfileError({ reset }: { error: Error & { digest
       <div className={styles.spatialBackdrop} aria-hidden="true"><span /><span /><span /></div>
       <header className={styles.siteHeader}>
         <BrandLogo className={styles.brand} />
-        <nav aria-label="Primary navigation"><Link href="/talent">Talent</Link></nav>
+        <nav aria-label="Primary navigation"><Link href={launch.showTalent ? "/talent" : "/showcase"}>{launch.showTalent ? "Talent" : "Showcase"}</Link></nav>
       </header>
       <section className={styles.inquirySection} aria-labelledby="profile-error-title" role="alert">
         <p className={styles.chapter}>Connection interrupted</p>
@@ -19,7 +20,7 @@ export default function StudentProfileError({ reset }: { error: Error & { digest
         <p>We couldn&apos;t load this profile right now. Try the database request again or return to the talent index.</p>
         <div className={styles.stateActions}>
           <button className={styles.inquiryCta} type="button" onClick={reset}>Try again <span aria-hidden="true">↻</span></button>
-          <Link href="/talent">Return to talent index</Link>
+          <Link href={launch.showTalent ? "/talent" : "/showcase"}>{launch.showTalent ? "Return to talent index" : "See the showcase"}</Link>
         </div>
       </section>
     </main>

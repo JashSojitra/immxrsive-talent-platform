@@ -1,3 +1,4 @@
+import { launch } from "@/config/launch";
 import Link from "next/link";
 import { publicArticles } from "@/updates/service";
 import { queryRetiredStudentProfile } from "@/db/queries/student-profile";
@@ -42,7 +43,7 @@ export default async function StudentProfilePage({ params }: StudentProfilePageP
       return <main className={styles.page}>
         <section className={styles.inquirySection}>
           <h1 className={`ui-display ${styles.stateTitle}`}>This portfolio has been retired</h1>
-          <Link className={styles.inquiryCta} href="/talent">Return to talent</Link>
+          {launch.showTalent && <Link className={styles.inquiryCta} href="/talent">Return to talent</Link>}
         </section>
       </main>;
     }

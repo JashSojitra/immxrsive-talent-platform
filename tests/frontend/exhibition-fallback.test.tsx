@@ -19,5 +19,5 @@ test("an empty staff showcase has a compact explanation and recovery without a n
   render(<AdminDiscovery rows={[]} />);
   expect(screen.getByRole("heading", { name: "The next experience is taking shape." })).toBeVisible();
   expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /Explore published projects/ })).toHaveAttribute("href", "/projects");
+  expect(screen.getByRole("link", { name: /Explore published projects/ })).toHaveAttribute("href", "/showcase");
 });

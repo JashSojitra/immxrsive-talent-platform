@@ -1,3 +1,4 @@
+import { launch } from "@/config/launch";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -29,7 +30,7 @@ export default async function StudentSignInPage({ searchParams }: SignInPageProp
   return (
     <div className={styles.shell}>
       <nav className={styles.nav} aria-label="Student access">
-        <Link className={styles.backLink} href="/talent">Explore public talent</Link>
+        {launch.showTalent && <Link className={styles.backLink} href="/talent">Explore public talent</Link>}
       </nav>
       <main className={styles.main}>
         <section aria-labelledby="student-access-title">

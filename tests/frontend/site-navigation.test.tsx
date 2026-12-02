@@ -28,9 +28,10 @@ describe("shared navigation", () => {
   });
 
   it("marks the parent destination active on deep routes without marking home", () => {
+    location.pathname = "/updates/a-story";
     render(<SiteNavigation accountLinks={[{ href: "/student/sign-in", label: "Student sign in" }]} />);
     const navigation = screen.getByRole("navigation", { name: "Main navigation" });
-    expect(within(navigation).getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
+    expect(within(navigation).getByRole("link", { name: "Updates" })).toHaveAttribute("aria-current", "page");
     expect(within(navigation).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
   });
 

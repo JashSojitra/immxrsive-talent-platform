@@ -1,3 +1,4 @@
+import { launch } from "../../src/config/launch";
 import { expectFocusRing, pressControl, typeAt } from "./keyboard";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -8,6 +9,10 @@ import { createDatabase } from "../../src/db/client";
 import * as s from "../../src/db/schema";
 const origin="http://127.0.0.1:3100";
 test("R4 public 390px directory, privacy and contextual inquiry",async({page})=>{
+  if (!launch.showPartners) {
+    expect((await page.goto("/partners"))?.status()).toBe(404);
+    return;
+  }
  const c=createDatabase(process.env.TEST_DATABASE_URL!);
  try{
   const [company]=await c.db.insert(s.partnerCompanies).values({status:"published",content:{name:`R4 partner ${randomUUID()}`,website:"https://example.org",description:"Public collaboration partner",sector:"XR",location:"Ontario"}}).returning();
@@ -31,6 +36,10 @@ test("R4 public 390px directory, privacy and contextual inquiry",async({page})=>
  }finally{await c.client.end();}
 });
 test("partner without an optional website keeps its portfolio and inquiry available", async ({ page }) => {
+  if (!launch.showPartners) {
+    expect((await page.goto("/partners"))?.status()).toBe(404);
+    return;
+  }
  const c = createDatabase(process.env.TEST_DATABASE_URL!);
  try {
   const [company] = await c.db.insert(s.partnerCompanies).values({ status:"published", content:{name:`Website optional ${randomUUID()}`,website:"",description:"Published partner with no website",sector:"XR",location:"Ontario"} }).returning();
@@ -49,7 +58,7 @@ for(const width of [1280,768])test(`R4 staff manual draft/publish at ${width}px`
   const cookie=response.headers.getSetCookie().find(v=>v.split("=",1)[0].includes("session_token"))!.split(";",1)[0];const sep=cookie.indexOf("=");await page.context().addCookies([{name:cookie.slice(0,sep),value:cookie.slice(sep+1),url:origin,httpOnly:true,sameSite:"Lax"}]);
   await page.setViewportSize({width,height:900});await page.goto("/admin/partners");await expect(page.getByRole("heading",{name:"Partnerships & review tasks"})).toBeVisible();
   const name=`R4 Manual ${randomUUID()}`;await page.getByLabel("name",{exact:true}).fill(name);await page.getByLabel("website",{exact:true}).fill(`https://company-${randomUUID()}.example.org`);await page.getByLabel("description",{exact:true}).first().fill("Manually reviewed partner description");await page.getByRole("button",{name:"Save draft",exact:true}).click();await expect(page.getByRole("status")).toContainText("Company saved");await page.getByRole("button",{name:"Publish reviewed company"}).click();await expect(page.getByRole("status")).toContainText("Company saved");
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);await page.goto("/partners");await expect(page.getByRole("link",{name,exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);expect((await page.goto("/partners"))?.status()).toBe(launch.showPartners ? 200 : 404);
  }finally{await c.client.end();}
 });
 
@@ -103,7 +112,7 @@ for (const width of [1280,768]) test(`R4 student requests require independent st
    expect(await rp.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
    await sp.reload();await expect(sp.getByRole("heading",{name:`${kind} — approved`,exact:true})).toBeVisible();
   }
-  await sp.goto(`${origin}/projects/${projectId}`);await expect(sp.getByText("✓ Official project verification — approved by staff",{exact:true})).toBeVisible();await expect(sp.getByRole("link",{name:company.content.name,exact:true})).toHaveAttribute("href",`/partners/${company.id}`);
+  await sp.goto(`${origin}/projects/${projectId}`);await expect(sp.getByText("✓ Official project verification — approved by staff",{exact:true})).toBeVisible();await expect(sp.getByRole("link",{name:company.content.name,exact:true})).toHaveCount(launch.showPartners ? 1 : 0);
   expect(await sp.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  } finally {await student.close();await staff.close();await curator.close();await c.client.end();}
 });

@@ -1,3 +1,4 @@
+import { launch } from "../../src/config/launch";
 import { expectFocusRing, pressControl, tabTo, typeAt } from "./keyboard";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { expect, test } from "@playwright/test";
@@ -178,80 +179,88 @@ test("verified student creates and returns to a private profile draft", async ({
     expect(await publishedSearch.json()).toMatchObject({
       items: [expect.objectContaining({ id: publicId })], count: 1,
     });
-    await page.goto("/talent");
-    await typeAt(page, page.getByRole("searchbox", { name: "Search talent", exact: true }), '"Browser private XR profile updated"');
-    await pressControl(page, page.getByRole("button", { name: "Submit talent search" }));
-    await pressControl(page, page.getByRole("link", { name: "View Browser Profile Student's profile" }));
-    await expect(page).toHaveURL(`/students/${publicId}`);
-    await expect(page.locator("main#profile-content")).toHaveAttribute("data-preset", "editorial");
-    await expect(page.locator('[data-media="contours"]')).toBeAttached();
-    await expect(page.getByRole("heading", { name: "Browser Profile Student", exact: true }))
-      .toBeVisible();
-    await expect(page.getByRole("link", { name: /employer inquiry for browser profile student/i }))
-      .toHaveAttribute("href", `/inquiry/student/${publicId}`);
-    await expect(page.getByText(/No public projects are connected/)).toBeVisible();
-    await pressControl(page, page.getByRole("link", { name: /employer inquiry for browser profile student/i }));
-    await expect(page.getByRole("heading", {
-      level: 1, name: "Browser Profile Student", exact: true,
-    })).toBeVisible();
-    await expect(page.getByRole("form", { name: /employer inquiry about browser profile student/i }))
-      .toBeVisible();
-    await expect(page.getByLabel(/inquiry description/i))
-      .toHaveValue(/Browser private XR profile updated/);
-    const contextId = page.getByText(publicId, { exact: true });
-    const candidateName = page.getByRole("heading", {
-      level: 1, name: "Browser Profile Student", exact: true,
-    });
-    await expect(contextId).toBeVisible();
-    await expect.poll(async () => {
-      const [idBox, nameBox] = await Promise.all([
-        contextId.boundingBox(),
-        candidateName.boundingBox(),
-      ]);
-      if (!idBox || !nameBox) return false;
-      const separatedHorizontally = idBox.x + idBox.width <= nameBox.x;
-      const separatedVertically = idBox.y + idBox.height <= nameBox.y;
-      return separatedHorizontally || separatedVertically;
-    }).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth))
-      .toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
-    await typeAt(page, page.getByLabel(/company name/i), "Browser Employer");
-    await typeAt(page, page.getByLabel(/contact name/i), "Browser Contact");
-    await typeAt(page, page.getByLabel(/contact email/i), "employer@example.test");
-    await typeAt(page, page.getByLabel(/inquiry description/i), "We would like to discuss this student's XR work and an internship opportunity.");
-    const submitted = page.waitForResponse((response) =>
-      response.url().endsWith("/api/v1/inquiries") && response.request().method() === "POST");
-    await pressControl(page, page.getByRole("button", { name: /submit inquiry/i }));
-    const response = await submitted;
-    expect(response.status()).toBe(201);
-    const confirmation = await response.json() as { id: string };
-    inquiryId = confirmation.id;
-    await expect(page.getByText("Inquiry received")).toBeVisible();
-    const [persisted] = await connection.db.select().from(inquiries).where(eq(inquiries.id, inquiryId));
-    expect(persisted).toMatchObject({
-      studentProfileId: publicId, studentId: null, projectId: null,
-      sourceId: publicId, sourceName: "Browser Profile Student", sourceUrl: `/students/${publicId}`,
-    });
-    // A published flag alone cannot make an unverified account an inquiry source.
-    const [affiliation] = await connection.db.select().from(studentAffiliations)
-      .where(eq(studentAffiliations.userId, userId));
-    await connection.db.delete(studentAffiliations).where(eq(studentAffiliations.userId, userId));
-    try {
-      const unverified = await page.request.post("/api/v1/inquiries", { data: {
-        sourceType: "student", sourceId: publicId, companyName: "Browser Employer",
-        contactName: "Browser Contact", contactEmail: "employer@example.test",
-        description: "A published profile without verified affiliation must reject this inquiry.",
-      } });
-      expect(unverified.status()).toBe(404);
-      expect(await connection.db.select({ id: inquiries.id }).from(inquiries)
-        .where(eq(inquiries.studentProfileId, publicId))).toEqual([{ id: inquiryId }]);
-    } finally {
-      await connection.db.insert(studentAffiliations).values(affiliation);
+    if (launch.showTalent) {
+      await page.goto("/talent");
+      await typeAt(page, page.getByRole("searchbox", { name: "Search talent", exact: true }), '"Browser private XR profile updated"');
+      await pressControl(page, page.getByRole("button", { name: "Submit talent search" }));
+      await pressControl(page, page.getByRole("link", { name: "View Browser Profile Student's profile" }));
+      await expect(page).toHaveURL(`/students/${publicId}`);
+      await expect(page.locator("main#profile-content")).toHaveAttribute("data-preset", "editorial");
+      await expect(page.locator('[data-media="contours"]')).toBeAttached();
+      await expect(page.getByRole("heading", { name: "Browser Profile Student", exact: true }))
+        .toBeVisible();
+      await expect(page.getByRole("link", { name: /employer inquiry for browser profile student/i }))
+        .toHaveAttribute("href", `/inquiry/student/${publicId}`);
+      await expect(page.getByText(/No public projects are connected/)).toBeVisible();
+      await pressControl(page, page.getByRole("link", { name: /employer inquiry for browser profile student/i }));
+      await expect(page.getByRole("heading", {
+        level: 1, name: "Browser Profile Student", exact: true,
+      })).toBeVisible();
+      await expect(page.getByRole("form", { name: /employer inquiry about browser profile student/i }))
+        .toBeVisible();
+      await expect(page.getByLabel(/inquiry description/i))
+        .toHaveValue(/Browser private XR profile updated/);
+      const contextId = page.getByText(publicId, { exact: true });
+      const candidateName = page.getByRole("heading", {
+        level: 1, name: "Browser Profile Student", exact: true,
+      });
+      await expect(contextId).toBeVisible();
+      await expect.poll(async () => {
+        const [idBox, nameBox] = await Promise.all([
+          contextId.boundingBox(),
+          candidateName.boundingBox(),
+        ]);
+        if (!idBox || !nameBox) return false;
+        const separatedHorizontally = idBox.x + idBox.width <= nameBox.x;
+        const separatedVertically = idBox.y + idBox.height <= nameBox.y;
+        return separatedHorizontally || separatedVertically;
+      }).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+      await typeAt(page, page.getByLabel(/company name/i), "Browser Employer");
+      await typeAt(page, page.getByLabel(/contact name/i), "Browser Contact");
+      await typeAt(page, page.getByLabel(/contact email/i), "employer@example.test");
+      await typeAt(page, page.getByLabel(/inquiry description/i), "We would like to discuss this student's XR work and an internship opportunity.");
+      const submitted = page.waitForResponse((response) =>
+        response.url().endsWith("/api/v1/inquiries") && response.request().method() === "POST");
+      await pressControl(page, page.getByRole("button", { name: /submit inquiry/i }));
+      const response = await submitted;
+      expect(response.status()).toBe(201);
+      const confirmation = await response.json() as { id: string };
+      inquiryId = confirmation.id;
+      await expect(page.getByText("Inquiry received")).toBeVisible();
+      const [persisted] = await connection.db.select().from(inquiries).where(eq(inquiries.id, inquiryId));
+      expect(persisted).toMatchObject({
+        studentProfileId: publicId, studentId: null, projectId: null,
+        sourceId: publicId, sourceName: "Browser Profile Student", sourceUrl: `/students/${publicId}`,
+      });
+      // A published flag alone cannot make an unverified account an inquiry source.
+      const [affiliation] = await connection.db.select().from(studentAffiliations)
+        .where(eq(studentAffiliations.userId, userId));
+      await connection.db.delete(studentAffiliations).where(eq(studentAffiliations.userId, userId));
+      try {
+        const unverified = await page.request.post("/api/v1/inquiries", { data: {
+          sourceType: "student", sourceId: publicId, companyName: "Browser Employer",
+          contactName: "Browser Contact", contactEmail: "employer@example.test",
+          description: "A published profile without verified affiliation must reject this inquiry.",
+        } });
+        expect(unverified.status()).toBe(404);
+        expect(await connection.db.select({ id: inquiries.id }).from(inquiries)
+          .where(eq(inquiries.studentProfileId, publicId))).toEqual([{ id: inquiryId }]);
+      } finally {
+        await connection.db.insert(studentAffiliations).values(affiliation);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+      await page.goBack();
+      await expect(page).toHaveURL(`/students/${publicId}`);
+    } else {
+      expect((await page.goto("/talent"))?.status()).toBe(404);
+      expect((await page.goto(`/inquiry/student/${publicId}`))?.status()).toBe(404);
+      await page.goto(`/students/${publicId}`);
+      await expect(page.getByRole("heading", { name: "Browser Profile Student", exact: true })).toBeVisible();
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth))
-      .toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
-    await page.goBack();
-    await expect(page).toHaveURL(`/students/${publicId}`);
+
 
     await page.goto("/student/profile/edit");
     page.once("dialog", (dialog) => dialog.accept());
