@@ -29,7 +29,7 @@ export function MediaUpload({ kind, onUpload }: { kind: "avatar" | "article_cove
     } catch (e) { setMessage(e instanceof Error ? e.message : "Upload failed."); } finally { setBusy(false); }
   }
   return <fieldset disabled={busy}><legend>{kind === "featured_person" ? "Student story photo" : kind === "avatar" ? "Profile photo" : kind === "article_cover" ? "Cover image" : "Insert image"}</legend>
-    <label>Choose JPG, PNG or WebP (up to 8 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const next = e.target.files?.[0] ?? null; if (next && next.size > 8 * 1024 * 1024) { setMessage("Use an image up to 8 MB."); selectFile(null); } else { selectFile(next); setMessage(""); } }} /></label>
+    <label>Choose JPG, PNG, WebP or GIF (up to 8 MB)<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={e => { const next = e.target.files?.[0] ?? null; if (next && next.size > 8 * 1024 * 1024) { setMessage("Use an image up to 8 MB."); selectFile(null); } else { selectFile(next); setMessage(""); } }} /></label>
     {square && file && <label>Crop position<select value={position} onChange={e => setPosition(e.target.value)}>{["centre", "north", "south", "east", "west"].map(p => <option key={p}>{p}</option>)}</select></label>}
     
     {url && <img src={url} alt="Upload preview" className={square ? styles.avatar : undefined} style={square ? { objectPosition: { centre: "center", north: "top", south: "bottom", east: "right", west: "left" }[position] } : { maxWidth: "100%", maxHeight: 240 }} />}

@@ -106,7 +106,11 @@ const Carousel_001 = ({
                 <span className={styles.graphicCaption}>Field study / {String(index + 1).padStart(2, "0")}</span>
                 <span className={styles.projectNumber} aria-hidden="true">{image.domain.split(/[\s/]+/).filter(Boolean).slice(0, 2).map(word => word[0]).join("").toUpperCase()}</span>
                 <span className={styles.graphicLabel}>{image.technologies?.slice(0, 3).join(" / ") || image.domain}</span>
-                {image.src && !failedMedia[image.src] && <Image unoptimized width={720} height={480} className={styles.slideImage} src={image.src} alt={image.alt} referrerPolicy="no-referrer" onError={() => setFailedMedia(previous => ({ ...previous, [image.src!]: true }))} />}
+                {image.src && !failedMedia[image.src] && <picture>
+                  {/* Animated screenshots play on the card; reduced-motion viewers get the first frame. */}
+                  {image.src.startsWith("/media/") && <source media="(prefers-reduced-motion: reduce)" srcSet={`${image.src}${image.src.includes("?") ? "&" : "?"}still=1`} />}
+                  <Image unoptimized width={720} height={480} className={styles.slideImage} src={image.src} alt={image.alt} referrerPolicy="no-referrer" onError={() => setFailedMedia(previous => ({ ...previous, [image.src!]: true }))} />
+                </picture>}
               </span>
               <span className={styles.slideCopy}><span className="ui-eyebrow">{image.domain}</span><strong className="ui-card-title">{image.title}</strong><span>{image.description.slice(0, 160)}</span><span>Explore project ↗</span></span>
             </Link>

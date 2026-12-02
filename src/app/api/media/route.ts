@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     const projectId = kind === "project_screenshot" ? z.string().trim().min(1).max(200).parse(request.headers.get("x-project-id")) : null;
     const screenshotText = kind === "project_screenshot" ? screenshotTextSchema.parse({ altText: screenshotHeader(request, "x-alt-text"), caption: screenshotHeader(request, "x-caption") }) : null;
     const position = z.enum(["centre", "north", "south", "east", "west"]).parse(request.headers.get("x-crop-position") || "centre");
-    if (!["image/jpeg", "image/png", "image/webp"].includes(request.headers.get("content-type") || "")) fail("INVALID_IMAGE", 422);
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(request.headers.get("content-type") || "")) fail("INVALID_IMAGE", 422);
     const db = getRuntimeDatabase();
     await db.transaction(async tx => {
       if (kind === "avatar") {
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     const chunks: Buffer[] = []; let size = 0;
     try { while (true) { const { value, done } = await reader.read(); if (done) break; size += value.byteLength; if (size > MAX_IMAGE_BYTES) { await reader.cancel(); fail("PAYLOAD_TOO_LARGE", 413); } chunks.push(Buffer.from(value)); } } finally { reader.releaseLock(); }
     let processed;
-    try { processed = await processImage(Buffer.concat(chunks), kind, position); } catch { fail("INVALID_IMAGE", 422, "Use a static JPG, PNG or WebP up to 8 MB and 40 megapixels."); }
+    try { processed = await processImage(Buffer.concat(chunks), kind, position); } catch { fail("INVALID_IMAGE", 422, "Use a JPG, PNG, WebP or GIF up to 8 MB and 40 megapixels. Animations can have up to 300 frames."); }
     const result = await db.transaction(async tx => {
       if (projectId) await authorizeScreenshots(tx, projectId, actor.id);
       else if (kind !== "avatar") await lockStaff(tx, actor.id, true);
