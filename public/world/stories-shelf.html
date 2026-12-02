@@ -599,10 +599,9 @@
 
     .fallback__grid {
       display: grid;
-      grid-template-columns: repeat(7, minmax(140px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
       align-items: end;
       gap: 12px;
-      min-width: 1050px;
       padding: 28px 0;
     }
 
@@ -791,9 +790,6 @@
         margin-top: 20px;
       }
 
-      .fallback__grid {
-        grid-template-columns: repeat(7, minmax(132px, 1fr));
-      }
     }
 
     @media (max-width: 620px) {
@@ -1661,14 +1657,21 @@
     .student-book-reader { width: min(700px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; margin: auto; padding: 24px; border: 1px solid #ffffff55; border-radius: 12px; background: #181b25; color: #f4f0e8; font: inherit; }
     .student-book-reader::backdrop { background: #000b; }
     .student-book-reader h2 { margin: 20px 0; font-size: 2rem; }
-    .student-book-reader img { width: 96px; height: 96px; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
+    .student-book-reader .story-spread { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 1.25rem; align-items: start; margin-block: 1rem; }
+    .story-spread img { display: block; width: 100%; max-height: 45vh; object-fit: contain; }
+    .student-book-reader a { color: inherit; }
+    #more-volumes button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+    #more-volumes { position: absolute; z-index: 5; top: 1rem; right: 1rem; max-height: 25%; overflow: auto; }
+    #more-volumes button { display: block; }
     .student-book-reader button, .fallback-book--published button { padding: 10px 14px; color: inherit; background: #582c83; border: 1px solid #ffffff66; border-radius: 6px; cursor: pointer; }
     .student-book-reader a:focus-visible, .student-book-reader button:focus-visible { outline: 2px solid #ff8cc0; outline-offset: 4px; }
-    .student-highlights { display: grid; gap: 1rem; list-style: none; padding: 0; text-align: left; }
-    .student-highlights li { border-top: 1px solid #ffffff33; padding-top: 1rem; }
-    .student-highlights a { display: block; overflow-wrap: anywhere; color: inherit; }
-    .student-highlights small, .student-highlights time { font-size: .75rem; }
-    .fallback-book--published { height: auto; min-height: var(--book-height); }
+    .fallback-book--published { height: auto; min-height: var(--book-height, 260px); }
+    .fallback-book--published button:focus-visible { outline-color: currentColor; }
+    .student-book-reader button:disabled { opacity: .6; cursor: default; }
+    .experience[data-embedded] .static-fallback { padding-top: 82px; }
+    @media (max-width: 620px) {
+      .experience[data-embedded] .static-fallback { padding-top: 145px; }
+    }
     .fallback-book--published::before, .fallback-book--published::after { display: none; }
     .fallback-book--published img { display: block; width: 96px; height: 96px; aspect-ratio: 1; object-fit: cover; border-radius: 50%; margin-bottom: 1rem; }
     .fallback-book--published p { font-size: .85rem; line-height: 1.5; }
@@ -1752,8 +1755,6 @@
       <p class="detail-deck" id="detail-deck">
         A student story is being prepared.
       </p>
-      <div id="student-highlights"></div>
-      <button id="read-full-story" type="button" hidden>Read the full story</button>
       <button id="view-student-profile" type="button" hidden>View student portfolio</button>
       <dl class="meta-list">
         <div>
@@ -1796,6 +1797,7 @@
 
     <div class="sr-only" id="live-region" aria-live="polite"></div>
 
+    <nav id="more-volumes" aria-label="More student volumes" hidden></nav>
     <section class="static-fallback" id="static-fallback" aria-labelledby="fallback-title" hidden>
       <div class="fallback__header">
         <div>
@@ -2208,7 +2210,19 @@
     let detailBookHovered = false;
     let currentSpread = 0;
     let pointerDirty = false;
-    let suspended = false;
+    const embedded = window.parent !== window && new URLSearchParams(location.search).has("embedded");
+    if (embedded) experience.dataset.embedded = "";
+    let shelfVisible = !embedded;
+    let suspended = !shelfVisible || document.hidden;
+    if (embedded) {
+      window.addEventListener("message", event => {
+        if (event.source !== window.parent || event.origin !== location.origin
+            || event.data?.type !== "immxrsive:shelf-visibility") return;
+        shelfVisible = event.data.visible === true;
+        if (controls) onVisibilityChange();
+        else suspended = !shelfVisible || document.hidden;
+      });
+    }
     let viewWidth = window.innerWidth;
     let viewHeight = window.innerHeight;
     let detailViewOffsetX = 0;
@@ -4556,20 +4570,12 @@
       detailEyebrow.textContent = `Volume ${book.roman} · ${book.discipline}`;
       detailTitle.textContent = book.title;
       detailDeck.textContent = book.deck;
-      document.getElementById("student-highlights").replaceChildren(highlightList(book));
       const profile = document.getElementById("view-student-profile");
       profile.hidden = !book.profileHref;
       profile.onclick = () => {
         if (!book.profileHref) return;
         if (window.parent === window) window.location.assign(book.profileHref);
         else window.parent.postMessage({ type: "immxrsive:open-story", href: book.profileHref }, window.location.origin);
-      };
-      const fullStory = document.getElementById("read-full-story");
-      fullStory.hidden = !book.href;
-      fullStory.onclick = () => {
-        if (!book.href) return;
-        if (window.parent === window) window.location.assign(book.href);
-        else window.parent.postMessage({ type: "immxrsive:open-story", href: book.href }, window.location.origin);
       };
       detailBinding.textContent = book.binding;
       detailFormat.textContent = book.format;
@@ -5405,6 +5411,11 @@
 
     function openDetail(origin = inspectButton) {
       if (mode !== "hero") return;
+      const book = BOOKS[selectedIndex];
+      if (book.href) {
+        openStudentBook(book);
+        return;
+      }
       mode = "opening";
       transitionTime = 0;
       readingOpen = false;
@@ -5854,6 +5865,7 @@
     }
 
     function onKeyDown(event) {
+      if (document.querySelector("dialog[open]")) return;
       if (event.key === "Escape" && mode === "detail") {
         event.preventDefault();
         closeDetail();
@@ -5903,7 +5915,7 @@
     }
 
     function onVisibilityChange() {
-      suspended = document.hidden;
+      suspended = !shelfVisible || document.hidden;
       if (!suspended) {
         lastTime = performance.now();
         requestFrame();
@@ -5937,6 +5949,7 @@
       loading.hidden = true;
       experience.classList.remove("webgl-ready");
       staticFallback.hidden = false;
+      document.getElementById("more-volumes").hidden = true;
       fallbackStatus.textContent = message;
     }
 
@@ -5995,59 +6008,157 @@
       renderer?.dispose();
     }
 
+    function storyLink(href, label) {
+      const link = document.createElement("a");
+      link.textContent = label;
+      link.href = href;
+      link.target = "_top";
+      return link;
+    }
+
     function openStudentBook(book) {
-      let reader = document.getElementById("student-book-reader");
-      if (!reader) { reader = document.createElement("dialog"); reader.id = "student-book-reader"; reader.className = "student-book-reader"; document.body.append(reader); }
-      reader.replaceChildren(); reader.setAttribute("aria-label", book.title);
-      const close = document.createElement("button"); close.textContent = "Close book"; close.onclick = () => reader.close(); reader.append(close);
-      const title = document.createElement("h2"); title.textContent = book.title; reader.append(title);
-      if (book.photo) { const photo = document.createElement("img"); photo.src = book.photo; photo.alt = ""; photo.width = 96; photo.height = 96; reader.append(photo); }
-      reader.append(highlightList(book)); reader.showModal();
-    }
-    function highlightList(book) {
-      const list = document.createElement("ul"); list.className = "student-highlights";
-      for (const highlight of book.highlights || []) {
-        const item = document.createElement("li");
-        const category = document.createElement("small"); category.textContent = highlight.category === "news" ? "News" : highlight.category === "event" ? "Event" : "Student highlight"; item.append(category);
-        if (highlight.date) { const date = document.createElement("time"); date.dateTime = highlight.date; date.textContent = new Date(highlight.date).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }); item.append(" ", date); }
-        const link = document.createElement("a"); link.textContent = highlight.title; link.href = highlight.href;
-        link.addEventListener("click", event => { if (window.parent !== window) { event.preventDefault(); window.parent.postMessage({ type: "immxrsive:open-story", href: highlight.href }, window.location.origin); } }); item.append(link);
-        const excerpt = document.createElement("p"); excerpt.textContent = highlight.excerpt; item.append(excerpt); list.append(item);
+      const reader = document.createElement("dialog");
+      reader.className = "student-book-reader";
+      reader.setAttribute("aria-label", book.title);
+      const close = document.createElement("button");
+      close.textContent = "Close book";
+      close.onclick = () => reader.close();
+      reader.addEventListener("close", () => {
+        reader.remove();
+        requestFrame();
+      }, { once: true });
+
+      const highlights = book.highlights;
+      const spread = document.createElement("article");
+      spread.className = "story-spread";
+      const counter = document.createElement("p");
+      counter.setAttribute("role", "status");
+      const previous = document.createElement("button");
+      previous.textContent = "Previous page";
+      const next = document.createElement("button");
+      next.textContent = "Next page";
+      let page = 0;
+
+      function renderPage() {
+        spread.replaceChildren();
+        const story = highlights[page];
+        if (story) {
+          const cover = story.cover;
+          if (cover) {
+            const image = story.coverImage ?? new Image();
+            if (!story.coverImage) image.src = cover.url;
+            image.alt = cover.alt;
+            spread.append(image);
+          }
+          const text = document.createElement("div");
+          const title = document.createElement("h2");
+          title.textContent = story.title;
+          const credit = document.createElement("p");
+          credit.textContent = book.title;
+          text.append(title, credit);
+          if (story.date) {
+            const date = document.createElement("time");
+            date.dateTime = story.date;
+            date.textContent = storyDate.format(new Date(story.date));
+            text.append(date);
+          }
+          const excerpt = document.createElement("p");
+          excerpt.textContent = story.excerpt;
+          text.append(excerpt);
+          spread.append(text);
+        } else {
+          const title = document.createElement("h2");
+          title.textContent = "Read the full story";
+          const links = document.createElement("ul");
+          for (const highlight of highlights) {
+            const item = document.createElement("li");
+            const label = document.createElement("p");
+            label.textContent = highlight.title;
+            item.append(label, storyLink(highlight.href, "Read the full story →"));
+            links.append(item);
+          }
+          spread.append(title, links);
+        }
+        counter.textContent = `Page ${page + 1} of ${highlights.length + 1}`;
+        previous.disabled = page === 0;
+        next.disabled = page === highlights.length;
       }
-      return list;
+
+      previous.onclick = () => { page--; renderPage(); if (previous.disabled) next.focus(); };
+      next.onclick = () => { page++; renderPage(); if (next.disabled) previous.focus(); };
+      reader.append(close, spread, previous, next, counter);
+      if (book.profileHref) reader.append(storyLink(book.profileHref, "View student portfolio"));
+      document.body.append(reader);
+      renderPage();
+      reader.showModal();
     }
+
+    const storyDate = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Toronto", year: "numeric", month: "long", day: "numeric"
+    });
+
+    function publicCover(cover) {
+      return cover && typeof cover.alt === "string" && /^\/media\/[0-9a-f-]{36}\?variant=directory$/i.test(cover.url)
+        ? cover : null;
+    }
+
+    const overflowBooks = [];
+
     async function loadPublishedStories() {
       try {
-        const response = await fetch("/api/world/stories", { signal: AbortSignal.timeout(4000) });
+        const response = await fetch("/api/world/stories", { cache: "no-store", signal: AbortSignal.timeout(4000) });
         if (!response.ok) return;
         const volumes = await response.json();
         if (!Array.isArray(volumes)) return;
-        volumes.slice(0, 7).forEach((volume, index) => {
+        volumes.forEach((volume, index) => {
           if (!volume || typeof volume.name !== "string" || typeof volume.role !== "string" || typeof volume.excerpt !== "string" || !/^\/updates\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(volume.href || "")) return;
-          const book = BOOKS[index];
-          const highlights = (Array.isArray(volume.highlights) ? volume.highlights : [{ title: volume.name, date: "", excerpt: volume.excerpt, href: volume.href, category: "student_success" }]).filter(h => h && typeof h.title === "string" && typeof h.excerpt === "string" && typeof h.date === "string" && (!h.date || Number.isFinite(Date.parse(h.date))) && ["student_success", "news", "event"].includes(h.category) && /^\/updates\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(h.href || ""));
+          const book = BOOKS[index] ?? { ...BOOKS[0] };
+          const highlights = (Array.isArray(volume.highlights) ? volume.highlights : [{ title: volume.name, date: "", excerpt: volume.excerpt, href: volume.href, category: "student_success" }]).filter(h => h && typeof h.title === "string" && typeof h.excerpt === "string" && typeof h.date === "string" && (!h.date || Number.isFinite(Date.parse(h.date))) && ["student_success", "news", "event"].includes(h.category) && /^\/updates\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(h.href || "")).map(h => ({ ...h, cover: publicCover(h.cover) }));
+          if (!highlights.length) return;
           Object.assign(book, { title: volume.name, discipline: volume.role, note: volume.excerpt, deck: volume.excerpt, format: volume.role, theme: "Student highlights", initials: volume.name.split(" ").map(word => word[0]).slice(0, 2).join(""), href: volume.href, highlights, profileHref: /^\/students\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(volume.profileHref || "") ? volume.profileHref : null, photo: /^\/media\/[0-9a-f-]{36}$/i.test(volume.photoUrl || "") ? volume.photoUrl : null });
+          if (index >= BOOKS.length) overflowBooks.push(book);
         });
         const grid = document.querySelector(".fallback__grid");
-        [...grid.children].forEach((card, index) => {
-          const book = BOOKS[index]; card.querySelector("strong").textContent = book.title;
-          if (book.href) {
-            card.classList.add("fallback-book--published");
-            if (book.photo) { const photo = document.createElement("img"); photo.src = book.photo; photo.alt = book.title; photo.width = 96; photo.height = 96; card.prepend(photo); }
-            const role = document.createElement("p"); role.textContent = book.discipline; card.append(role);
-            const open = document.createElement("button"); open.type = "button"; open.textContent = "Open highlights"; open.onclick = () => openStudentBook(book); card.append(open);
-            const link = document.createElement("a"); link.textContent = "Read the full story"; link.href = book.href;
-            link.addEventListener("click", event => { if (window.parent !== window) { event.preventDefault(); window.parent.postMessage({ type: "immxrsive:open-story", href: book.href }, window.location.origin); } }); card.append(link);
-            if (book.profileHref) {
-              const profile = document.createElement("a"); profile.textContent = "View student portfolio"; profile.href = book.profileHref;
-              profile.addEventListener("click", event => { if (window.parent !== window) { event.preventDefault(); window.parent.postMessage({ type: "immxrsive:open-story", href: book.profileHref }, window.location.origin); } }); card.append(profile);
-            }
+        const overflow = document.getElementById("more-volumes");
+        [...BOOKS, ...overflowBooks].forEach((book, index) => {
+          const card = grid.children[index] ?? document.createElement("article");
+          if (!card.isConnected) {
+            card.className = "fallback-book";
+            card.style.setProperty("--book-color", book.color);
+            card.append(document.createElement("strong"));
+            grid.append(card);
+          }
+          card.querySelector("strong").textContent = book.title;
+          if (!book.href) return;
+          card.classList.add("fallback-book--published");
+          if (book.photo) {
+            const photo = document.createElement("img");
+            photo.src = book.photo;
+            photo.alt = book.title;
+            photo.width = 96;
+            photo.height = 96;
+            card.prepend(photo);
+          }
+          const role = document.createElement("p");
+          role.textContent = book.discipline;
+          const open = document.createElement("button");
+          open.type = "button";
+          open.textContent = "Open book";
+          open.onclick = () => openStudentBook(book);
+          card.append(role, open, storyLink(book.href, "Read the full story"));
+          if (book.profileHref) card.append(storyLink(book.profileHref, "View student portfolio"));
+          if (index >= BOOKS.length) {
+            const extra = document.createElement("button");
+            extra.type = "button";
+            extra.textContent = book.title;
+            extra.onclick = () => openStudentBook(book);
+            overflow.append(extra);
           }
         });
       } catch { /* Offline and missing API retain the built-in Coming Soon set. */ }
     }
     async function initialize() {
-      await loadPublishedStories();
+      const storiesPromise = loadPublishedStories();
       const woodTexturePromise = woodTextureImage.decode().then(
         () => true,
         () => false
@@ -6066,17 +6177,29 @@
         coverAtlasReady = false;
       }
 
-      // Student photos (same-origin files under /world/students) are optional.
-      await Promise.all(BOOKS.filter(book => book.photo).map(async book => {
-        const image = new Image();
-        image.src = book.photo;
-        try {
-          await image.decode();
-          book.photoImage = image;
-        } catch (error) {
-          book.photoImage = null;
+      await storiesPromise;
+      // Keep decoded covers available for the retained shelf and its reader.
+      const assets = new Map();
+      const warmImage = url => {
+        if (!assets.has(url)) {
+          const image = new Image();
+          image.src = url;
+          assets.set(url, image.decode().then(() => image, () => null));
         }
-      }));
+        return assets.get(url);
+      };
+      await Promise.all([...BOOKS, ...overflowBooks].flatMap(book => [
+        ...(book.photo ? [warmImage(book.photo).then(image => { book.photoImage = image; })] : []),
+        ...(book.highlights ?? []).map(story => {
+          if (!story.cover) return null;
+          return warmImage(story.cover.url).then(image => { story.coverImage = image; });
+        }),
+      ]));
+
+      if (embedded && navigator.deviceMemory && navigator.deviceMemory <= 4) {
+        showFallback("The Stories House is shown as a static catalog on this device.");
+        return;
+      }
 
       try {
         renderer = new THREE.WebGLRenderer({
@@ -6187,10 +6310,11 @@
       renderer.render(scene, camera);
       loading.hidden = true;
       experience.classList.add("webgl-ready");
+      document.getElementById("more-volumes").hidden = !overflowBooks.length;
       requestFrame();
 
       woodTexturePromise.then((ready) => {
-        if (!ready || suspended || !renderer) return;
+        if (!ready || !renderer) return;
         woodTextureReady = true;
         applyWoodTexture();
       });

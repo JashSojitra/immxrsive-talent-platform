@@ -1,4 +1,11 @@
 import { getRuntimeDatabase } from "@/db/runtime";
-import { worldUpdates } from "@/updates/world";
+import { worldStories } from "@/updates/world";
+
 export const dynamic = "force-dynamic";
-export async function GET() { return Response.json((await worldUpdates(getRuntimeDatabase())).volumes, { headers: { "Cache-Control": "public, max-age=0, must-revalidate" } }); }
+
+export async function GET() {
+  // Read published article visibility on every load, including after an unpublish.
+  return Response.json(await worldStories(getRuntimeDatabase()), {
+    headers: { "Cache-Control": "no-store" },
+  });
+}
