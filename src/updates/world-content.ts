@@ -18,7 +18,7 @@ export function formatPaperDate(date: string): string {
 }
 
 export const comingSoonVolume: StoryVolume = { name: "Coming Soon", role: "Student story", photoUrl: null, excerpt: "A student story is being prepared.", href: null, highlights: [] };
-export function padStoryVolumes(volumes: StoryVolume[]): StoryVolume[] { return Array.from({ length: Math.max(7, volumes.length) }, (_, index) => volumes[index] ?? { ...comingSoonVolume }); }
+export function padStoryVolumes(volumes: StoryVolume[]): StoryVolume[] { return Array.from({ length: 7 }, (_, index) => volumes[index] ?? { ...comingSoonVolume }); }
 function articleCover(post: PublicArticle) {
   return post.coverMediaId ? { url: "/media/" + post.coverMediaId + "?variant=directory", alt: post.coverAlt } : null;
 }

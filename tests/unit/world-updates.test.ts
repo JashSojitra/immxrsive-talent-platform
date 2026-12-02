@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { formatPaperDate, padStoryVolumes, newsstandPapers, safeStoryMessage, storyPosts, studentBooks } from "@/updates/world-content";
 import { emptyArticle } from "@/updates/policy";
-test("the API's volume projection pads to seven and preserves additional volumes without inventing students",()=>{
+test("the API's volume projection pads to seven and keeps the shelf at seven volumes without inventing students",()=>{
   const v={name:"Synthetic Student",role:"Test role",photoUrl:null,excerpt:"Test excerpt",href:"/updates/test-story"};
-  expect(padStoryVolumes([])).toHaveLength(7);expect(padStoryVolumes([]).every(x=>x.name==="Coming Soon" && x.href===null)).toBe(true);expect(padStoryVolumes([v])[0]).toEqual(v);expect(padStoryVolumes(Array(9).fill(v))).toHaveLength(9);
+  expect(padStoryVolumes([])).toHaveLength(7);expect(padStoryVolumes([]).every(x=>x.name==="Coming Soon" && x.href===null)).toBe(true);expect(padStoryVolumes([v])[0]).toEqual(v);expect(padStoryVolumes(Array(9).fill(v))).toHaveLength(7);
 });
 test("newsstand uses five event/news posts and stories never include either",()=>{
   const posts=Array.from({length:12},(_,i)=>({...emptyArticle, taggedStudents: [], student: null,id:String(i),slug:`test-${i}`,title:`Test ${i}`,category:(i%3===0 ? "student_success":i%3===1 ? "event":"news") as "news"|"event"|"student_success",publishedAt:new Date("2026-11-26"),updatedAt:new Date()}));
