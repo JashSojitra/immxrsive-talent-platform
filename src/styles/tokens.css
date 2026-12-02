@@ -36,10 +36,10 @@
   /* Type */
   --weight-display: 540;
   --weight-card: 520;
-  --font-sans: "Onest", Arial, Helvetica, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", "Onest", Arial, sans-serif;
-  --font-serif: "Instrument Serif", Georgia, serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, Consolas, monospace;
+  --font-sans: var(--font-mona-sans, Arial, sans-serif);
+  --font-display: var(--font-sans);
+  --font-accent: var(--font-jersey-10, Arial, sans-serif);
+  --font-mono: var(--font-martian-mono, ui-monospace, Consolas, monospace);
   --step--1: clamp(.72rem, .7rem + .1vw, .8rem);
   --step-0: clamp(.95rem, .92rem + .15vw, 1.05rem);
   --step-1: clamp(1.15rem, 1.05rem + .45vw, 1.45rem);

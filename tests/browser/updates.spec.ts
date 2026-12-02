@@ -21,9 +21,27 @@ test("staff publishes an event, public discovery works, and a story uses staff e
     const cover=page.getByRole("group",{name:"Cover image",exact:true});
     await cover.locator('input[type="file"]').setInputFiles({name:"synthetic-cover.png",mimeType:"image/png",buffer:await sharp({create:{width:800,height:450,channels:3,background:"#582c83"}}).png().toBuffer()});
     await cover.getByRole("button",{name:"Upload image",exact:true}).click();await expect(cover.getByRole("status")).toHaveText("Image saved.");await page.getByLabel("Cover alt text").fill("Test fixture: a plain purple cover");
-    await page.getByLabel("Title",{exact:true}).fill(title);await page.getByRole("combobox",{name:"Category",exact:true}).selectOption("event");await page.getByLabel("Excerpt (up to 200 characters)").fill("Test-only event announcement.");await page.getByLabel("Author display name").fill("Synthetic Updates Editor");await page.getByLabel("Body (Markdown)").fill("## Test event\n\nThis content is a browser test fixture.");await page.getByLabel("Event name").fill("Synthetic test gathering");await page.getByLabel("Event date").fill("2026-11-26");await page.getByRole("button",{name:"Publish",exact:true}).click();await expect(page.getByRole("status", { name: "Post save status" })).toContainText("published");
+    await page.getByLabel("Title",{exact:true}).fill(title);await page.getByRole("combobox",{name:"Category",exact:true}).selectOption("event");await page.getByLabel("Excerpt (up to 200 characters)").fill("Test-only event announcement.");await page.getByLabel("Author display name").fill("Synthetic Updates Editor");await page.getByLabel("Body (Markdown)").fill(`## Test event\n\n${"This content is a browser test fixture. ".repeat(120)}\n\n## More about this event\n\nThe end of the fixture.`);await page.getByLabel("Event name").fill("Synthetic test gathering");await page.getByLabel("Event date").fill("2026-11-26");await page.getByRole("button",{name:"Publish",exact:true}).click();await expect(page.getByRole("status", { name: "Post save status" })).toContainText("published");
     await page.goto("/updates?category=event");await expect(page.getByRole("link",{name:title,exact:true})).toBeVisible();const card=page.getByRole("article").filter({has:page.getByRole("heading",{name:title,exact:true})});await expect(card.locator('img[src^="/media/"]')).toBeVisible();const coverBox=await card.locator('a[aria-hidden="true"]').boundingBox();expect(coverBox!.width/coverBox!.height).toBeCloseTo(1.6,1);expect(await card.getByRole("heading").getByRole("link").evaluate(e=>getComputedStyle(e).textDecorationLine)).toBe("none");const href=await page.getByRole("link",{name:title,exact:true}).getAttribute("href");
     await page.screenshot({path:`test-results/updates-${info.project.name}.png`,fullPage:true});await page.goto(href!);await expect(page.getByRole("heading",{level:1,name:title})).toBeVisible();await expect(page.getByRole("heading",{name:"Event details"})).toBeVisible();await page.screenshot({path:`test-results/article-${info.project.name}.png`,fullPage:true});
+    const firstSection = page.getByRole("heading", { name: "Test event", exact: true });
+    const lastSection = page.getByRole("heading", { name: "More about this event", exact: true });
+    await expect(firstSection).toHaveAttribute("id", "section-test-event");
+    await expect(lastSection).toHaveAttribute("id", "section-more-about-this-event");
+    await expect(firstSection.locator('[aria-hidden="true"]')).toHaveText("01");
+    await expect(lastSection.locator('[aria-hidden="true"]')).toHaveText("02");
+    const progress = page.locator('div[aria-hidden="true"][class*="readingProgress"]');
+    await expect(progress).toHaveCSS("position", "fixed");
+    await expect(progress).toHaveCSS("transition-duration", "0s");
+    await expect(progress).toHaveCSS("transform", "matrix(0, 0, 0, 1, 0, 0)");
+    await firstSection.evaluate(element => window.scrollTo(0, window.scrollY + element.getBoundingClientRect().top + 225));
+    await expect.poll(() => progress.evaluate(element => new DOMMatrix(getComputedStyle(element).transform).a)).toBeGreaterThan(0);
+    expect(await progress.evaluate(element => new DOMMatrix(getComputedStyle(element).transform).a)).toBeLessThan(1);
+    await lastSection.evaluate(element => window.scrollTo(0, window.scrollY + element.getBoundingClientRect().top - 150));
+    await expect(progress).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+    await page.goto(`${href}#section-more-about-this-event`);
+    await expect(lastSection).toBeInViewport();
+
     expect(await (await page.request.get("/sitemap.xml")).text()).toContain(href);expect(await (await page.request.get("/updates/rss.xml")).text()).toContain(title);
     await page.goto("/");await expect(page.getByRole("heading",{level:3,name:title,exact:true})).toBeVisible();await page.screenshot({path:`test-results/home-published-${info.project.name}.png`,fullPage:true});
     const [profile]=await c.db.insert(s.studentProfiles).values({ownerUserId:user.id,publicationStatus:"published",headline:"Test headline",program:"Test program",studentStatus:"current"}).returning();

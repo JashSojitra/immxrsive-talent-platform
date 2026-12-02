@@ -2,6 +2,7 @@
 import "./setup";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import { Markdown } from "@/updates/Markdown";
 import { ArticleEditor } from "@/updates/Editor";
 import { TaggedStudents } from "@/updates/TaggedStudents";
 import { ArticleCard } from "@/updates/Cards";
@@ -23,6 +24,29 @@ test("coverless cards and article heroes use the branded cover without a fake ph
   const {container}=render(<ArticleCard article={post} />);
   expect(container.querySelector('img[src="/branding/immxrsive-icon-reverse.svg"]')).not.toBeNull();
   expect(container.querySelector('img[src^="/media/"]')).toBeNull();
+});
+
+test("article section numbers are sequential, hidden from assistive technology, and anchor IDs are unique", () => {
+  render(<Markdown numberedSections body={`## Café *stories*
+
+https://youtu.be/abcdefghijk
+
+## Café stories
+
+## Café stories 2
+
+### Further reading
+
+## 🌍`} />);
+  const headings = screen.getAllByRole("heading", { level: 2 });
+  expect(headings.map(heading => heading.id)).toEqual([
+    "section-cafe-stories", "section-cafe-stories-2", "section-cafe-stories-2-2", "section-4",
+  ]);
+  expect(headings.map(heading => heading.querySelector('[aria-hidden="true"]')?.textContent))
+    .toEqual(["01", "02", "03", "04"]);
+  expect(screen.getAllByRole("heading", { name: "Café stories" })).toHaveLength(2);
+  expect(screen.getByRole("heading", { level: 3 })).not.toHaveAttribute("id");
+  expect(screen.getByTitle("YouTube video")).toBeInTheDocument();
 });
 
 test("shows draft errors beside the actions and keeps the edits available for retry", async () => {

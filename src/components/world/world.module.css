@@ -58,7 +58,7 @@
   letter-spacing: -.045em;
   text-shadow: 0 6px 40px rgb(5 5 26 / .8);
 }
-.introTitle em { font-family: var(--font-serif); font-weight: 400; font-style: italic; font-size: 1.08em; letter-spacing: -.035em; color: #ff8cc0; }
+.introTitle em { font-family: var(--font-accent); font-weight: 400; font-style: normal; font-size: 1.08em; letter-spacing: .025em; color: #ff8cc0; }
 .introBody { margin: 16px 0 0; max-width: 46ch; color: rgb(244 240 232 / .8); font-size: var(--step-0); line-height: 1.7; }
 .introActions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .introHint { margin: 16px 0 0; font-family: var(--font-mono); font-size: .7rem; letter-spacing: .06em; color: rgb(244 240 232 / .55); }
