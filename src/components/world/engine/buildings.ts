@@ -198,7 +198,7 @@ function towerFacade(columns: number, floors: number, seed: number) {
   });
 }
 
-/** Two-storey podium: upper windows, ground-floor storefronts and the Algoma University sign band. */
+/** Two-storey podium: upper windows and ground-floor storefronts. */
 function podiumFront() {
   return facadeMaps(1024, 512, (ctx, glow) => {
     if (!glow) {
@@ -224,15 +224,6 @@ function podiumFront() {
         for (let m = x + 60; m < x + w; m += 70) ctx.fillRect(m, 300, 4, 212);
       }
     }
-    // Black sign band; only the Algoma University sign is shown.
-    ctx.fillStyle = glow ? "#000" : "#111118";
-    ctx.fillRect(0, 238, 1024, 52);
-    ctx.fillStyle = "#e31c79";
-    ctx.fillRect(655, 246, 18, 36);
-    ctx.fillStyle = "#f4f0e8";
-    ctx.font = `600 30px ${worldFont()}`;
-    ctx.textBaseline = "middle";
-    ctx.fillText("ALGOMA UNIVERSITY", 690, 265);
     // Entrance doors under the canopy.
     ctx.fillStyle = glow ? "#ffe6c2" : "#2a2f40";
     ctx.fillRect(470, 360, 84, 152);
@@ -262,6 +253,28 @@ function buildQueen(): Omit<Building, "id"> {
   group.add(mesh(new THREE.BoxGeometry(2.4, 10.4, 0.7), bayGlass, 0, 3.4 + 5.2, -2.2));
   for (let f = 0; f <= 10; f++) group.add(mesh(new THREE.BoxGeometry(2.46, 0.06, 0.74), solid(0x9fb2c9), 0, 3.4 + f * 1.04, -2.2));
   group.add(mesh(new THREE.BoxGeometry(2.8, 0.35, 1.0), solid(0xcfc4b0), 0, 13.8, -2.3));
+
+  // Mount the sign in front of the tower's central glass bay.
+  const universitySign = canvasTexture(1024, 320, ctx => {
+    ctx.fillStyle = "#111118";
+    ctx.fillRect(0, 0, 1024, 320);
+    ctx.fillStyle = "#e31c79";
+    ctx.fillRect(0, 0, 30, 320);
+    ctx.fillStyle = "#f4f0e8";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `700 132px ${worldFont()}`;
+    ctx.fillText("ALGOMA", 527, 88, 930);
+    ctx.fillText("UNIVERSITY", 527, 232, 930);
+  });
+  const signMaterial = new THREE.MeshBasicMaterial({ map: universitySign, toneMapped: false });
+  const sign = mesh(new THREE.PlaneGeometry(8.2, 2.56), signMaterial, 0, 10.4, -1.76);
+  sign.name = "algoma-university-sign";
+  // The initial orbit sees the side of the tower at a much better angle.
+  const sideSign = mesh(new THREE.PlaneGeometry(5.5, 2.4), signMaterial, -4.23, 10.4, -5.2);
+  sideSign.rotation.y = -Math.PI / 2;
+  sideSign.name = "algoma-university-side-sign";
+  group.add(sign, sideSign);
 
   // Green glass entrance canopy.
   const canopy = mesh(new THREE.BoxGeometry(3.4, 0.18, 1.8), new THREE.MeshStandardMaterial({ color: 0x4f9a86, emissive: new THREE.Color(0x1f5a4a), emissiveIntensity: 0.5, roughness: 0.2, metalness: 0.3, transparent: true, opacity: 0.85 }), 0, 2.35, -0.3);
@@ -359,7 +372,11 @@ export function buildStories(volumes: import("@/updates/world-content").StoryVol
 
   // Floating speech-bubble sculpture.
   const bubble = new THREE.Group();
-  bubble.position.y = 7.1;
+  // The hanging tail must clear the dome even at the sculpture's lowest point.
+  const bubbleHeight = 9.55;
+  bubble.name = "stories-sculpture";
+  bubble.position.y = bubbleHeight;
+  dome.name = "stories-dome";
   const quote = canvasTexture(512, 256, ctx => {
     ctx.fillStyle = "#e31c79";
     ctx.fillRect(0, 0, 512, 256);
@@ -383,10 +400,10 @@ export function buildStories(volumes: import("@/updates/world-content").StoryVol
   return {
     group,
     extras: [],
-    height: 9.2,
+    height: 10.8,
     footprint: 4.6,
     update: time => {
-      bubble.position.y = 7.1 + Math.sin(time * 1.1) * 0.25;
+      bubble.position.y = bubbleHeight + Math.sin(time * 1.1) * 0.25;
       bubble.rotation.y = Math.sin(time * 0.4) * 0.5;
     },
   };
