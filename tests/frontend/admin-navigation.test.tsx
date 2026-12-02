@@ -10,6 +10,7 @@ test("admin navigation highlights the specific destination and shows eligible ac
   expect(screen.getByRole("link", { name: "Create project" })).toHaveAttribute("aria-current", "page");
   expect(screen.getByRole("link", { name: "Project library" })).not.toHaveAttribute("aria-current");
   expect(screen.getByRole("link", { name: "Staff access" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Launch cleanup" })).toHaveAttribute("href", "/admin/launch-cleanup");
 });
 
 test("curator navigation omits write and role administration actions", () => {
@@ -17,4 +18,9 @@ test("curator navigation omits write and role administration actions", () => {
   expect(screen.queryByRole("link", { name: "Create project" })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Staff access" })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Project library" })).toBeInTheDocument();
+});
+
+test("XR administrators cannot see launch cleanup", () => {
+  render(<AdminNavigation role="xr_admin" />);
+  expect(screen.queryByRole("link", { name: "Launch cleanup" })).not.toBeInTheDocument();
 });

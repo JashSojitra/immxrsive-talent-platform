@@ -1,3 +1,4 @@
+import { launchCleanupCommand } from "./launch-cleanup";
 import { staffPeople } from "@/updates/people";
 import { adminSkills, changeSkill } from "./skills";
 import { recordApiFailure, recordGitHubFailure } from "@/lib/diagnostics";
@@ -12,14 +13,14 @@ import { readBody, errorResponse } from "@/projects/http";
 import { GitHubImportError } from "@/projects/github-import";
 import { adminGitHubSuggestions } from "./github";
 import { accessList, adminActivity, adminCommand, adminCreate, adminDetail, adminDuplicates, adminIdentity, adminList, adminProfileLookup, changeAccess, lockStaff, setProjectShowcase } from "./service";
-type Operation = "people" | "skills" | "list" | "create" | "detail" | "command" | "import" | "activity" | "access" | "identity" | "duplicates" | "profiles" | "showcase" | "legacy-import";
+type Operation = "people" | "skills" | "list" | "create" | "detail" | "command" | "import" | "activity" | "access" | "identity" | "duplicates" | "profiles" | "showcase" | "legacy-import" | "launch-cleanup";
 const adminRoutes: Record<Operation, string> = {
   list: "/api/admin/projects", create: "/api/admin/projects",
   detail: "/api/admin/projects/[projectId]", command: "/api/admin/projects/[projectId]",
   import: "/api/admin/imports/github", activity: "/api/admin/activity", access: "/api/admin/access",
   identity: "/api/admin/identity", duplicates: "/api/admin/duplicates", profiles: "/api/admin/profiles",
   showcase: "/api/admin/projects/[projectId]/showcase",
-  people: "/api/admin/people", skills: "/api/admin/skills", "legacy-import": "/api/admin/imports/legacy",
+  people: "/api/admin/people", skills: "/api/admin/skills", "legacy-import": "/api/admin/imports/legacy", "launch-cleanup": "/api/admin/launch-cleanup",
 };
 export function createAdminHandler(deps: { authorize: (r: Request) => Promise<{ id: string }>; database: () => Database; origin?: string; fetcher?: typeof fetch }) {
   return async (request: Request, operation: Operation, id?: string) => {
@@ -38,8 +39,9 @@ export function createAdminHandler(deps: { authorize: (r: Request) => Promise<{ 
         else if (operation === "profiles") result = await adminProfileLookup(db, actor, new URL(request.url).searchParams.get("q") ?? "");
         else return Response.json({ error: { message: "Method not allowed" } }, { status: 405, headers });
       } else if (request.method === "POST") {
-        const raw = await readBody(request, deps.origin, operation === "legacy-import" ? 2 * 1024 * 1024 : undefined);
-        if (operation === "skills") result = await changeSkill(db, actor, raw);
+        const raw = await readBody(request, deps.origin, ["legacy-import", "launch-cleanup"].includes(operation) ? 2 * 1024 * 1024 : undefined);
+        if (operation === "launch-cleanup") result = await launchCleanupCommand(db, actor, raw);
+        else if (operation === "skills") result = await changeSkill(db, actor, raw);
         else if (operation === "create") result = await adminCreate(db, actor, z.object({ content: z.unknown() }).strict().parse(raw).content);
         else if (operation === "command") result = await adminCommand(db, actor, id!, raw);
         else if (operation === "showcase") result = await setProjectShowcase(db, actor, id!, raw);
