@@ -33,8 +33,23 @@ export function PlaceContent({ place, headingId, headingLevel = 2, onPaper, onPa
                 <p className={styles.cardName}>{story.name}</p>
                 <p className={styles.cardMeta}>{story.role}</p>
                 {story.profileHref && <Link className={styles.cardLink} href={story.profileHref}>View student portfolio</Link>}
-                {story.highlights?.length ? <details><summary>Open highlights</summary><ul>{story.highlights.map(h => <li key={h.href}><small>{h.category === "news" ? "News" : h.category === "event" ? "Event" : "Student highlight"}</small> <Link href={h.href}>{h.title}</Link>{h.date && <time dateTime={h.date}> {new Date(h.date).toLocaleDateString("en-CA", { timeZone: "America/Toronto" })}</time>}<p>{h.excerpt}</p></li>)}</ul></details> : null}
-                {story.href && <a className={styles.cardLink} href={story.href} rel="noopener noreferrer">Read the full story<span aria-hidden="true"> ↗</span></a>}
+                {!!story.highlights?.length && (
+                  <details>
+                    <summary>Open highlights</summary>
+                    <ul>
+                      {story.highlights.map(highlight => (
+                        <li key={highlight.href}>
+                          {highlight.cover && <Image src={highlight.cover.url} alt={highlight.cover.alt} width={320} height={180} className={styles.storyCover} />}
+                          <h4>{highlight.title}</h4>
+                          <p>{story.name}</p>
+                          {highlight.date && <time dateTime={highlight.date}>{formatPaperDate(highlight.date)}</time>}
+                          <p>{highlight.excerpt}</p>
+                          <Link className={styles.cardLink} href={highlight.href}>Read the full story <span aria-hidden="true">→</span></Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </div>
             </li>
           ) : (

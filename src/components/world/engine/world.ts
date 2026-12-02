@@ -186,7 +186,8 @@ export function createWorld(canvas: HTMLCanvasElement, options: { reducedMotion:
   const computeDesired = (time: number) => {
     const up = n;
     if (mode === "intro") {
-      const a = reducedMotion ? 0.9 : 0.9 + time * 0.045;
+      const startYaw = width < 620 ? 0.74 : 0.9;
+      const a = startYaw + (reducedMotion ? 0 : time * 0.045);
       const elevation = 0.62;
       desired.position.set(Math.sin(a) * Math.cos(elevation), Math.sin(elevation), Math.cos(a) * Math.cos(elevation)).multiplyScalar(150);
       desired.up.set(0, 1, 0);
@@ -378,12 +379,14 @@ export function createWorld(canvas: HTMLCanvasElement, options: { reducedMotion:
       const occluded = disc > 0 && -b - Math.sqrt(disc) > 0 && -b - Math.sqrt(disc) < length - 1;
       projected.copy(anchor).project(camera);
       const onScreen = projected.z < 1 && Math.abs(projected.x) < 1.1 && Math.abs(projected.y) < 1.1;
-      const visible = show && !occluded && onScreen;
+      const introBrand = mode === "intro" && id === "queen";
+      const visible = (show || introBrand) && !occluded && onScreen;
       element.dataset.visible = visible ? "true" : "false";
       if (!visible) continue;
-      const x = (projected.x * 0.5 + 0.5) * width;
+      const screenX = (projected.x * 0.5 + 0.5) * width;
+      const x = introBrand ? clamp(screenX, 89, width - 89) : screenX;
       const y = (-projected.y * 0.5 + 0.5) * height;
-      const scale = clamp(46 / length, 0.62, 1.05);
+      const scale = introBrand ? 1 : clamp(46 / length, 0.62, 1.05);
       element.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
       element.dataset.near = id === near ? "true" : "false";
     }

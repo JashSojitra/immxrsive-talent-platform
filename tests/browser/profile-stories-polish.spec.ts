@@ -81,7 +81,7 @@ test("profile geometry, circular avatars, skill entry and published story frames
       await page.getByRole("button", { name: "Places", exact: true }).click();
       const frame = page.getByRole("link", { name: "Stories House frame 1: Morgan Chen" }); await expect(frame).toHaveAttribute("href", volumes[0].href); await frame.focus();
       await page.screenshot({ path: `${shots}/world-${width}.png` }); await page.keyboard.press("Enter"); await expect(page).toHaveURL(new RegExp(`polish-story-1-${suffix}$`));
-    } else { await fallback.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shots}/world-${width}.png`, fullPage: true }); await page.getByRole("link", { name: /Read the full story/ }).first().click(); await expect(page).toHaveURL(new RegExp(`polish-story-1-${suffix}$`)); }
+    } else { await fallback.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shots}/world-${width}.png`, fullPage: true }); await page.getByText("Open highlights").first().click(); await page.getByRole("link", { name: /Read the full story/ }).first().click(); await expect(page).toHaveURL(new RegExp(`polish-story-1-${suffix}$`)); }
     await page.goto("/world?list"); await expect(page.getByRole("list", { name: "Student stories" })).toContainText("Morgan Chen");
     await page.goto("/admin/skills"); await expect(page.getByRole("heading", { name: "Skills", exact: true })).toBeVisible(); await expect(page.getByRole("group", { name: /Spatial Interfaces/ })).toBeVisible();
     await page.screenshot({ path: `${shots}/admin-skills-${width}.png`, fullPage: true });
