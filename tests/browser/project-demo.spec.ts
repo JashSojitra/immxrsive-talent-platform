@@ -45,6 +45,8 @@ test("official playable fixture interacts inside an isolated frame while fallbac
     const prompt = page.getByRole("complementary", { name: "Industry collaboration" });
     await expect(prompt).toBeVisible();
     await expect(region).toBeFocused();
+    // Interacting inside the frame can nudge the page; measure from the same centred position the Play button scrolls to.
+    await region.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
     const [playerBounds, promptBounds] = await Promise.all([iframe.boundingBox(), prompt.boundingBox()]);
     expect(playerBounds!.y + playerBounds!.height).toBeLessThanOrEqual(promptBounds!.y);
     await page.keyboard.press("Escape");
