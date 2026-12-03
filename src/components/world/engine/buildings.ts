@@ -9,7 +9,7 @@ import { accent, brand } from "./palette";
 import { drawNewspaper } from "./newspaper";
 import { mulberry32 } from "./noise";
 import { XR_ICON_PATHS, XR_ICON_VIEWBOX } from "./xr-icon";
-import { frames, placeOnSurface, stepAlong, WATER_RADIUS } from "./terrain";
+import { frames, placeOnSurface } from "./terrain";
 
 export type Building = {
   id: PlaceId;
@@ -255,18 +255,31 @@ function buildQueen(): Omit<Building, "id"> {
   group.add(mesh(new THREE.BoxGeometry(2.8, 0.35, 1.0), solid(0xcfc4b0), 0, 13.8, -2.3));
 
   // Mount the sign in front of the tower's central glass bay.
+  // Lit sign panel carrying the official Algoma University wordmark; a lettered version shows until it loads.
+  const SIGN_PANEL = "#f4f0e8";
   const universitySign = canvasTexture(1024, 320, ctx => {
-    ctx.fillStyle = "#111118";
+    ctx.fillStyle = SIGN_PANEL;
     ctx.fillRect(0, 0, 1024, 320);
-    ctx.fillStyle = "#e31c79";
-    ctx.fillRect(0, 0, 30, 320);
-    ctx.fillStyle = "#f4f0e8";
+    ctx.fillStyle = "#a6192e";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = `700 132px ${worldFont()}`;
-    ctx.fillText("ALGOMA", 527, 88, 930);
-    ctx.fillText("UNIVERSITY", 527, 232, 930);
+    ctx.fillText("ALGOMA", 512, 88, 930);
+    ctx.fillText("UNIVERSITY", 512, 232, 930);
   });
+  const wordmark = new Image();
+  wordmark.decoding = "async";
+  wordmark.onload = () => {
+    const canvas = universitySign.image as HTMLCanvasElement;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = SIGN_PANEL;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const width = canvas.width * 0.86;
+    const height = width * (wordmark.naturalHeight / wordmark.naturalWidth);
+    ctx.drawImage(wordmark, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+    universitySign.needsUpdate = true;
+  };
+  wordmark.src = "/world/algoma-wordmark.webp";
   const signMaterial = new THREE.MeshBasicMaterial({ map: universitySign, toneMapped: false });
   const sign = mesh(new THREE.PlaneGeometry(8.2, 2.56), signMaterial, 0, 10.4, -1.76);
   sign.name = "algoma-university-sign";

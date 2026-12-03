@@ -57,7 +57,7 @@ export function HomeHero({ stats }: { stats: HeroStats }) {
         </h1>
         <p className={styles.heroIntro}>Discover student talent and the work moving immersive technology forward. From first experiments to experiences you can explore.</p>
         <div className={styles.actions}>
-          <Magnetic><CollaborationLink className="ui-button ui-button-primary" /></Magnetic>
+          <Magnetic><CollaborationLink className="ui-button ui-button-primary" hero /></Magnetic>
           {launch.showTalent && <Magnetic><Link href="/talent" className="ui-button">Discover talent <span aria-hidden="true">&#8599;</span></Link></Magnetic>}
           <Magnetic strength={0.18}><Link href="/showcase" className="ui-button">See the showcase <span aria-hidden="true">&#8599;</span></Link></Magnetic>
         </div>
