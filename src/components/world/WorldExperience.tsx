@@ -9,7 +9,7 @@ import type { FocusLayout, WorldHandle, WorldMode } from "./engine/world";
 import { PaperOverlay } from "./PaperOverlay";
 import { PlaceContent } from "./PlaceContent";
 import { DockIcons, WorldDock } from "./WorldDock";
-import { exhibitLabel, showcaseProjectHref, type ShowcaseProject, placeById, places as staticPlaces, STORIES_SHELF_URL, tourOrder, WORLD_TITLE, type PlaceId, type Place } from "./world-content";
+import { showcaseProjectHref, type ShowcaseProject, placeById, places as staticPlaces, STORIES_SHELF_URL, tourOrder, WORLD_TITLE, type PlaceId, type Place } from "./world-content";
 import styles from "./world.module.css";
 
 type Phase = "loading" | "intro" | "explore" | "fallback";
@@ -420,22 +420,6 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers, 
                     <span className={styles.labelKicker}>{place.kicker}</span>
                     <span>{place.name}</span>
                   </button>
-                </li>
-              ))}
-              {volumes.filter(v => v.href).slice(0, 2).map((story, index) => (
-                <li key={story.href}>
-                  <Link href={story.href!} aria-label={`Stories House frame ${index + 1}: ${story.name}`} onClick={e => { e.preventDefault(); noteInput(); openStory(story.href!); }}>
-                    <span className={styles.labelKicker}>Student story</span>
-                    <span>{story.name}</span>
-                  </Link>
-                </li>
-              ))}
-              {showcase.map((project, index) => (
-                <li key={project.id}>
-                  <Link href={showcaseProjectHref(project.id)} aria-label={`Showcase Lab ${exhibitLabel(index)}: ${project.title}`} onNavigate={noteInput}>
-                    <span className={styles.labelKicker}>Featured project</span>
-                    <span>{project.title}</span>
-                  </Link>
                 </li>
               ))}
             </ul>

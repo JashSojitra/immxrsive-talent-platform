@@ -77,6 +77,8 @@ html:has(dialog[open]) { overflow: hidden; }
   font-weight: 400;
   letter-spacing: .025em;
   text-transform: uppercase;
+  /* Jersey 10 has tall line metrics; keep accent lines as tight as the display lines around them. */
+  line-height: .82;
 }
 .ui-display-accent { color: var(--flare); }
 .ui-card-title { font-family: var(--font-display); font-weight: var(--weight-card); letter-spacing: -.025em; }

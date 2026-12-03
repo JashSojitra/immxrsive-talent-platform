@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const { projects, portfolios, partners, homeStories, updates } = await loadHomepage(getRuntimeDatabase());
   // Only published, public fields cross into client components.
-  const featured = featuredProjects(projects).slice(0, 6).map(({ id, title, description, domain, status, managementMode, technologies }) => ({ id, title, description, domain, status, managementMode, technologies }));
+  const featured = featuredProjects(projects).slice(0, 6).map(({ id, title, description, domain, status, managementMode, technologies, media }) => ({ id, title, description, domain, status, managementMode, technologies, image: media[0] ? { url: media[0].url, alt: media[0].alt } : undefined }));
   const partnerNames = partners.filter(company => !isReviewRecord(company.content.name)).map(company => ({ id: company.id, name: company.content.name }));
   return <MotionRoot>
     <SmoothScroll />

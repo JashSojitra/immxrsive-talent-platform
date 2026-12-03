@@ -1,3 +1,4 @@
+import { launch } from "@/config/launch";
 import "server-only";
 import type { Database } from "@/db/client";
 import { listPublicProjects } from "@/projects/public-directory";
@@ -5,6 +6,8 @@ import { SHOWCASE_SLOTS, type ShowcaseProject } from "@/components/world/world-c
 import { publicArticles } from "./service";
 import { NEWSSTAND_SLOTS, padStoryVolumes, newsstandPapers, studentBooks } from "./world-content";
 export async function worldStories(db: Database) {
+  // Books include students tagged in news, so they follow the student stories switch as a whole.
+  if (!launch.showStudentStories) return padStoryVolumes([]);
   return padStoryVolumes(studentBooks(await publicArticles(db)));
 }
 

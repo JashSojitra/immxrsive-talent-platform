@@ -97,6 +97,18 @@
   box-shadow: 0 4px 24px rgb(0 0 0 / .4);
 }
 .floatingCollaboration > a:focus-visible { outline: 2px solid var(--electric); outline-offset: 3px; }
+.floatingCollaboration { transition: opacity .25s ease, transform .25s ease; }
+.floatingCollaboration[data-hidden] { opacity: 0; transform: translateY(12px); pointer-events: none; }
+.floatingCollaboration > a { display: inline-flex; align-items: center; gap: 8px; }
+.floatingCollaboration > a svg { flex: none; }
+.floatingCollaboration > a svg + [data-collaboration-label] { display: inline; }
+@media (min-width: 641px) { .floatingCollaboration > a svg { display: none; } }
+/* Phones: a round icon button so it does not cover content; the accessible name stays "Propose a collaboration". */
+@media (max-width: 640px) {
+  .floatingCollaboration > a { width: 52px; height: 52px; min-height: 0; padding: 0; justify-content: center; border-radius: 999px; }
+  .floatingCollaboration > a [data-collaboration-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { .floatingCollaboration { transition: none; } }
 .floatingCollaboration[data-world-contact] {
   inset: calc(96px + env(safe-area-inset-top)) auto auto max(16px, env(safe-area-inset-left));
 }
