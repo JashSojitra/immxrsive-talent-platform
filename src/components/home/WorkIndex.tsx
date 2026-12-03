@@ -9,7 +9,7 @@ import { springs } from "@/components/motion/tokens";
 import { SpatialGlyph } from "./SpatialGlyph";
 import styles from "./home.module.css";
 
-export type HomeProject = { id: string; title: string; description: string; domain: string; status: string; managementMode: string; technologies: string[] };
+export type HomeProject = { id: string; title: string; description: string; domain: string; status: string; managementMode: string; technologies: string[]; image?: { url: string; alt: string } };
 
 const statusLabel = (status: string) => status.replaceAll("_", " ").toLowerCase();
 const excerpt = (text: string, max = 190) => (text.length > max ? `${text.slice(0, max - 3)}…` : text);
@@ -51,7 +51,15 @@ export function WorkIndex({ projects }: { projects: HomeProject[] }) {
               exit={{ opacity: 0, rotateY: 18, z: -80 }}
               transition={springs.soft}
             >
-              <SpatialGlyph id={current.id} label={current.domain} />
+              {current.image ? <>
+                {/* The project's first screenshot (the same one the showcase card uses); reduced-motion viewers get its first frame. */}
+                <picture>
+                  {current.image.url.startsWith("/media/") && <source media="(prefers-reduced-motion: reduce)" srcSet={`${current.image.url}${current.image.url.includes("?") ? "&" : "?"}still=1`} />}
+                  <img className={styles.viewerImage} src={current.image.url} alt="" loading="lazy" decoding="async" />
+                </picture>
+                <span className={styles.viewerTag}>{current.domain}</span>
+                <span />
+              </> : <SpatialGlyph id={current.id} label={current.domain} />}
               <div className={styles.viewerCaption}>
                 <span className="ui-hud">{String(active + 1).padStart(2, "0")} / {String(projects.length).padStart(2, "0")} · {statusLabel(current.status)}</span>
                 <strong>{current.title}</strong>

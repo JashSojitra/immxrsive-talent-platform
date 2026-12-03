@@ -5,3 +5,7 @@
 - **Mona Sans**. [SIL Open Font License 1.1](monasans-OFL.txt).
 - **Martian Mono**. [SIL Open Font License 1.1](martianmono-OFL.txt).
 - **Jersey 10**. [SIL Open Font License 1.1](jersey10-OFL.txt).
+
+## Algoma University wordmark
+
+`public/world/algoma-wordmark.webp` is the Algoma University wordmark, a trademark of Algoma University. It appears only on the Algoma University building in the XR World to identify the university's Brampton campus.

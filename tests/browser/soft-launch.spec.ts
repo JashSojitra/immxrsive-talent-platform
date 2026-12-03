@@ -15,7 +15,13 @@ test("launch routes, public navigation and collaboration link follow the launch 
 
   for (const path of ["/", "/showcase", "/projects/P01", "/world"]) {
     expect((await page.goto(path))?.status(), path).toBe(200);
-    const floating = page.locator("[data-floating-collaboration]").getByRole("link", { name: "Propose a collaboration" });
+    const floating = page.locator("[data-floating-collaboration]").getByRole("link", { name: "Propose a collaboration", includeHidden: true });
+    if (path === "/") {
+      // The hero has its own button, so the floating one waits until the visitor scrolls past it.
+      await expect(page.locator("[data-floating-collaboration]")).toHaveAttribute("data-hidden", "");
+      await page.locator("[data-hero-collaboration]").evaluate(element => window.scrollTo(0, element.getBoundingClientRect().bottom + window.scrollY + 200));
+      await expect(page.locator("[data-floating-collaboration]")).not.toHaveAttribute("data-hidden", "");
+    }
     await expect(floating).toBeVisible();
     await expect(floating).toHaveAttribute("href", INDUSTRY_INTAKE_URL);
     await expect(floating).toHaveAttribute("target", "_blank");
