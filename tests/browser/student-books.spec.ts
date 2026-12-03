@@ -7,8 +7,10 @@ import sharp from "sharp";
 import { eq, inArray } from "drizzle-orm";
 import { createDatabase } from "../../src/db/client";
 import * as s from "../../src/db/schema";
+import { launch } from "../../src/config/launch";
 const origin = "http://127.0.0.1:3100";
 test("student books collect highlights and tagged news, with one homepage tile and private matching", async ({ page, browser }, info) => {
+  test.skip(!launch.showStudentStories, "Student stories are switched off for launch (src/config/launch.ts).");
   test.setTimeout(180_000); const c = createDatabase(process.env.TEST_DATABASE_URL!); const suffix = randomUUID(); const ids: string[] = []; let user = "";
   const visitorContext = await browser.newContext({ viewport: info.project.name === "desktop" ? { width: 1440, height: 1000 } : { width: 390, height: 844 }, reducedMotion: "reduce" }); const visitor = await visitorContext.newPage();
   const shots = "docs/design/screenshots/profile-and-stories-polish/part6"; await mkdir(shots, { recursive: true });

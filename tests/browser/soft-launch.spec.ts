@@ -31,5 +31,6 @@ test("launch routes, public navigation and collaboration link follow the launch 
     for (const href of hidden) await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
   }
 
-  if (!launch.showPartnersInWorld) await expect(page.getByRole("button", { name: "Fly to Industry Dock", includeHidden: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Fly to Industry Dock", includeHidden: true })).toHaveCount(0);
+  if (!launch.showStudentStories) await expect(page.getByRole("button", { name: "Fly to Stories House", includeHidden: true })).toHaveCount(0);
 });
