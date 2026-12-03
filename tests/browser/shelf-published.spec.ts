@@ -4,8 +4,10 @@ import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { createDatabase } from "../../src/db/client";
 import * as s from "../../src/db/schema";
+import { launch } from "../../src/config/launch";
 
 test("a published student story fills the static shelf from the world API", async ({ page }, info) => {
+  test.skip(!launch.showStudentStories, "Student stories are switched off for launch (src/config/launch.ts).");
   const c = createDatabase(process.env.TEST_DATABASE_URL!);
   const userId = randomUUID();
   try {

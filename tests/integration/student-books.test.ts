@@ -3,6 +3,11 @@ import { randomUUID } from "node:crypto";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
+// These tests cover how student stories behave once the launch switch turns them on.
+vi.mock("@/config/launch", async original => {
+  const actual = await original<typeof import("@/config/launch")>();
+  return { ...actual, launch: { ...actual.launch, showStudentStories: true } };
+});
 vi.mock("server-only", () => ({}));
 import { createDatabase } from "@/db/client";
 import * as s from "@/db/schema";

@@ -78,7 +78,7 @@ const TURN_RATE = 2.4;
 const HOVER = 1.35;
 const CRUISE = 10;
 /** Where Spark stops in front of each place (world units from the centre). */
-const DOOR_DISTANCE: Record<PlaceId, number> = { hub: 10, queen: 13.5, stories: 9, showcase: 9.5, dock: 9, launchpad: 9, newsstand: 7 };
+const DOOR_DISTANCE: Record<PlaceId, number> = { hub: 10, queen: 13.5, stories: 9, showcase: 9.5, launchpad: 9, newsstand: 7 };
 
 /** Tangent at `n` pointing towards `target` (both unit vectors). */
 function tangentTowards(n: THREE.Vector3, target: THREE.Vector3, out = new THREE.Vector3()) {

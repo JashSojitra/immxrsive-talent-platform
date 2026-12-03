@@ -4,17 +4,20 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { WorldListView } from "@/components/world/WorldExperience";
-import { places } from "@/components/world/world-content";
+import { places, allWorldPlaces } from "@/components/world/world-content";
+import { launch } from "@/config/launch";
 
 test("the accessible list view renders every place with its real content", () => {
   render(<WorldListView />);
   expect(screen.getByRole("heading", { level: 1, name: "ImmXrsive World" })).toBeInTheDocument();
   for (const place of places) expect(screen.getByRole("heading", { level: 2, name: place.title })).toBeInTheDocument();
 
-  const stories = screen.getByRole("list", { name: "Student stories" });
-  expect(within(stories).queryByText("Jash Sojitra")).toBeNull();
   expect(screen.getByText("News coming soon")).toBeVisible();
-  expect(within(stories).getAllByText("Story coming soon").length).toBeGreaterThan(0);
+  if (launch.showStudentStories) {
+    const stories = screen.getByRole("list", { name: "Student stories" });
+    expect(within(stories).queryByText("Jash Sojitra")).toBeNull();
+    expect(within(stories).getAllByText("Story coming soon").length).toBeGreaterThan(0);
+  } else expect(screen.queryByRole("list", { name: "Student stories" })).toBeNull();
 
   expect(screen.getByText("Featured work coming soon")).toBeVisible();
   expect(screen.queryByRole("list", { name: "Showcase projects" })).not.toBeInTheDocument();
@@ -47,7 +50,8 @@ test("the list fallback includes the story spread content and its article link",
       cover: { url: "/media/00000000-0000-4000-8000-000000000001?variant=directory", alt: "Story cover" },
     }],
   };
-  render(<WorldListView places={places.map(place => place.id === "stories" ? { ...place, stories: [story] } : place)} />);
+  const storiesPlace = allWorldPlaces.find(place => place.id === "stories")!;
+  render(<WorldListView places={[...places.filter(place => place.id !== "stories"), { ...storiesPlace, stories: [story] }]} />);
   const list = within(screen.getByRole("list", { name: "Student stories" }));
   fireEvent.click(list.getByText("Open highlights"));
   expect(list.getByRole("img", { name: "Story cover" })).toBeVisible();

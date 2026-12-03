@@ -46,7 +46,7 @@ test("/world opens the 3D intro (or the list fallback when WebGL is unavailable)
       await hop.click();
     }
     await page.getByRole("button", { name: "Places" }).click({ timeout: SLOW_3D_MS });
-    await expect(page.getByRole("navigation", { name: "Places" }).getByRole("button")).toHaveCount(launch.showPartnersInWorld ? 7 : 6);
+    await expect(page.getByRole("navigation", { name: "Places" }).getByRole("button")).toHaveCount(launch.showStudentStories ? 6 : 5);
     await expect(page.getByRole("navigation", { name: "World controls" }).getByRole("button", { name: "List" })).toHaveCount(0);
   }
   await page.screenshot({ path: `test-results/world-${test.info().project.name}.png` });
@@ -75,7 +75,8 @@ test("/world?kiosk is full screen without the site chrome but keeps the project 
 test("/world?list renders every place without WebGL", async ({ page }) => {
   await page.goto("/world?list");
   await expect(page.getByRole("heading", { level: 1, name: "ImmXrsive World" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Student stories" })).toContainText("Story coming soon");
+  if (launch.showStudentStories) await expect(page.getByRole("list", { name: "Student stories" })).toContainText("Story coming soon");
+  else await expect(page.getByRole("list", { name: "Student stories" })).toHaveCount(0);
   const showcase = page.getByRole("list", { name: "Showcase projects" });
   if (await showcase.count()) await expect(showcase.getByRole("link").first()).toHaveAttribute("href", /^\/projects\//);
   else await expect(page.getByText("Featured work coming soon")).toBeVisible();
@@ -136,6 +137,7 @@ test("arrival at the Newsstand opens its paper panel in 3D or the list fallback"
 });
 
 test("Stories House warms after the interactive intro and retains its ready frame", async ({ page }, info) => {
+  test.skip(!launch.showStudentStories, "Student stories are switched off for launch (src/config/launch.ts).");
   test.setTimeout(SLOW_3D_MS * 2);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {

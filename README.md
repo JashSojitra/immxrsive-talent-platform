@@ -82,6 +82,6 @@ Set the switches in `src/config/launch.ts` to restore the corresponding public s
 - `showTalent` enables the talent directory and student inquiries.
 - `showProjectsDirectory` enables the project directory. The showcase and individual project pages remain available.
 - `showPartners` enables partner listings, profiles and contextual partner inquiries.
-- `showPartnersInWorld` enables the Industry Dock, its signage and its guided-tour stop.
+- `showStudentStories` shows student success stories on the homepage, in Updates and RSS, on their own pages, and as the Stories House in the XR World. While it is off, staff can still write and publish stories; they stay private until it is switched on.
 
 The same module defines the Google Form used by the public collaboration links.

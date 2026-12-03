@@ -2,6 +2,11 @@ import "./setup";
 import { randomUUID } from "node:crypto";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
+// These tests cover how student stories behave once the launch switch turns them on.
+vi.mock("@/config/launch", async original => {
+  const actual = await original<typeof import("@/config/launch")>();
+  return { ...actual, launch: { ...actual.launch, showStudentStories: true } };
+});
 import { eq } from "drizzle-orm";
 import { createDatabase } from "@/db/client";
 import { adminEvents, articles, authUsers, studentProfiles, studioRoles, affiliationVerificationChallenges, studentAffiliations, inquiries } from "@/db/schema";

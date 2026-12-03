@@ -151,6 +151,7 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers, 
 
   useEffect(() => {
     if (phase !== "intro" && phase !== "explore") return;
+    if (!staticPlaces.some(place => place.id === "stories")) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     let cancel = () => {};
     const schedule = () => {
