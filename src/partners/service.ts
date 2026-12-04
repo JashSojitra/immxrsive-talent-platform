@@ -34,9 +34,9 @@ export async function staffQueue(db: Database, actor: string) {
    if(!parsed.success || !parsed.data.proposal || companyRows.some(c=>c.sources.some(s=>s.sourceUrl===parsed.data.sourceUrl&&s.timestamp===parsed.data.timestamp)))return [];
    return [{id:event.id,...parsed.data,proposal:parsed.data.proposal}];
   });
-  const requestRows = await tx.select({ request: requests, project: projects }).from(requests).innerJoin(projects,eq(requests.projectId,projects.id)).orderBy(desc(requests.createdAt));
+  const requestRows = await tx.select({ request: requests, project: projects }).from(requests).innerJoin(projects,eq(requests.projectId,projects.id)).where(isNull(projects.deletedAt)).orderBy(desc(requests.createdAt));
   const team = await tx.select({ projectId: projectMemberships.projectId, name: authUsers.name, state: projectMemberships.state }).from(projectMemberships).innerJoin(studentProfiles,eq(studentProfiles.id,projectMemberships.profileId)).innerJoin(authUsers,eq(authUsers.id,studentProfiles.ownerUserId));
-  return { role, imports, companies: companyRows, requests: requestRows.map(r => ({...r, contributors: team.filter(t => t.projectId === r.project.id)})), collaborations: await tx.select().from(collaborations), projects: await tx.select({id:projects.id,title:projects.title}).from(projects), profiles: await tx.select({id:studentProfiles.id,name:authUsers.name}).from(studentProfiles).innerJoin(authUsers,eq(authUsers.id,studentProfiles.ownerUserId)).where(eq(studentProfiles.publicationStatus,"published")), events: await tx.select().from(events).orderBy(desc(events.createdAt)).limit(100) };
+  return { role, imports, companies: companyRows, requests: requestRows.map(r => ({...r, contributors: team.filter(t => t.projectId === r.project.id)})), collaborations: await tx.select().from(collaborations), projects: await tx.select({id:projects.id,title:projects.title}).from(projects).where(isNull(projects.deletedAt)), profiles: await tx.select({id:studentProfiles.id,name:authUsers.name}).from(studentProfiles).innerJoin(authUsers,eq(authUsers.id,studentProfiles.ownerUserId)).where(eq(studentProfiles.publicationStatus,"published")), events: await tx.select().from(events).orderBy(desc(events.createdAt)).limit(100) };
  });
 }
 export async function importProposal(db: Database, actor: string, sourceUrl: string, onFailure?: (error: unknown) => Promise<unknown>) {
@@ -81,7 +81,7 @@ export async function saveCollaboration(db: Database, actor: string, raw: unknow
   await lockStaff(tx,actor,true);
   const [company] = await tx.select().from(companies).where(eq(companies.id,c.content.companyId)).for("share"); if(!company || company.mergedIntoId) fail("NOT_FOUND",404);
   if(c.content.projectIds.length) {
-   const found = await tx.select().from(projects).where(inArray(projects.id,c.content.projectIds));
+   const found = await tx.select().from(projects).where(and(inArray(projects.id,c.content.projectIds), isNull(projects.deletedAt)));
    if(found.length !== new Set(c.content.projectIds).size) fail("PROJECT_UNAVAILABLE",422);
   }
   for(const profileId of new Set(c.content.participantIds)) { const [profile] = await tx.select().from(studentProfiles).where(and(eq(studentProfiles.id,profileId),eq(studentProfiles.publicationStatus,"published"))).for("share"); if(!profile) fail("PROFILE_UNAVAILABLE",422,"Participants must have currently public profiles."); }
@@ -97,7 +97,7 @@ export async function saveCollaboration(db: Database, actor: string, raw: unknow
 export async function submitRequest(db: Database, actor: string, raw: unknown) {
  const c = requestSchema.parse(raw);
  return db.transaction(async tx => {
-  const [p] = await tx.select().from(projects).where(eq(projects.id,c.projectId)).for("update");
+  const [p] = await tx.select().from(projects).where(and(eq(projects.id,c.projectId), isNull(projects.deletedAt))).for("update");
   if(!p || p.managementMode !== "STUDENT_MANAGED" || p.maintainerUserId !== actor || p.origin !== "student") fail("FORBIDDEN",403,"Only the student project maintainer can request review.");
   const [affiliation] = await tx.select().from(studentAffiliations).where(and(eq(studentAffiliations.userId,actor),eq(studentAffiliations.status,"verified"))).for("share");
   if(!affiliation) fail("FORBIDDEN",403);
@@ -112,7 +112,8 @@ export async function decideRequest(db: Database, actor: string, raw: unknown) {
  return db.transaction(async tx => {
   await lockStaff(tx,actor,true);
   const [r] = await tx.select().from(requests).where(eq(requests.id,c.id)).for("update"); if(!r) fail("NOT_FOUND",404);
-  const [p] = await tx.select().from(projects).where(eq(projects.id,r.projectId)).for("update");
+  const [p] = await tx.select().from(projects).where(and(eq(projects.id,r.projectId), isNull(projects.deletedAt))).for("update");
+  if(!p) fail("NOT_FOUND",404);
   if(r.actorUserId === actor || p.maintainerUserId === actor) fail("SELF_REVIEW",403,"Another staff member must review this request.");
   if(r.status !== "pending") fail("ALREADY_REVIEWED",409);
   let approvedCompanyId = r.companyId;
@@ -130,7 +131,7 @@ export async function decideRequest(db: Database, actor: string, raw: unknown) {
  });
 }
 export async function maintainerRequests(db: Database, actor: string, projectId: string) {
- const [p] = await db.select().from(projects).where(eq(projects.id,projectId));
+ const [p] = await db.select().from(projects).where(and(eq(projects.id,projectId), isNull(projects.deletedAt)));
  if(!p || p.maintainerUserId !== actor || p.managementMode !== "STUDENT_MANAGED") fail("FORBIDDEN",403);
  return {requests:await db.select().from(requests).where(eq(requests.projectId,projectId)), companies:await publicCompanies(db)};
 }

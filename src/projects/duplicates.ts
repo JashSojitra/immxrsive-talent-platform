@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql, isNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { projectAssets, projectRepositories, projects } from "@/db/schema";
 import { repositoryKey, type ProjectDraft } from "./validation";
@@ -20,17 +20,17 @@ export async function queryProjectDuplicates(db: Reader, draft: Pick<ProjectDraf
   const exact = new Map<string, { id: string; title: string; publicationStatus: string; origin: string; maintainerUserId: string | null }>();
   if (keys.length) {
     const rows = await db.select({ id: projects.id, title: projects.title, publicationStatus: projects.publicationStatus, origin: projects.origin, maintainerUserId: projects.maintainerUserId })
-      .from(projectRepositories).innerJoin(projects, eq(projects.id, projectRepositories.projectId)).where(inArray(projectRepositories.normalizedKey, keys));
+      .from(projectRepositories).innerJoin(projects, eq(projects.id, projectRepositories.projectId)).where(and(isNull(projects.deletedAt), inArray(projectRepositories.normalizedKey, keys)));
     rows.forEach(r => exact.set(r.id, r));
     // Historical fixture repository assets remain intact; normalize on read.
     const legacy = await db.select({ id: projects.id, title: projects.title, publicationStatus: projects.publicationStatus, origin: projects.origin, maintainerUserId: projects.maintainerUserId, url: projectAssets.url })
-      .from(projectAssets).innerJoin(projects, eq(projects.id, projectAssets.projectId));
+      .from(projectAssets).innerJoin(projects, eq(projects.id, projectAssets.projectId)).where(isNull(projects.deletedAt));
     for (const row of legacy) { try { if (keys.includes(repositoryKey(row.url))) exact.set(row.id, row); } catch { /* malformed optional legacy evidence is ignored */ } }
   }
   // Limit advisory title candidates to public, same-domain projects. Different
   // domain/same title is intentionally distinct (official fixture case 3).
   const candidates = draft.title.trim() ? await db.select({ id: projects.id, title: projects.title, origin: projects.origin, maintainerUserId: projects.maintainerUserId }).from(projects)
-    .where(and(eq(projects.publicationStatus, "published"), sql`lower(${projects.domain}) = lower(${draft.domain})`)).orderBy(projects.id).limit(250) : [];
+    .where(and(isNull(projects.deletedAt), eq(projects.publicationStatus, "published"), sql`lower(${projects.domain}) = lower(${draft.domain})`)).orderBy(projects.id).limit(250) : [];
   const matches: DuplicateResult["matches"] = [...exact.values()].filter(r => r.publicationStatus === "published").map(r => ({ id: r.id, title: r.title, kind: "repository", canRequestJoin: r.origin === "student" && Boolean(r.maintainerUserId) && r.maintainerUserId !== actorUserId }));
   for (const row of candidates) if (!exact.has(row.id) && similarProjectName(draft.title, row.title)) matches.push({ id: row.id, title: row.title, kind: "similar_title", canRequestJoin: row.origin === "student" && Boolean(row.maintainerUserId) && row.maintainerUserId !== actorUserId });
   matches.sort((a,b) => a.id.localeCompare(b.id));

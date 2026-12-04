@@ -1,5 +1,6 @@
 ﻿import Link from "next/link";
 import { requireVerifiedStudent } from "@/auth/server";
+import { DeleteProjectButton } from "@/components/project-editor/DeleteProjectButton";
 import { ProjectWorkspace } from "@/components/project-editor/ProjectWorkspace";
 import styles from "@/components/project-editor/project-editor.module.css";
 import { getRuntimeDatabase } from "@/db/runtime";
@@ -30,6 +31,7 @@ export default async function MyProjectsPage() {
       <div className={styles.actions}>
         {project.isMaintainer && <><Link href={`/student/projects/${project.id}/edit`}>Edit project</Link><Link href={`/student/projects/${project.id}/showcase`}>XR showcase request &amp; status</Link><Link href={`/student/projects/${project.id}/requests`}>Industry &amp; verification requests</Link></>}
         <Link href={`/student/projects/${project.id}/team`}>{project.state === "pending" ? "Review invitation" : "Contribution & team"}</Link>
+        {project.isMaintainer && <DeleteProjectButton projectId={project.id} title={project.title} />}
         {project.publicationStatus === "published" && <Link href={`/projects/${project.id}`}>View public project</Link>}
       </div>
     </article>)}

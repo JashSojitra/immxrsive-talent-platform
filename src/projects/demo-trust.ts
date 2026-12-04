@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
 import { adminProjectDetails, authUsers, projectDemoSettings, projectDemoTrustEvents, projectMedia, projects } from "@/db/schema";
@@ -13,7 +13,7 @@ type Reader = Pick<Database, "select">;
 
 /** The single URL a project frames: the student playable link or the admin live URL. */
 export async function currentDemoUrl(db: Reader, projectId: string): Promise<string | null> {
-  const [project] = await db.select({ origin: projects.origin }).from(projects).where(eq(projects.id, projectId)).limit(1);
+  const [project] = await db.select({ origin: projects.origin }).from(projects).where(and(eq(projects.id, projectId), isNull(projects.deletedAt))).limit(1);
   if (!project) return null;
   if (project.origin === "admin") {
     const [d] = await db.select({ content: adminProjectDetails.content }).from(adminProjectDetails).where(eq(adminProjectDetails.projectId, projectId)).limit(1);
@@ -54,7 +54,7 @@ export async function setDemoTrust(db: Database, actorUserId: string, raw: unkno
   const command = demoTrustCommandSchema.parse(raw);
   return db.transaction(async tx => {
     await lockStaff(tx, actorUserId, true);
-    const [project] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, command.projectId)).for("update");
+    const [project] = await tx.select({ id: projects.id }).from(projects).where(and(eq(projects.id, command.projectId), isNull(projects.deletedAt))).for("update");
     if (!project) throw new ProjectError("NOT_FOUND", 404, "Project unavailable.");
     const url = await currentDemoUrl(tx, project.id);
     if (!url || url !== command.expectedUrl) throw new ProjectError("EDIT_CONFLICT", 409, "The demo URL changed since this page loaded. Reload and review the new URL first.");
@@ -75,7 +75,7 @@ export async function listDemoTrust(db: Database, actorUserId: string, appOrigin
     await lockStaff(tx, actorUserId);
     const student = await tx.select({ projectId: projects.id, title: projects.title, origin: projects.origin, status: projects.publicationStatus, url: projectMedia.url })
       // Student drafts stay private to their maintainers; only published work is listed for review.
-      .from(projectMedia).innerJoin(projects, eq(projects.id, projectMedia.projectId)).where(and(eq(projectMedia.kind, "playable"), eq(projects.publicationStatus, "published")));
+      .from(projectMedia).innerJoin(projects, eq(projects.id, projectMedia.projectId)).where(and(eq(projectMedia.kind, "playable"), isNull(projects.deletedAt), eq(projects.publicationStatus, "published")));
     const admin = await tx.select({ projectId: projects.id, title: projects.title, origin: projects.origin, status: projects.publicationStatus, url: sql<string>`${adminProjectDetails.content}->>'liveUrl'` })
       .from(adminProjectDetails).innerJoin(projects, eq(projects.id, adminProjectDetails.projectId)).where(sql`coalesce(${adminProjectDetails.content}->>'liveUrl', '') <> '' AND ${adminProjectDetails.lifecycle} <> 'archived'`);
     const rows = [...student, ...admin];

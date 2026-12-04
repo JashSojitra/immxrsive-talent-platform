@@ -1,11 +1,11 @@
 import { registerTechnologies } from "@/skills/service";
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, eq, sql, or, ilike } from "drizzle-orm";
+import { and, eq, sql, or, ilike, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
 import {
-  authUsers, projectJoinRequests, projects, projectRoles, projectRepositories, projectLinks, projectMedia, projectTechnologies,
+  adminEvents, authUsers, projectJoinRequests, projects, projectRoles, projectRepositories, projectLinks, projectMedia, projectTechnologies,
   projectMemberships, projectContributions, projectMaintainerTransfers, studentProfiles, studentAffiliations,
 } from "@/db/schema";
 import { lockRepositoryKeys, queryProjectDuplicates, type DuplicateResult } from "./duplicates";
@@ -54,12 +54,12 @@ async function ownProjectMemberships(tx: Transaction, projectId: string, actor: 
   return rows.map(row => row.membership);
 }
 async function lockProject(tx: Transaction, id: string) {
-  const [p] = await tx.select().from(projects).where(eq(projects.id, id)).limit(1).for("update");
+  const [p] = await tx.select().from(projects).where(and(eq(projects.id, id), isNull(projects.deletedAt))).limit(1).for("update");
   if (!p) fail("NOT_FOUND", 404, "Project unavailable.");
   return p;
 }
-function maintainer(p: typeof projects.$inferSelect, actor: string) {
-  if (p.origin !== "student" || p.maintainerUserId !== actor) fail("FORBIDDEN", 403, "Only the current maintainer can edit shared project information.");
+function maintainer(p: typeof projects.$inferSelect, actor: string, message = "Only the current maintainer can edit shared project information.") {
+  if (p.managementMode !== "STUDENT_MANAGED" || p.origin !== "student" || p.maintainerUserId !== actor) fail("FORBIDDEN", 403, message);
 }
 async function role(tx: Transaction, id: string) {
   if (!(await tx.select({ id: projectRoles.id }).from(projectRoles).where(eq(projectRoles.id, id)).limit(1)).length) fail("INVALID_ROLE", 422, "Select a standardized role.");
@@ -113,6 +113,31 @@ export async function updateProject(input: Context & { projectId: string; versio
     await replaceSharedChildren(tx, p.id, draft, input.actorUserId); return bump(tx, p.id);
   });
 }
+export async function deleteProject(input: Context & { projectId: string; title: string }) {
+  return input.db.transaction(async tx => {
+    await verifiedAffiliation(tx, input.actorUserId);
+    const project = await lockProject(tx, input.projectId);
+    maintainer(project, input.actorUserId, "Only the current maintainer can delete this project.");
+
+    // Accepting, restoring or transferring a membership takes the same project lock.
+    const [otherContributor] = await tx.select({ id: projectMemberships.id }).from(projectMemberships)
+      .innerJoin(studentProfiles, eq(studentProfiles.id, projectMemberships.profileId))
+      .where(and(eq(projectMemberships.projectId, project.id), eq(projectMemberships.state, "accepted"),
+        sql`${studentProfiles.ownerUserId} IS DISTINCT FROM ${input.actorUserId}`)).limit(1);
+    if (otherContributor) fail("ACCEPTED_CONTRIBUTORS", 409,
+      "Other contributors have accepted credits on this project. Transfer maintenance to keep their shared work available.");
+    if (input.title !== project.title) fail("TITLE_MISMATCH", 409, "The confirmation must match the current project name. Reload if the name changed.");
+
+    const deletedAt = new Date();
+    // Preserve the content revision so existing Studio approval and consent survive restoration.
+    await tx.update(projects).set({ deletedAt, deletedBy: input.actorUserId }).where(eq(projects.id, project.id));
+    await tx.insert(adminEvents).values({
+      actorUserId: input.actorUserId, action: "project_deleted", note: "",
+      snapshot: { projectId: project.id, deletedAt },
+    });
+  });
+}
+
 export async function setProjectPublication(input: Context & { projectId: string; version: number; published: boolean }) {
   return input.db.transaction(async tx => {
     await verifiedAffiliation(tx, input.actorUserId); const p = await lockProject(tx, input.projectId);
@@ -208,7 +233,7 @@ export async function respondToMaintainerTransfer(input: Context & { transferId:
 }
 export async function getProjectWorkspace(input: Context & { projectId: string }) {
   return input.db.transaction(async tx => {
-    const [p] = await tx.select().from(projects).where(eq(projects.id, input.projectId)).for("share");
+    const [p] = await tx.select().from(projects).where(and(eq(projects.id, input.projectId), isNull(projects.deletedAt))).for("share");
     if (!p) fail("NOT_FOUND", 404, "Project unavailable.");
     const isMaintainer = p.origin === "student" && p.maintainerUserId === input.actorUserId;
     const own = await ownProjectMemberships(tx, p.id, input.actorUserId, isMaintainer);
@@ -225,7 +250,7 @@ export async function listMaintainedProjects(input: Context) {
   return input.db.transaction(async tx => {
     await verifiedAffiliation(tx, input.actorUserId);
     return tx.select({ id: projects.id, title: projects.title, publicationStatus: projects.publicationStatus, version: projects.version })
-      .from(projects).where(and(eq(projects.origin, "student"), eq(projects.maintainerUserId, input.actorUserId)))
+      .from(projects).where(and(eq(projects.origin, "student"), eq(projects.maintainerUserId, input.actorUserId), isNull(projects.deletedAt)))
       .orderBy(projects.title, projects.id);
   });
 }
@@ -258,7 +283,7 @@ export async function getProjectRoles(db: Pick<Database, "select">) {
 // invitation/removal metadata or transfer offers.
 export async function getProjectTeam(input: Context & { projectId: string }) {
   return input.db.transaction(async tx => {
-    const [p] = await tx.select().from(projects).where(eq(projects.id, input.projectId)).for("share");
+    const [p] = await tx.select().from(projects).where(and(eq(projects.id, input.projectId), isNull(projects.deletedAt))).for("share");
     if (!p || p.origin !== "student") fail("NOT_FOUND", 404, "Project team unavailable.");
     const isMaintainer = p.maintainerUserId === input.actorUserId;
     const own = await ownProjectMemberships(tx, p.id, input.actorUserId, isMaintainer);
@@ -292,7 +317,7 @@ export async function listProjectRelationships(input: Context) {
       pendingMaintenance: sql<boolean>`exists (select 1 from project_maintainer_transfers t where t.project_id = ${projects.id} and t.to_membership_id = ${projectMemberships.id} and t.state = 'pending')` })
       .from(projectMemberships).innerJoin(projects, eq(projects.id, projectMemberships.projectId))
       .innerJoin(projectRoles, eq(projectRoles.id, projectMemberships.proposedRoleId))
-      .where(eq(projectMemberships.profileId, actor.id)).orderBy(projects.title, projects.id);
+      .where(and(eq(projectMemberships.profileId, actor.id), isNull(projects.deletedAt))).orderBy(projects.title, projects.id);
   });
 }
 
@@ -300,7 +325,7 @@ export async function findEligibleTeammates(input: Context & { projectId: string
   const query = parse(z.string().trim().min(2).max(160), input.query);
   return input.db.transaction(async tx => {
     await verifiedAffiliation(tx, input.actorUserId);
-    const [p] = await tx.select().from(projects).where(eq(projects.id, input.projectId)).for("share");
+    const [p] = await tx.select().from(projects).where(and(eq(projects.id, input.projectId), isNull(projects.deletedAt))).for("share");
     if (!p) fail("NOT_FOUND", 404, "Project unavailable.");
     maintainer(p, input.actorUserId);
     // Search only published identities. An exact, explicitly shared UUID can
@@ -362,7 +387,7 @@ export async function listOwnJoinRequests(input: Context) {
     const actor = await verified(tx, input.actorUserId);
     return tx.select({ id: projectJoinRequests.id, projectId: projects.id, state: projectJoinRequests.state,
       title: sql<string>`case when ${projects.publicationStatus} = 'published' then ${projects.title} else 'Project unavailable' end` })
-      .from(projectJoinRequests).innerJoin(projects, eq(projects.id, projectJoinRequests.projectId)).where(eq(projectJoinRequests.profileId, actor.id)).orderBy(projectJoinRequests.createdAt);
+      .from(projectJoinRequests).innerJoin(projects, eq(projects.id, projectJoinRequests.projectId)).where(and(eq(projectJoinRequests.profileId, actor.id), isNull(projects.deletedAt))).orderBy(projectJoinRequests.createdAt);
   });
 }
 

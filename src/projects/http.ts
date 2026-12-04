@@ -4,12 +4,13 @@ import { requireVerifiedRequestStudent, AuthenticationRequiredError, Affiliation
 import type { Database } from "@/db/client";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { apiErrorResponse } from "@/lib/api-errors";
-import { createProject, updateProject, setProjectPublication, getProjectEditorData, getProjectRoles, listMaintainedProjects, ProjectError } from "./service";
+import { createProject, deleteProject, updateProject, setProjectPublication, getProjectEditorData, getProjectRoles, listMaintainedProjects, ProjectError } from "./service";
 import { projectDraftSchema } from "./validation";
 
 export type Dependencies = { authorize: (request: Request) => Promise<{ user: { id: string } }>; database: () => Database; applicationOrigin?: string };
 const createSchema = z.object({ draft: projectDraftSchema, creatorRoleId: z.string().min(1).max(80), duplicateAcknowledgement: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
 const editSchema = z.object({ draft: projectDraftSchema, version: z.number().int().positive() }).strict();
+const deleteSchema = z.object({ title: z.string().min(1).max(160) }).strict();
 const publicationSchema = z.object({ version: z.number().int().positive(), published: z.boolean() }).strict();
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -47,7 +48,7 @@ export function errorResponse(error: unknown) {
 }
 
 export function createProjectHandlers(deps: Dependencies) {
-  async function handle(request: Request, action: "list" | "get" | "create" | "edit" | "publication", projectId?: string) {
+  async function handle(request: Request, action: "list" | "get" | "create" | "edit" | "publication" | "delete", projectId?: string) {
     try {
       const { user } = await deps.authorize(request);
       const ctx = { db: deps.database(), actorUserId: user.id };
@@ -59,6 +60,10 @@ export function createProjectHandlers(deps: Dependencies) {
         const project = await createProject({ ...ctx, ...data });
         return Response.json(await getProjectEditorData({ ...ctx, projectId: project.id }), { status: 201, headers });
       }
+      if (action === "delete") {
+        await deleteProject({ ...ctx, projectId: projectId!, ...deleteSchema.parse(body) });
+        return new Response(null, { status: 204, headers });
+      }
       if (action === "edit") await updateProject({ ...ctx, projectId: projectId!, ...editSchema.parse(body) });
       else await setProjectPublication({ ...ctx, projectId: projectId!, ...publicationSchema.parse(body) });
       return Response.json(await getProjectEditorData({ ...ctx, projectId: projectId! }), { headers });
@@ -69,6 +74,7 @@ export function createProjectHandlers(deps: Dependencies) {
     create: (request: Request) => handle(request, "create"),
     get: (request: Request, id: string) => handle(request, "get", id),
     edit: (request: Request, id: string) => handle(request, "edit", id),
+    delete: (request: Request, id: string) => handle(request, "delete", id),
     publication: (request: Request, id: string) => handle(request, "publication", id),
   };
 }
