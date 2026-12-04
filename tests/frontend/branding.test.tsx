@@ -18,10 +18,10 @@ describe("ImmXrsive branding", () => {
     expect(image).toHaveAttribute("alt", "ImmXrsive");
   });
 
-  test("identifies the site as an independent student project", () => {
+  test("identifies the site as the NCoE ImmXrsive platform", () => {
     render(<ProjectDisclaimer />);
     expect(screen.getByLabelText("Project status")).toHaveTextContent(
-      "Not an official ImmXrsive or Algoma University service",
+      "NCoE ImmXrsive Talent & Industry Platform",
     );
   });
 });

@@ -131,7 +131,7 @@ export function verificationEmailText(message: VerificationEmail) {
     `This link expires in ${message.expiresMinutes} minutes and can be used once.`,
     "If you did not request this email, you can ignore it.",
     "",
-    "Independent student-built course project. Not an official ImmXrsive or Algoma University service.",
+    "NCoE ImmXrsive Talent & Industry Platform · National Centre of Excellence for Immersive Technology, Algoma University.",
   ].join("\n");
 }
 
@@ -145,7 +145,7 @@ export function verificationEmailHtml(message: VerificationEmail) {
 <p style="color:#b8c1be;line-height:1.6">Confirm your university email to unlock the verified student workspace.</p>
 <p style="margin:32px 0"><a href="${verifyUrl}" style="display:inline-block;background:#76f7e6;color:#071014;padding:14px 22px;text-decoration:none;font-weight:700">Verify affiliation</a></p>
 <p style="color:#b8c1be;line-height:1.6">This single-use link expires in ${message.expiresMinutes} minutes. If you did not request it, no action is needed.</p>
-<p style="margin-top:32px;padding-top:18px;border-top:1px solid #263238;color:#89938f;font-size:12px;line-height:1.5">Independent student-built course project. Not an official ImmXrsive or Algoma University service.</p>
+<p style="margin-top:32px;padding-top:18px;border-top:1px solid #263238;color:#89938f;font-size:12px;line-height:1.5">NCoE ImmXrsive Talent &amp; Industry Platform · National Centre of Excellence for Immersive Technology, Algoma University.</p>
 </div></body></html>`;
 }
 

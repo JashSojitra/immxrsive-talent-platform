@@ -68,7 +68,7 @@ test("/world?kiosk is full screen without the site chrome but keeps the project 
   await expect(page.locator("body > header")).toBeHidden();
   await expect(page.locator("body > footer")).toBeHidden();
   // The site's own notice is hidden with the chrome; the world shows its own copy.
-  await expect(page.locator("#site-content").getByText("Independent student-built course project.")).toBeVisible();
+  await expect(page.locator("#site-content").getByText("NCoE ImmXrsive Talent & Industry Platform", { exact: false })).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to main site" })).toHaveCount(0);
 });
 

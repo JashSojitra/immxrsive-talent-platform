@@ -77,8 +77,8 @@ describe("affiliation verification primitives", () => {
     expect(text).toContain("expires in 30 minutes");
     const html = verificationEmailHtml(message);
     expect(html).toContain("NOT IMMXRSIVE");
-    expect(html).toContain("Independent student-built course project");
-    expect(text).toContain("Not an official ImmXrsive or Algoma University service");
+    expect(html).toContain("NCoE ImmXrsive Talent &amp; Industry Platform");
+    expect(text).toContain("National Centre of Excellence for Immersive Technology, Algoma University");
     expect(html).toContain("&amp;next=&quot;bad&quot;");
     expect(html).not.toContain('next="bad"');
   });

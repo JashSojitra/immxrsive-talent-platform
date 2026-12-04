@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     icon: [{ url: "/branding/immxrsive-icon-tile.svg", type: "image/svg+xml" }],
     apple: "/branding/immxrsive-icon-180.png",
   },
-  description: "Independent student-built course project for discovering talent across immersive technology, software, design, spatial computing, and AI.",
+  description: "The National Centre of Excellence for Immersive Technology at Algoma University: discover student work across immersive technology, software, design, spatial computing and AI, and propose a collaboration.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

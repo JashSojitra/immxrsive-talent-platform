@@ -25,7 +25,7 @@ export function BrandLogo({ className = "" }: { className?: string }) {
 export function ProjectDisclaimer() {
   return (
     <aside className={styles.disclaimer} aria-label="Project status">
-      Independent student-built course project. Not an official ImmXrsive or Algoma University service.
+      NCoE ImmXrsive Talent &amp; Industry Platform · National Centre of Excellence for Immersive Technology, Algoma University.
     </aside>
   );
 }
