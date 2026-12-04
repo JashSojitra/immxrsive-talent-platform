@@ -39,23 +39,13 @@ test("official playable fixture interacts inside an isolated frame while fallbac
     const embedded=page.frameLocator('iframe[title="R3 Demo and Fallback QA playable demo"]');await pressControl(page, embedded.getByRole("button",{name:"Interact",exact:true}));await expect(embedded.locator("#status")).toHaveText("Interactions: 1");await page.keyboard.press("Enter");await expect(embedded.locator("#status")).toHaveText("Interactions: 2");
     expect(await iframe.evaluate((element)=>{try{return (element as HTMLIFrameElement).contentWindow!.document.body.textContent;}catch{return "parent-access-denied";}})).toBe("parent-access-denied");
     await expect(page.getByRole("status").filter({hasText:"Demo is live"})).toBeVisible();
-    const region = page.getByRole("region", { name: "R3 Demo and Fallback QA playable demo" });
-    await region.focus();
-    // Interacting inside the frame can nudge the page; start from the same centred position the Play button scrolls to.
-    await region.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
-    await page.clock.fastForward(10_000);
-    const prompt = page.getByRole("complementary", { name: "Industry collaboration" });
-    await expect(prompt).toBeVisible();
-    await expect(region).toBeFocused();
-    // The prompt sits bottom centre, or top centre when the bottom would cover the player; it never overlaps it.
-    // Placement re-renders after scroll events, so poll until it settles.
-    await expect.poll(async () => {
-      const [playerBounds, promptBounds] = await Promise.all([iframe.boundingBox(), prompt.boundingBox()]);
-      return promptBounds!.y + promptBounds!.height <= playerBounds!.y || playerBounds!.y + playerBounds!.height <= promptBounds!.y;
-    }).toBe(true);
-    await page.keyboard.press("Escape");
-    await expect(prompt).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Propose a collaboration", exact: true })).toBeVisible();
+    // The player keeps a screen shape (16:9 wide, 9:16 on phones) and there is no separate collaboration popup.
+    const box = (await iframe.boundingBox())!;
+    const ratio = box.width / box.height;
+    if ((page.viewportSize()?.width ?? 1280) <= 650) expect(ratio).toBeCloseTo(9 / 16, 1);
+    else expect(ratio).toBeCloseTo(16 / 9, 1);
+    await page.clock.fastForward(15_000);
+    await expect(page.getByRole("complementary", { name: "Industry collaboration" })).toHaveCount(0);
     const close = page.getByRole("button",{name:"Stop / Close demo",exact:true});
     await close.focus();
     await expectFocusRing(close);

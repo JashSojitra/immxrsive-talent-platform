@@ -27,7 +27,6 @@ export function ProjectDemo({ title, assets, demo }: { title: string; assets: Pu
   const [tier, setTier] = useState<"standard" | "trusted">("standard");
   const small = useSmallScreen();
   const player = useRef<HTMLIFrameElement>(null); const launch = useRef<HTMLButtonElement>(null); const fallback = useRef<HTMLDivElement>(null);
-  const promptedRef = useRef(false);
   const active = ["loading", "loaded", "waiting"].includes(state);
   const embeddable = Boolean(playable) && mode === "embed";
   useEffect(() => {
@@ -64,7 +63,7 @@ export function ProjectDemo({ title, assets, demo }: { title: string; assets: Pu
       <p role="status" aria-live="polite" className={styles.state}>{notice || (state === "idle" ? `Ready when you are. No interactive demo has been loaded.${small ? " On a phone, Open Externally usually works best." : ""}` : state === "loading" ? "Loading the demo…" : state === "loaded" ? "Demo is live" : state === "waiting" ? "The demo may be slow, blocked or unsupported. Its availability cannot be confirmed here. Retry, open externally, or use fallback evidence." : state === "external" ? "This experience is available through external launch. Use Open Externally or alternate evidence." : "Demo stopped. Project details and fallback evidence are still available.")}</p>
       {active && playable ? <>
         <div className={styles.actions}><button onClick={stop}>Stop / Close demo</button><button onClick={() => void fullscreen()}>Fullscreen</button><button onClick={start}>Retry demo</button></div>
-        <EmbeddedDemo key={session} frame={player} title={`${title} playable demo`} url={playable.url} tier={tier} promptedRef={promptedRef}
+        <EmbeddedDemo key={session} frame={player} title={`${title} playable demo`} url={playable.url} tier={tier}
           onLoad={() => setState("loaded")} onError={() => setState("waiting")} />
       </> : embeddable && state !== "idle" ? <div className={styles.actions}><button onClick={start}>Retry demo</button></div> : null}
       <small>Some sites refuse to be shown inside other pages or need features this player does not provide. If the demo is blank or does not respond, use Open Externally. No camera, microphone, location or account access is granted here.</small>

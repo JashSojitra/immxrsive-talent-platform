@@ -12,7 +12,6 @@ import styles from "@/components/project-detail/project-demo.module.css";
 export function AdminExperience({ content: c, screenshots = [], trusted = false, availability = "available", replacementUrl }: { content: PublicAdminPresentation; screenshots?: Screenshot[]; trusted?: boolean; availability?: DemoAvailability; replacementUrl?: string | null }) {
   const [active, setActive] = useState(false); const [status, setStatus] = useState(""); const [failed, setFailed] = useState<string[]>([]);
   const frame = useRef<HTMLIFrameElement>(null); const launch = useRef<HTMLButtonElement>(null);
-  const promptedRef = useRef(false);
   const [loaded, setLoaded] = useState(false);
   const live = availability === "available" ? safeAdminUrl(c.liveUrl) : null; const video = safeAdminUrl(c.videoUrl);
   const [tier, setTier] = useState<"standard" | "trusted">("standard"); const small = useSmallScreen();
@@ -43,7 +42,7 @@ export function AdminExperience({ content: c, screenshots = [], trusted = false,
       {!small && live && c.demoMode !== "static" && external(live, "Launch externally")}
     </div>
     <p role="status" aria-live="polite">{status}</p>
-    {active && live && <EmbeddedDemo frame={frame} title={`${c.title} isolated experience`} url={live} tier={tier} promptedRef={promptedRef}
+    {active && live && <EmbeddedDemo frame={frame} title={`${c.title} isolated experience`} url={live} tier={tier}
       onLoad={() => { setLoaded(true); setStatus("Demo is live"); }}
       onError={() => { setLoaded(false); setStatus("Experience could not load. Use external launch or fallback evidence."); }} />}
     {active && live && <div className={styles.actions}><button onClick={stop}>Close experience</button><button onClick={() => { void requestFrameFullscreen(frame.current).then(ok => { if (!ok) setStatus("Fullscreen is unavailable. Use the external launch link."); }); }}>Fullscreen</button></div>}
