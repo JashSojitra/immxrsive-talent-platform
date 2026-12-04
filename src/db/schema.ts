@@ -207,7 +207,10 @@ export const projects = pgTable("projects", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   publishedAt: timestamp("published_at", { withTimezone: true }),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  deletedBy: text("deleted_by").references(() => authUsers.id, { onDelete: "restrict" }),
 }, (table) => [
+  check("projects_deletion_check", sql`(${table.deletedAt} IS NULL AND ${table.deletedBy} IS NULL) OR (${table.deletedAt} IS NOT NULL AND ${table.deletedBy} IS NOT NULL AND ${table.origin} = 'student')`),
   check("projects_origin_owner_check", sql`(${table.origin} = 'legacy_fixture' AND ${table.maintainerUserId} IS NULL) OR (${table.origin} = 'student' AND ${table.maintainerUserId} IS NOT NULL) OR (${table.origin} = 'admin' AND ${table.maintainerUserId} IS NULL)`),
   check("projects_management_mode_check", sql`(${table.managementMode} = 'ADMIN_MANAGED' AND ${table.origin} = 'admin') OR (${table.managementMode} = 'STUDENT_MANAGED' AND ${table.origin} IN ('legacy_fixture','student'))`),
   check("projects_status_check", sql`${table.projectStatus} IN ('in_progress', 'completed', 'on_hold')`),

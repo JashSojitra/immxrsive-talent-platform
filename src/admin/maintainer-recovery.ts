@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
 import {
@@ -20,7 +20,7 @@ export async function recoveryProjects(db: Database, actor: string) {
     await lockStaff(tx, actor, true);
     return tx.select({
       id: projects.id, title: projects.title, version: projects.version, maintainer: projects.maintainerUserId,
-    }).from(projects).where(eq(projects.origin, "student")).orderBy(projects.title, projects.id);
+    }).from(projects).where(and(eq(projects.origin, "student"), isNull(projects.deletedAt))).orderBy(projects.title, projects.id);
   });
 }
 
@@ -28,7 +28,7 @@ export async function recoverMaintainer(db: Database, actorUserId: string, comma
   const { projectId, targetUserId, reason, version } = command;
   return db.transaction(async tx => {
     await lockStaff(tx, actorUserId, true);
-    const [project] = await tx.select().from(projects).where(eq(projects.id, projectId)).for("update");
+    const [project] = await tx.select().from(projects).where(and(eq(projects.id, projectId), isNull(projects.deletedAt))).for("update");
     if (!project || project.origin !== "student") fail("NOT_FOUND", 404, "Student-managed project unavailable.");
     if (project.version !== version) fail("EDIT_CONFLICT", 409, "The project changed. Reload before assigning a maintainer.");
     if (project.maintainerUserId === targetUserId) fail("SAME_MAINTAINER", 422, "Choose a different maintainer.");

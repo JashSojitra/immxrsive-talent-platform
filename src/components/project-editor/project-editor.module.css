@@ -74,3 +74,36 @@
 .dropZone:has(.fileInput:disabled) .uploadButton { opacity: .5; cursor: not-allowed; }
 
 .workspace a[data-github-sign-in] { display:inline-flex; text-decoration:none; }
+
+.workspace button.danger,
+.workspace button.danger:not(:disabled):hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.deleteDialog {
+  box-sizing: border-box;
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: clamp(1rem, 5vw, 2rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: var(--bone);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.deleteDialog::backdrop { background: color-mix(in srgb, var(--ink) 80%, transparent); }
+.deleteDialog h2 { margin-block-start: 0; }
+.deleteDialog label { display: block; }
+.deleteDialog input {
+  width: 100%;
+  min-height: 46px;
+  margin-block: .5rem;
+  padding: .75rem;
+  color: var(--bone);
+  background: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}

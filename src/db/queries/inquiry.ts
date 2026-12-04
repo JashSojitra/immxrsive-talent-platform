@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import { publicArticleVisibility } from "@/updates/story-visibility";
@@ -95,7 +95,7 @@ async function resolveProjectSource(db: InquiryTransaction, sourceId: string) {
   const [project] = await db
     .select({ id: projects.id, name: projects.title })
     .from(projects)
-    .where(and(eq(projects.id, sourceId), eq(projects.publicationStatus, "published")))
+    .where(and(eq(projects.id, sourceId), isNull(projects.deletedAt), eq(projects.publicationStatus, "published")))
     .limit(1);
 
   return project ? {

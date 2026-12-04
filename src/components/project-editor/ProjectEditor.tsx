@@ -1,6 +1,7 @@
 "use client";
 import { SkillPicker } from "@/components/skills/SkillPicker";
 import Link from "next/link";
+import { DeleteProjectButton } from "./DeleteProjectButton";
 import { ScreenshotsEditor } from "./ScreenshotsEditor";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -139,5 +140,6 @@ export function ProjectEditor({ initialData, roles, vocabulary }: { initialData:
     </form>
     <ScreenshotsEditor projectId={saved?.project.id} disabled={pending} />
     {saved ? <section className={styles.publication} aria-labelledby="publication-title"><p className={`ui-eyebrow ${styles.eyebrow}`}>07 / Share the evidence</p><h2 id="publication-title">Ready for an audience?</h2><p>Preview the saved project, then choose when it becomes public. Your profile&apos;s publication and contributor visibility remain separate. <Link href="/help/projects#publish">Publishing checklist</Link></p><div className={styles.actions}><Link href={`/student/projects/${saved.project.id}/preview`}>Preview saved project</Link><button type="button" disabled={pending || dirty} onClick={() => void request("publication")}>{saved.project.publicationStatus === "published" ? "Unpublish project" : "Publish project"}</button>{saved.project.publicationStatus === "published" ? <Link href={`/projects/${saved.project.id}`}>View public project</Link> : null}</div>{dirty ? <p>Save your changes before publishing or unpublishing.</p> : null}</section> : null}
+    {saved && <DeleteProjectButton projectId={saved.project.id} title={saved.draft.title} disabled={pending} />}
   </>;
 }

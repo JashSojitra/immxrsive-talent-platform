@@ -78,6 +78,29 @@ test("verified student manually creates, previews, resolves conflicts and publis
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
     await page.getByRole("link", { name: "Return to editor" }).click();
 
+    async function checkDeleteDialog() {
+      const trigger = page.getByRole("button", { name: "Delete project", exact: true });
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      const dialog = page.getByRole("dialog", { name: "Delete project?" });
+      const confirmation = dialog.getByRole("textbox", { name: "Type the project name to confirm" });
+      const submit = dialog.getByRole("button", { name: "Delete project", exact: true });
+      await expect(confirmation).toBeFocused();
+      await expect(submit).toBeDisabled();
+      await confirmation.fill("Incorrect name");
+      await expect(submit).toBeDisabled();
+      await confirmation.fill("Spatial Learning Studio");
+      await expect(submit).toBeEnabled();
+      expect(await dialog.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual((await dialog.boundingBox())!.width);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+    await checkDeleteDialog();
+    await page.goto("/student/projects");
+    await checkDeleteDialog();
+    await page.goto(`/student/projects/${id}/edit`);
+
     const current = await (await page.request.get(`/api/v1/student/projects/${id}`)).json();
     expect((await page.request.patch(`/api/v1/student/projects/${id}`, { headers: { Origin: origin }, data: { version: current.project.version, draft: { ...current.draft, title: "Saved in another session" } } })).status()).toBe(200);
     await page.getByLabel("Project title", { exact: true }).fill("My unsaved project title");

@@ -12,13 +12,14 @@ import type { Database } from "@/db/client";
 import { readBody, errorResponse } from "@/projects/http";
 import { GitHubImportError } from "@/projects/github-import";
 import { adminGitHubSuggestions } from "./github";
-import { accessList, adminActivity, adminCommand, adminCreate, adminDetail, adminDuplicates, adminIdentity, adminList, adminProfileLookup, changeAccess, lockStaff, setProjectShowcase } from "./service";
-type Operation = "people" | "skills" | "list" | "create" | "detail" | "command" | "import" | "activity" | "access" | "identity" | "duplicates" | "profiles" | "showcase" | "legacy-import" | "launch-cleanup";
+import { accessList, adminActivity, adminCommand, adminCreate, adminDetail, adminDuplicates, adminIdentity, adminList, adminProfileLookup, changeAccess, lockStaff, restoreProject, setProjectShowcase } from "./service";
+type Operation = "people" | "skills" | "list" | "create" | "detail" | "command" | "import" | "activity" | "access" | "identity" | "duplicates" | "profiles" | "showcase" | "restore" | "legacy-import" | "launch-cleanup";
 const adminRoutes: Record<Operation, string> = {
   list: "/api/admin/projects", create: "/api/admin/projects",
   detail: "/api/admin/projects/[projectId]", command: "/api/admin/projects/[projectId]",
   import: "/api/admin/imports/github", activity: "/api/admin/activity", access: "/api/admin/access",
   identity: "/api/admin/identity", duplicates: "/api/admin/duplicates", profiles: "/api/admin/profiles",
+  restore: "/api/admin/projects/[projectId]/restore",
   showcase: "/api/admin/projects/[projectId]/showcase",
   people: "/api/admin/people", skills: "/api/admin/skills", "legacy-import": "/api/admin/imports/legacy", "launch-cleanup": "/api/admin/launch-cleanup",
 };
@@ -31,7 +32,7 @@ export function createAdminHandler(deps: { authorize: (r: Request) => Promise<{ 
       if (request.method === "GET") {
         if (operation === "people") result = await staffPeople(db, actor);
         else if (operation === "skills") result = await adminSkills(db, actor);
-        else if (operation === "list") result = await adminList(db, actor, true);
+        else if (operation === "list") result = await adminList(db, actor, true, true);
         else if (operation === "detail") result = await adminDetail(db, actor, id!);
         else if (operation === "activity") result = await adminActivity(db, actor);
         else if (operation === "access") result = await accessList(db, actor);
@@ -44,6 +45,7 @@ export function createAdminHandler(deps: { authorize: (r: Request) => Promise<{ 
         else if (operation === "skills") result = await changeSkill(db, actor, raw);
         else if (operation === "create") result = await adminCreate(db, actor, z.object({ content: z.unknown() }).strict().parse(raw).content);
         else if (operation === "command") result = await adminCommand(db, actor, id!, raw);
+        else if (operation === "restore") result = await restoreProject(db, actor, id!, raw);
         else if (operation === "showcase") result = await setProjectShowcase(db, actor, id!, raw);
         else if (operation === "access") result = await changeAccess(db, actor, raw);
         else if (operation === "duplicates") {

@@ -1,7 +1,7 @@
 import { registerTechnologies } from "@/skills/service";
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db/client";
 import { adminCreditEmails, adminEvents, adminProjectDetails, authUsers, projectRepositories, projects, studentProfileLinks, studentProfiles, studioEvents, studioRoles } from "@/db/schema";
@@ -25,31 +25,64 @@ export async function lockStaff(tx: Tx, actor: string, write = false): Promise<R
 export async function adminIdentity(db: Database, actor: string) {
   return db.transaction(async tx => ({ role: await lockStaff(tx, actor), userId: actor }));
 }
-export async function adminList(db: Database, actor: string, allProjects = false) {
+const projectRestorePeriodMs = 30 * 24 * 60 * 60 * 1000;
+
+export async function adminList(db: Database, actor: string, allProjects = false, includeDeleted = false) {
   return db.transaction(async tx => {
     const role = await lockStaff(tx, actor);
     const rows = await tx.select({
       id: projects.id, title: projects.title, domain: projects.domain, version: projects.version,
-      updatedAt: projects.updatedAt, managementMode: projects.managementMode, publicationStatus: projects.publicationStatus,
+      updatedAt: projects.updatedAt, deletedAt: projects.deletedAt, managementMode: projects.managementMode, publicationStatus: projects.publicationStatus,
       lifecycle: adminProjectDetails.lifecycle, repository: adminProjectDetails.repositoryKey,
       content: adminProjectDetails.content, featured: projects.showcaseFeatured, displayOrder: projects.showcaseDisplayOrder,
     }).from(projects).leftJoin(adminProjectDetails, eq(projects.id, adminProjectDetails.projectId))
-      .where(allProjects && canManage(role) ? undefined : eq(projects.managementMode, "ADMIN_MANAGED"))
+      .where(allProjects && canManage(role)
+        ? includeDeleted ? undefined : isNull(projects.deletedAt)
+        : eq(projects.managementMode, "ADMIN_MANAGED"))
       .orderBy(desc(projects.updatedAt), asc(projects.id));
-    return { role, projects: rows.map(({ content, publicationStatus, ...row }) => ({
-      ...row,
-      lifecycle: row.lifecycle ?? publicationStatus,
-      featured: row.managementMode === "ADMIN_MANAGED" ? content?.featured === true : row.featured,
-      displayOrder: row.managementMode === "ADMIN_MANAGED" ? content?.displayOrder ?? 0 : row.displayOrder,
-    })) };
+    const now = Date.now();
+    return { role, projects: rows.map(({ content, publicationStatus, ...row }) => {
+      const restoreUntil = row.deletedAt ? new Date(row.deletedAt.getTime() + projectRestorePeriodMs) : null;
+      return {
+        ...row,
+        lifecycle: row.deletedAt ? "deleted" : row.lifecycle ?? publicationStatus,
+        featured: row.managementMode === "ADMIN_MANAGED" ? content?.featured === true : row.featured,
+        displayOrder: row.managementMode === "ADMIN_MANAGED" ? content?.displayOrder ?? 0 : row.displayOrder,
+        restoreUntil: restoreUntil && restoreUntil.getTime() > now ? restoreUntil : null,
+      };
+    }) };
   });
 }
+const restoreProjectSchema = z.object({ deletedAt: z.iso.datetime() }).strict();
+
+export async function restoreProject(db: Database, actor: string, id: string, raw: unknown) {
+  const expected = restoreProjectSchema.parse(raw);
+  return db.transaction(async tx => {
+    const [project] = await tx.select().from(projects).where(eq(projects.id, id)).for("update");
+    await lockStaff(tx, actor, true);
+    if (!project?.deletedAt || project.origin !== "student" || project.managementMode !== "STUDENT_MANAGED") {
+      fail("NOT_FOUND", 404, "Deleted project unavailable.");
+    }
+    const deletedAt = project.deletedAt.toISOString();
+    if (expected.deletedAt !== deletedAt) fail("EDIT_CONFLICT", 409, "The deletion changed. Reload the project list.");
+    if (Date.now() - project.deletedAt.getTime() >= projectRestorePeriodMs) {
+      fail("RESTORE_WINDOW_EXPIRED", 409, "The 30-day restore window has expired.");
+    }
+    await tx.update(projects).set({ deletedAt: null, deletedBy: null }).where(eq(projects.id, id));
+    await tx.insert(adminEvents).values({
+      actorUserId: actor, action: "project_restored", note: "",
+      snapshot: { projectId: id, deletedAt, deletedBy: project.deletedBy },
+    });
+    return { id };
+  });
+}
+
 export async function setProjectShowcase(db: Database, actor: string, id: string, raw: unknown) {
   const { version, featured, displayOrder, previous: expected } = projectShowcaseCommandSchema.parse(raw);
   return db.transaction(async tx => {
     const [project] = await tx.select().from(projects).where(eq(projects.id, id)).for("update");
     await lockStaff(tx, actor, true);
-    if (!project) fail("NOT_FOUND", 404);
+    if (!project || project.deletedAt) fail("NOT_FOUND", 404);
     const conflict = () => fail("EDIT_CONFLICT", 409, "The project changed. Reload before editing its showcase settings.");
     if (project.version !== version) conflict();
     const managed = project.managementMode === "ADMIN_MANAGED";
@@ -195,7 +228,7 @@ export async function adminDuplicates(db: Database, actor: string, repositoryUrl
     await lockStaff(tx, actor, true);
     const staff = await tx.select({ id: projects.id, title: projects.title, key: adminProjectDetails.repositoryKey }).from(adminProjectDetails).innerJoin(projects, eq(projects.id, adminProjectDetails.projectId));
     const publicMatches = await queryProjectDuplicates(tx, { title: "", domain: "", repositories: repositoryUrl ? [{ url: repositoryUrl }] : [] }, actor);
-    const candidates = await tx.select({ id: projects.id, title: projects.title }).from(projects).where(eq(projects.publicationStatus, "published"));
+    const candidates = await tx.select({ id: projects.id, title: projects.title }).from(projects).where(and(eq(projects.publicationStatus, "published"), isNull(projects.deletedAt)));
     const result = new Map<string, { id: string; title: string; exact: boolean; adminManaged: boolean }>();
     for (const p of staff) if (p.key === repositoryUrl || similarProjectName(p.title, title)) result.set(p.id, { id: p.id, title: p.title, exact: p.key === repositoryUrl, adminManaged: true });
     for (const p of candidates) if (!result.has(p.id) && similarProjectName(p.title, title)) result.set(p.id, { ...p, exact: false, adminManaged: staff.some(s => s.id === p.id) });
