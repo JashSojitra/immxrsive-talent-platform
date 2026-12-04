@@ -27,7 +27,7 @@ test("shared ImmXrsive identity spans public, inquiry, and student access pages"
     await expect(page.getByRole("link", { name: "Skiper UI", exact: true })).toHaveCount(0);
     await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/branding/immxrsive-icon-tile.svg");
     await expect(page.getByLabel("Project status")).toContainText(
-      "Not an official ImmXrsive or Algoma University service",
+      "National Centre of Excellence for Immersive Technology, Algoma University",
     );
     expect(await page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(test.info().project.name === "mobile-390" ? 390 : 1_280);

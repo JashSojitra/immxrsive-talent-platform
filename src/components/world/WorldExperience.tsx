@@ -483,7 +483,7 @@ export function WorldExperience({ volumes = emptyVolumes, papers = emptyPapers, 
       {reader}
 
       {/* The site footer carries the disclaimer; kiosk hides the site chrome, so it shows here instead. */}
-      {kiosk && <p className={styles.disclaimer}>Independent student-built course project. Not an official ImmXrsive or Algoma University service.</p>}
+      {kiosk && <p className={styles.disclaimer}>NCoE ImmXrsive Talent &amp; Industry Platform · National Centre of Excellence for Immersive Technology, Algoma University.</p>}
       <p className={styles.srOnly} aria-live="polite">{announcement}</p>
     </div>
   );
