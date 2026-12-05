@@ -43,7 +43,7 @@ test("archived records expose restore but no publish until restored", () => {
   expect(screen.getByRole("button", { name: "Restore as private draft" })).toBeDefined(); expect(screen.queryByRole("button", { name: "Publish directly" })).toBeNull();
 });
 test("embed launches explicitly with opaque sandbox and persistent fallback", async () => {
-  render(<AdminExperience content={{ ...initial, demoMode: "embed", liveUrl: "https://example.com/demo", credits: undefined } as never} />);
+  render(<AdminExperience autoStart={false} content={{ ...initial, demoMode: "embed", liveUrl: "https://example.com/demo", credits: undefined } as never} />);
   expect(document.querySelector("iframe")).toBeNull(); expect(screen.getByText(initial.fallbackText)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Launch embedded experience" }));
   const frame = document.querySelector("iframe")!; expect(frame.getAttribute("sandbox")).toBe("allow-scripts"); expect(frame.getAttribute("allow")).toContain("camera 'none'");
@@ -51,7 +51,7 @@ test("embed launches explicitly with opaque sandbox and persistent fallback", as
   fireEvent.click(screen.getByRole("button", { name: "Close experience" })); expect(document.querySelector("iframe")).toBeNull();
 });
 test("native devices, unavailable media and mobile alternative retain meaningful evidence", () => {
-  render(<AdminExperience content={{ ...initial, demoMode: "native", deviceInfo: "Native headset", instructions: "Install trusted package outside browser", thumbnail: "https://example.com/preview.png", thumbnailAlt: "Narrative screenshot" }} />);
+  render(<AdminExperience autoStart={false} content={{ ...initial, demoMode: "native", deviceInfo: "Native headset", instructions: "Install trusted package outside browser", thumbnail: "https://example.com/preview.png", thumbnailAlt: "Narrative screenshot" }} />);
   expect(screen.getByText(/does not run automatically/)).toBeDefined(); expect(screen.getByText(/On mobile or unsupported devices/)).toBeDefined();
   fireEvent.error(screen.getByAltText("Narrative screenshot")); expect(screen.getByText("Image unavailable. Narrative screenshot")).toBeDefined();
 });

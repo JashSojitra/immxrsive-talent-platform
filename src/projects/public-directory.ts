@@ -1,3 +1,4 @@
+import { safeEvidenceUrl } from "./evidence-url";
 import { withoutPublicContacts } from "@/lib/public-contact";
 import { and, asc, count, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
@@ -21,6 +22,13 @@ const isFeatured = sql<boolean>`CASE WHEN ${projects.managementMode} = 'ADMIN_MA
 const featuredDisplayOrder = sql<number>`CASE WHEN ${projects.managementMode} = 'ADMIN_MANAGED'
   THEN coalesce((${adminProjectDetails.content}->>'displayOrder')::integer, 0)
   ELSE ${projects.showcaseDisplayOrder} END`;
+
+/** Showcase footage and QR code a staff-managed project supplies; only safe HTTPS addresses are passed on. */
+function showcasePreview(presentation: { previewVideoUrl?: string; qrImageUrl?: string; qrCaption?: string; summary?: string } | null) {
+  const videoUrl = presentation?.previewVideoUrl ? safeEvidenceUrl(presentation.previewVideoUrl) : null;
+  const qrUrl = presentation?.qrImageUrl ? safeEvidenceUrl(presentation.qrImageUrl) : null;
+  return { videoUrl, qrUrl, qrCaption: qrUrl ? presentation?.qrCaption?.trim() || "Scan to try it on your phone" : "", summary: presentation?.summary?.trim() || "" };
+}
 
 export async function listPublicProjects(db: Pick<Database, "select">, { featuredLimit }: { featuredLimit?: number } = {}) {
   const rowsQuery = db.select({
@@ -50,6 +58,7 @@ export async function listPublicProjects(db: Pick<Database, "select">, { feature
   return withoutPublicContacts(rows.map(({ presentation, ...row }) => ({ ...row,
     media: directoryThumbnails(screenshots, row.id),
     technologies: row.managementMode === "ADMIN_MANAGED" ? presentation?.technologies ?? [] : technologyIndex.get(row.id) ?? [],
+    preview: showcasePreview(presentation),
   })));
 }
 export type PublicProjectListItem = Awaited<ReturnType<typeof listPublicProjects>>[number];

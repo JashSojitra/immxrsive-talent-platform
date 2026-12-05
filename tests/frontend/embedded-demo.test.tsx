@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 function launchDemo() {
-  const view = render(<ProjectDemo title="Industrial Safety VR Trainer" assets={[
+  const view = render(<ProjectDemo autoStart={false} title="Industrial Safety VR Trainer" assets={[
     { type: "playable", url: DEMO_FIXTURE, label: "Demo" },
   ]} />);
   fireEvent.click(screen.getByRole("button", { name: /play demo/i }));
@@ -48,4 +48,17 @@ test("reduced motion scrolls instantly", () => {
   vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: query.includes("reduced-motion") })));
   launchDemo();
   expect(scrollIntoView).toHaveBeenCalledWith({ block: "center", behavior: "instant" });
+});
+
+test("opening the page starts the demo by itself, without scrolling, and shows loading progress", () => {
+  render(<ProjectDemo title="Industrial Safety VR Trainer" assets={[{ type: "playable", url: DEMO_FIXTURE, label: "Demo" }]} />);
+  act(() => { vi.advanceTimersByTime(50); });
+  const frame = screen.getByTitle(/playable demo/i);
+  expect(frame).toHaveAttribute("src", DEMO_FIXTURE);
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  const progress = screen.getByRole("progressbar", { name: /loading/i });
+  act(() => { vi.advanceTimersByTime(3000); });
+  expect(progress).toHaveTextContent("Loading the demo… 3s");
+  fireEvent.load(frame);
+  expect(screen.queryByRole("progressbar")).toBeNull();
 });
