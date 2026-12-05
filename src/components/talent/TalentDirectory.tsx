@@ -575,7 +575,7 @@ function StudentCard({ student, index }: { student: TalentDirectoryItem; index: 
               ? availabilityLabels[student.availabilityState]
               : student.availability?.map(prettyValue).join(" / ") || "Not public"}</strong>
             {student.availabilityState === "active-talent" && Boolean(student.availability?.length) && (
-              <small>{student.availability?.map(prettyValue).join(" / ")}</small>
+              <small><span aria-hidden="true"> · </span>{student.availability?.map(prettyValue).join(" / ")}</small>
             )}
           </div>
           <div><span>Project evidence</span><strong>{student.projectEvidenceCount.toString().padStart(2, "0")}</strong></div>
