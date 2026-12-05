@@ -9,6 +9,8 @@ import { demoAvailabilityMessages, type DemoAvailability } from "@/projects/demo
 import { safeAdminUrl } from "./policy";
 import type { PublicAdminPresentation } from "./public";
 import styles from "@/components/project-detail/project-demo.module.css";
+import { YouTubeEmbed } from "@/components/project-detail/YouTubeEmbed";
+import { youtubeEmbedUrl } from "@/projects/youtube";
 export function AdminExperience({ content: c, screenshots = [], trusted = false, availability = "available", replacementUrl }: { content: PublicAdminPresentation; screenshots?: Screenshot[]; trusted?: boolean; availability?: DemoAvailability; replacementUrl?: string | null }) {
   const [active, setActive] = useState(false); const [status, setStatus] = useState(""); const [failed, setFailed] = useState<string[]>([]);
   const frame = useRef<HTMLIFrameElement>(null); const launch = useRef<HTMLButtonElement>(null);
@@ -46,7 +48,7 @@ export function AdminExperience({ content: c, screenshots = [], trusted = false,
       onLoad={() => { setLoaded(true); setStatus("Demo is live"); }}
       onError={() => { setLoaded(false); setStatus("Experience could not load. Use external launch or fallback evidence."); }} />}
     {active && live && <div className={styles.actions}><button onClick={stop}>Close experience</button><button onClick={() => { void requestFrameFullscreen(frame.current).then(ok => { if (!ok) setStatus("Fullscreen is unavailable. Use the external launch link."); }); }}>Fullscreen</button></div>}
-    {video && <article className={styles.evidence}><h3>Video walkthrough</h3><p>{c.videoDescription}</p>{/\.(mp4|webm|ogv)(\?|$)/i.test(new URL(video).pathname) && !failed.includes(video) && <video src={video} controls playsInline preload="none" aria-label={`${c.title} video walkthrough`} onError={() => fail(video)} />}{failed.includes(video) && <p>Video unavailable here. Use the external link or fallback narrative.</p>}{external(video, "Watch walkthrough")}</article>}
+    {video && <article className={styles.evidence}><h3>Video walkthrough</h3><p>{c.videoDescription}</p>{youtubeEmbedUrl(video) && <YouTubeEmbed src={youtubeEmbedUrl(video)!} title={`${c.title} video walkthrough`} />}{!youtubeEmbedUrl(video) && /\.(mp4|webm|ogv)(\?|$)/i.test(new URL(video).pathname) && !failed.includes(video) && <video src={video} controls playsInline preload="none" aria-label={`${c.title} video walkthrough`} onError={() => fail(video)} />}{failed.includes(video) && <p>Video unavailable here. Use the external link or fallback narrative.</p>}{external(video, "Watch walkthrough")}</article>}
     <div className={styles.fallback}><h3>Alternate evidence</h3><p>{c.fallbackText || "Read the project narrative and source links below."}</p>{availability === "available" && <p>On mobile or unsupported devices, use the video, gallery and external links. Some hosts block framing; their availability cannot be confirmed by this player.</p>}{safeAdminUrl(c.fallbackUrl) && external(c.fallbackUrl, "Open fallback content")}
       <ProjectGallery images={[...screenshots, ...[...(c.thumbnail ? [{ url: c.thumbnail, alt: c.thumbnailAlt }] : []), ...c.gallery].filter(g => safeAdminUrl(g.url)).map(g => ({ url: g.url, altText: g.alt, caption: g.alt }))]} />
     </div>

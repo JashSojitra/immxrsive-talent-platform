@@ -8,6 +8,8 @@ import type { DemoPresentation } from "@/projects/demo-presentation";
 import { demoAvailabilityMessages } from "@/projects/demo-availability";
 import { useSmallScreen, requestFrameFullscreen } from "./demo-frame";
 import { EmbeddedDemo } from "./EmbeddedDemo";
+import { YouTubeEmbed } from "./YouTubeEmbed";
+import { youtubeEmbedUrl } from "@/projects/youtube";
 import styles from "./project-demo.module.css";
 
 const WAIT_MS = 10_000;
@@ -68,11 +70,12 @@ export function ProjectDemo({ title, assets, demo }: { title: string; assets: Pu
       </> : embeddable && state !== "idle" ? <div className={styles.actions}><button onClick={start}>Retry demo</button></div> : null}
       <small>Some sites refuse to be shown inside other pages or need features this player does not provide. If the demo is blank or does not respond, use Open Externally. No camera, microphone, location or account access is granted here.</small>
     </div> : null}
-    {showVideos ? <div className={styles.mediaGroup}>{videos.map((a,i) => <article className={styles.evidence} key={`${a.url}-${i}`}><h3>{a.label}</h3><p>{a.altText || "Project video evidence. Use the external link if this host does not provide a direct video file."}</p>{!failedMedia.includes(a.url) ? <video controls preload="none" playsInline aria-label={a.altText || a.label} onError={() => failed(a.url)} src={a.url} /> : <p role="status">This video could not be played here. The project remains available.</p>}<a href={a.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open video evidence {i + 1} (new tab)</a></article>)}</div> : null}
+    {showVideos ? <div className={styles.mediaGroup}>{videos.map((a,i) => <article className={styles.evidence} key={`${a.url}-${i}`}><h3>{a.label}</h3><p>{a.altText || "Project video evidence. Use the external link if this host does not provide a direct video file."}</p>{youtubeEmbedUrl(a.url) ? <YouTubeEmbed src={youtubeEmbedUrl(a.url)!} title={a.altText || a.label} /> : !failedMedia.includes(a.url) ? <video controls preload="none" playsInline aria-label={a.altText || a.label} onError={() => failed(a.url)} src={a.url} /> : <p role="status">This video could not be played here. The project remains available.</p>}<a href={a.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open video evidence {i + 1} (new tab)</a></article>)}</div> : null}
     {fallbacks.length ? <div className={styles.fallback} ref={fallback} tabIndex={-1} aria-labelledby="fallback-title"><p className={`ui-eyebrow ${styles.eyebrow}`}>Alternate evidence / Always within reach</p><h3 id="fallback-title">Understand the work another way.</h3>
       {fallbacks.map((a,i) => <article key={`${a.url}-${i}`} className={styles.evidence}><h4>{a.label}</h4><p>{a.altText || "Alternate project evidence supplied by the maintainer."}</p>
         {a.type === "fallback_image" && !failedMedia.includes(a.url) ? /* Unoptimized evidence loads directly in the browser, never through a server image proxy. */ <Image unoptimized width={900} height={506} src={a.url} alt={a.altText || a.label} loading="lazy" referrerPolicy="no-referrer" onError={() => failed(a.url)} /> : null}
-        {a.type === "fallback_video" && !failedMedia.includes(a.url) ? <video controls preload="none" playsInline aria-label={a.altText || a.label} src={a.url} onError={() => failed(a.url)} /> : null}
+        {a.type === "fallback_video" && youtubeEmbedUrl(a.url) ? <YouTubeEmbed src={youtubeEmbedUrl(a.url)!} title={a.altText || a.label} /> : null}
+        {a.type === "fallback_video" && !youtubeEmbedUrl(a.url) && !failedMedia.includes(a.url) ? <video controls preload="none" playsInline aria-label={a.altText || a.label} src={a.url} onError={() => failed(a.url)} /> : null}
         {failedMedia.includes(a.url) ? <p role="status">This fallback media could not be displayed. Its description, other evidence and project details remain available.</p> : null}
         <a href={a.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open fallback evidence {i + 1} (new tab)</a>
       </article>)}
