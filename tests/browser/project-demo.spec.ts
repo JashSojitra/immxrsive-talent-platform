@@ -30,7 +30,7 @@ test("official playable fixture interacts inside an isolated frame while fallbac
     expect((await page.request.get("/fixtures/r3/fallback.svg")).status()).toBe(200);
     let demoRequests=0;page.on("request",r=>{if(r.url().endsWith("/fixtures/r3/working_demo.html"))demoRequests++;});
     await page.clock.install();
-    await page.goto(`/projects/${id}`);await expect(page.getByRole("heading",{name:"R3 Demo and Fallback QA",exact:true})).toBeVisible();
+    await page.goto(`/projects/${id}?autoplay=0`);await expect(page.getByRole("heading",{name:"R3 Demo and Fallback QA",exact:true})).toBeVisible();
     expect(page.frames()).toHaveLength(1);expect(demoRequests).toBe(0);await expect(page.getByRole("link",{name:/View Source/})).toHaveAttribute("href","https://github.com/example/demo");
     const play=page.getByRole("button",{name:"Play Demo / Launch Experience",exact:true});await tabTo(page, play);await expectFocusRing(play);await page.keyboard.press("Enter");
     const iframe=page.getByTitle("R3 Demo and Fallback QA playable demo");await expect(iframe).toHaveAttribute("sandbox","allow-scripts");await expect(iframe).toHaveAttribute("referrerpolicy","no-referrer");
@@ -55,7 +55,7 @@ test("official playable fixture interacts inside an isolated frame while fallbac
     const video=page.locator("video");await expect(video).toHaveAttribute("preload","none");await expect(video).not.toHaveAttribute("autoplay","");await page.getByRole("button",{name:"Close video evidence",exact:true}).click();
     // Each failure uses a safe external HTTPS URL and browser transport control,
     // never a production request or a server-side probe.
-    async function replaceMedia(media:unknown){const current=await(await page.request.get(`/api/v1/student/projects/${id}`)).json();expect((await page.request.patch(`/api/v1/student/projects/${id}`,{headers:{Origin:origin},data:{version:current.project.version,draft:{...current.draft,media}}})).status()).toBe(200);await page.goto(`/projects/${id}`);}
+    async function replaceMedia(media:unknown){const current=await(await page.request.get(`/api/v1/student/projects/${id}`)).json();expect((await page.request.patch(`/api/v1/student/projects/${id}`,{headers:{Origin:origin},data:{version:current.project.version,draft:{...current.draft,media}}})).status()).toBe(200);await page.goto(`/projects/${id}?autoplay=0`);}
     await page.route("https://qa.github.io/unavailable",route=>route.abort("namenotresolved"));await replaceMedia([{...baseMedia[0],url:"https://qa.github.io/unavailable"},baseMedia[3]]);await play.click();await expect(page.getByRole("link",{name:/Open Externally/})).toHaveAttribute("href","https://qa.github.io/unavailable");await expect(page.getByRole("heading",{name:"R3 Demo and Fallback QA",exact:true})).toBeVisible();await expect(page.getByAltText("Alternate evidence for the interactive course fixture")).toBeVisible();await page.getByRole("button",{name:"Stop / Close demo",exact:true}).click();
     await page.route("https://qa.github.io/blocked",route=>route.fulfill({status:200,contentType:"text/html",headers:{"X-Frame-Options":"DENY","Content-Security-Policy":"frame-ancestors 'none'"},body:"<!doctype html><h1>Forbidden frame sentinel</h1>"}));
     await replaceMedia([{...baseMedia[0],url:"https://qa.github.io/blocked"},baseMedia[3]]);await play.click();await expect(page.getByRole("link",{name:/Open Externally/})).toBeVisible();
@@ -80,7 +80,7 @@ test("official playable fixture interacts inside an isolated frame while fallbac
       const replacementUrl = availability === "replaced" ? "https://example.com/new-build" : null;
       expect((await page.request.patch(availabilityPath, { headers: { Origin: origin }, data: { availability, replacementUrl } })).status()).toBe(200);
       const oldRequestCount = demoRequests;
-      await page.goto(`/projects/${id}`);
+      await page.goto(`/projects/${id}?autoplay=0`);
       await expect(page.getByText(message, { exact: false })).toBeVisible();
       await expect(play).toHaveCount(0);
       await expect(page.getByRole("link", { name: /Open Externally/ })).toHaveCount(0);

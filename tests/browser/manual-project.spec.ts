@@ -69,7 +69,7 @@ test("verified student manually creates, previews, resolves conflicts and publis
     const unavailable = await privateResponse.text();
     expect(unavailable).toContain("noindex"); expect(unavailable).not.toContain("Spatial Learning Studio");
     expect(unavailable).not.toContain("An interactive spatial-learning prototype");
-    await page.goto(`/projects/${id}`); await expect(page.getByRole("heading", { name: /Project\s+not available/i })).toBeVisible();
+    await page.goto(`/projects/${id}?autoplay=0`); await expect(page.getByRole("heading", { name: /Project\s+not available/i })).toBeVisible();
     await page.goto(`/student/projects/${id}/edit`);
     expect((await (await page.request.get(`/api/v1/students/${profile.id}`)).json()).projects).toEqual([]);
     await page.getByRole("link", { name: "Preview saved project" }).click();
@@ -110,7 +110,7 @@ test("verified student manually creates, previews, resolves conflicts and publis
     await expect(page.getByRole("main")).toHaveAttribute("data-motion", /ready|reduced|fallback/);
     await expect(page.locator("#project-title")).toHaveCSS("opacity", "1");
     const index = await page.locator("[data-project-index] strong").boundingBox(); const heading = await page.locator("h1").boundingBox();
-    expect(Boolean(index && heading && (index.x + index.width <= heading.x || index.y + index.height <= heading.y))).toBe(true);
+    expect(Boolean(index && heading && (index.x + index.width <= heading.x || index.y + index.height <= heading.y || index.y >= heading.y + heading.height))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
     for (const section of await page.locator("[data-project-section]").all()) {
       await section.scrollIntoViewIfNeeded();

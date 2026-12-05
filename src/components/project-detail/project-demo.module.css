@@ -71,3 +71,11 @@
 /* YouTube videos (including 360°) play on the page at 16:9; nothing is uploaded to ImmXrsive. */
 .youtube { position: relative; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--line, rgb(244 240 232 / .18)); border-radius: 8px; overflow: hidden; background: #000; }
 .youtube iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+/* Loading state over the player until the demo reports it has loaded. */
+.loadingOverlay { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; background: rgb(5 6 10 / .86); color: var(--bone); }
+.loadingOverlay strong { font-weight: 600; }
+.loadingOverlay small { max-width: 34ch; color: rgb(244 240 232 / .72); }
+.loadingBar { position: relative; width: min(260px, 60vw); height: 4px; border-radius: 99px; overflow: hidden; background: rgb(244 240 232 / .16); }
+.loadingBar span { position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: inherit; background: var(--flare, #ff79b8); animation: demo-loading 1.2s ease-in-out infinite; }
+@keyframes demo-loading { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .loadingBar span { animation: none; width: 100%; opacity: .6; } }

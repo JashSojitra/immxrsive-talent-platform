@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { ProjectWorkspace } from "@/components/project-editor/ProjectWorkspace";
 import { featuredProjects, listPublicProjects } from "@/projects/public-directory";
-import { ProjectExhibition } from "@/components/home/ProjectExhibition";
+import { ShowcaseGrid } from "@/components/showcase/ShowcaseGrid";
 import { publicShowcases } from "@/studio/service";
 import { safeEvidenceUrl } from "@/projects/evidence-url";
 import styles from "@/components/project-editor/project-editor.module.css";
@@ -25,8 +25,8 @@ export default async function Showcase() {
     return mediaUrl || demoUrl ? [{ project, mediaUrl, demoUrl }] : [];
   });
   return (
-    <ProjectWorkspace audience="public" title="Made to be" accent="experienced." intro="Explore projects selected by the ImmXrsive team.">
-      {featured.length > 0 ? <ProjectExhibition projects={featured} curated /> : (
+    <ProjectWorkspace audience="public" compact title="Made to be" accent="experienced." intro="Try each demo in your browser. Choose one to play it.">
+      {featured.length > 0 ? <ShowcaseGrid items={featured.map(project => ({ id: project.id, title: project.title, domain: project.domain, description: project.description, poster: project.media[0], preview: project.preview }))} /> : (
         <section className="ui-empty" aria-labelledby="showcase-empty">
           <h2 id="showcase-empty">The next showcase is taking shape.</h2>
           <p>Staff picks will appear here. In the meantime, explore the full project directory.</p>

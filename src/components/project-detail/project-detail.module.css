@@ -72,3 +72,8 @@
 .storyList dd p { margin: 0 0 10px; }
 .storyNote { margin: 24px 0 0; padding: 14px 18px; border: 1px solid var(--line); border-radius: 10px; color: rgb(244 240 232 / .82); }
 @media (max-width: 760px) { .storyList > div { grid-template-columns: 1fr; gap: 8px; } }
+
+/* Compact title above the demo, so the demo is visible without scrolling. */
+.titleBar { padding: clamp(18px, 3vw, 32px) 0 clamp(12px, 2vw, 20px); }
+.titleBar h1 { margin: 6px 0 8px; font-size: clamp(2rem, 4.2vw, 3.4rem); line-height: 1.02; }
+.titleBar .description { margin: 0; max-width: 820px; font-size: 1rem; line-height: 1.6; }
