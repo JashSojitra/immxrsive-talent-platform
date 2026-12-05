@@ -59,3 +59,16 @@
 @media (hover:hover) and (pointer:fine) { .contributorIdentity a:hover,.assetList a:hover { background: var(--surface-raised); } .inquiryCta:hover { filter: brightness(1.08); } }
 @media(max-width:767px) { .hero,.technologySection,.contributorSection,.assetsSection { grid-template-columns: minmax(0,1fr); gap: 24px; } .heroIndex { display: flex; gap: 14px; } .contributorList > li { grid-template-columns: 24px minmax(0,1fr); gap: 18px; } .contributorIdentity { grid-column: 2; } .contributorIdentity a,.contributorIdentity > div { padding: 16px 24px 0 0; border-left: 0; } .inquiryCta { width: 100%; } }
 @media(prefers-reduced-motion:reduce) { .page * { transition: none; animation: none; scroll-behavior: auto; } }
+
+/* Why it matters: five questions, answered in plain language. */
+.storySection { padding-block: clamp(48px, 7vw, 96px); border-top: 1px solid var(--line); }
+.storyEyebrow { color: var(--flare); }
+.storyTitle { margin: 10px 0 28px; font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.05; }
+.storyList { display: grid; gap: 0; margin: 0; }
+.storyList > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px 40px; padding: 22px 0; border-top: 1px solid var(--line); }
+.storyList dt { display: flex; gap: 14px; align-items: baseline; font-weight: 650; font-size: 1.1rem; color: var(--bone); }
+.storyList dt span { font-family: var(--font-mono); font-size: .75rem; color: var(--flare); }
+.storyList dd { margin: 0; color: rgb(244 240 232 / .82); line-height: 1.65; }
+.storyList dd p { margin: 0 0 10px; }
+.storyNote { margin: 24px 0 0; padding: 14px 18px; border: 1px solid var(--line); border-radius: 10px; color: rgb(244 240 232 / .82); }
+@media (max-width: 760px) { .storyList > div { grid-template-columns: 1fr; gap: 8px; } }

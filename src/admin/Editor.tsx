@@ -20,7 +20,7 @@ export function AdminEditor({ initial = emptyContent, record, role, focusDemo = 
     // Server-rendered fields can appear before their client handlers are hydrated.
     if (editor.current) editor.current.dataset.editorReady = "true";
   }, []);
-  const router = useRouter(); const [content, setContent] = useState(initial); const [current, setCurrent] = useState(record);
+  const router = useRouter(); const [content, setContent] = useState<AdminContent>({ ...emptyContent, ...initial }); const [current, setCurrent] = useState(record);
   const [tech, setTech] = useState(initial.technologies.join(", ")); const [tools, setTools] = useState(initial.tools.join(", "));
   const [busy, setBusy] = useState(false); const [message, setMessage] = useState(""); const [errors, setErrors] = useState<string[]>([]); const feedback = useRef<HTMLDivElement>(null);
   const [invalidFields, setInvalidFields] = useState<string[]>([]);
@@ -133,6 +133,9 @@ export function AdminEditor({ initial = emptyContent, record, role, focusDemo = 
         <div className={styles.columns}>{field("startDate", "Start date", "date")}{field("endDate", "End date", "date")}</div>
         <SkillPicker {...fieldErrors("technologies")} options={vocabulary} label="Technologies" value={tech.split(",").map(s => s.trim()).filter(Boolean)} onChange={v => setTech(v.join(", "))} /><label htmlFor="admin-tools">Tools / frameworks (comma separated)</label><input {...fieldErrors("tools")} id="admin-tools" value={tools} onChange={e => setTools(e.target.value)} />
         {field("institution", "Institution / program attribution (optional)")}{field("originalRepository", "Original GitHub repository", "url")}{field("adaptedRepository", "Adapted demo source / repository", "url")}
+      </fieldset>
+      <fieldset disabled={!editable || busy} className={styles.section}><legend>Why it matters</legend><p>Answer in plain language for industry visitors and partners. Each answer appears on the project page under its question; leave one blank to hide it.</p>
+        {field("storyProblem", "What is the problem?", "text", true)}{field("storyAudience", "Who has it?", "text", true)}{field("storyDemo", "What do you do in the demo?", "text", true)}{field("storyWhyXr", "Why is XR a good way to solve it?", "text", true)}{field("storyOutcome", "What could this lead to for a partner?", "text", true)}{field("storyNote", "Please note (optional caveat, e.g. concept demo with invented data)", "text", true)}
       </fieldset>
       <fieldset id="demo-configuration" disabled={!editable || busy} className={styles.section}><legend>{focusDemo ? "Configure this experience" : "Experience configuration"}</legend><p>Attach an already hosted independent copy. The GitHub repository above is source code only; the live experience URL is the running site. Browser embeds are isolated and some hosts or frameworks require external launch. Native/Unity applications need a compatible WebGL build or device-specific installation. <Link href="/help/projects">Student project guide</Link></p>
         <label htmlFor="admin-demoMode">Experience mode</label><select {...fieldErrors("demoMode")} id="admin-demoMode" value={content.demoMode} onChange={e => patch("demoMode", e.target.value as AdminContent["demoMode"])}><option value="static">Static — screenshots and narrative only</option><option value="embed">Embedded — play inside ImmXrsive</option><option value="external">External — open in a new tab</option><option value="video">Video walkthrough first</option><option value="native">XR / native experience</option></select>

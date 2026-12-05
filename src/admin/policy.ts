@@ -30,6 +30,9 @@ export const adminContentSchema = z.object({
   demoMode: z.enum(demoModes), liveUrl: url, videoUrl: url, videoDescription: text(2000),
   fallbackUrl: url, fallbackText: text(4000), deviceInfo: text(2000), instructions: text(4000),
   credits: z.array(creditSchema).max(30), institution: text(300), ...showcaseFields,
+  // Why the demo matters, as five questions for visitors and partners (plus an optional caveat). Older drafts have none.
+  storyProblem: text(1500).default(""), storyAudience: text(800).default(""), storyDemo: text(1500).default(""),
+  storyWhyXr: text(1500).default(""), storyOutcome: text(1500).default(""), storyNote: text(800).default(""),
 }).strict().superRefine((v, ctx) => {
   const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
   if (v.startDate && v.endDate && v.startDate > v.endDate) issue("endDate", "End date must follow start date.");
@@ -39,7 +42,7 @@ export const adminContentSchema = z.object({
   if (new Set(v.technologies).size !== v.technologies.length) issue("technologies", "Remove duplicate technologies.");
 });
 export type AdminContent = z.infer<typeof adminContentSchema>;
-export const emptyContent: AdminContent = { title: "", summary: "", description: "", domain: "XR", projectStatus: "in_progress", startDate: "", endDate: "", technologies: [], tools: [], thumbnail: "", thumbnailAlt: "", gallery: [], originalRepository: "", adaptedRepository: "", demoMode: "static", liveUrl: "", videoUrl: "", videoDescription: "", fallbackUrl: "", fallbackText: "", deviceInfo: "", instructions: "", credits: [], institution: "", featured: false, displayOrder: 0 };
+export const emptyContent: AdminContent = { title: "", summary: "", description: "", domain: "XR", projectStatus: "in_progress", startDate: "", endDate: "", technologies: [], tools: [], thumbnail: "", thumbnailAlt: "", gallery: [], originalRepository: "", adaptedRepository: "", demoMode: "static", liveUrl: "", videoUrl: "", videoDescription: "", fallbackUrl: "", fallbackText: "", deviceInfo: "", instructions: "", credits: [], institution: "", featured: false, displayOrder: 0, storyProblem: "", storyAudience: "", storyDemo: "", storyWhyXr: "", storyOutcome: "", storyNote: "" };
 export const adminCommandSchema = z.object({ action: z.enum(["save", "publish", "unpublish", "archive", "restore"]), version: z.number().int().positive(), content: adminContentSchema.optional(), note: text(2000).default("") }).strict().superRefine((c, ctx) => {
   if (c.content && !["save", "publish"].includes(c.action)) ctx.addIssue({ code: "custom", path: ["content"], message: "This lifecycle action operates on the saved revision. Save edits separately." });
 });
