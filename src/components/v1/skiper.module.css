@@ -19,6 +19,11 @@
 .carousel :global(.swiper-button-next), .carousel :global(.swiper-button-prev) { width: 44px; height: 44px; border-radius: 50%; background: #101519; }
 .carousel :global(.swiper-pagination-bullet) { width: 14px; height: 14px; background: var(--flare); }
 .slide { height: auto !important; border: 1px solid var(--line); background: #101519; }
+/* Side cards read as "next" without 3D depth: slightly smaller and dimmer, still fully clickable. */
+.slide .projectSlide { transition: transform .35s var(--ease-out, ease), opacity .35s ease; }
+.slide:not(:global(.swiper-slide-active)) .projectSlide { transform: scale(.94); opacity: .78; }
+.slide:not(:global(.swiper-slide-active)) .projectSlide:hover, .slide:not(:global(.swiper-slide-active)) .projectSlide:focus-visible { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .slide .projectSlide { transition: none; } }
 .projectSlide { display: flex; flex-direction: column; height: 100%; position: relative; color: var(--bone); text-decoration: none; }
 .projectSlide:focus-visible { outline: 3px solid var(--ion); outline-offset: -4px; }
 .projectGraphic { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: end; height: clamp(190px, 22vw, 290px); padding: 24px; isolation: isolate; color: var(--flare); background: radial-gradient(ellipse at 80% 20%, #24453d, transparent 70%), linear-gradient(140deg, #211913, #0a1018); }

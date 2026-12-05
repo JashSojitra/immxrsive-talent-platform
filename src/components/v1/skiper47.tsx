@@ -10,12 +10,10 @@ import styles from "./skiper.module.css";
 import React, { useState } from "react";
 import {
   Autoplay,
-  EffectCoverflow,
   Navigation,
   Pagination,
 } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
-import "swiper/css/effect-coverflow";
 import "swiper/css/pagination";
 import "swiper/css/navigation";
 import "swiper/css";
@@ -72,7 +70,8 @@ const Carousel_001 = ({
               }
             : false
         }
-        effect={reduced ? "slide" : "coverflow"}
+        // Flat slides: 3D coverflow depth pushed side cards behind the wrapper, so only the centre card took clicks.
+        effect="slide"
         speed={reduced ? 0 : 350}
         keyboard={{ enabled: true, onlyInViewport: true }}
         a11y={{ enabled: true }}
@@ -81,13 +80,6 @@ const Carousel_001 = ({
         loop={loop}
         slidesPerView={1.12}
         breakpoints={{ 700: { slidesPerView: 1.6 }, 1100: { slidesPerView: 2.25 } }}
-        coverflowEffect={{
-          rotate: 0,
-          slideShadows: false,
-          stretch: 0,
-          depth: 100,
-          modifier: 2.5,
-        }}
         pagination={
           showPagination
             ? {
@@ -97,7 +89,7 @@ const Carousel_001 = ({
         }
         navigation={showNavigation}
         className="Carousal_001"
-        modules={[EffectCoverflow, Autoplay, Pagination, Navigation, A11y, Keyboard]}
+        modules={[Autoplay, Pagination, Navigation, A11y, Keyboard]}
       >
         {images.map((image, index) => (
           <SwiperSlide key={index} className={styles.slide}>
