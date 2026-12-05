@@ -1,5 +1,6 @@
 import { launch } from "@/config/launch";
 import { AdminExperience } from "@/admin/Experience";
+import { ProjectStory } from "./ProjectStory";
 import Link from "next/link";
 
 import type { PublicProjectDetail } from "@/db/queries/project-detail";
@@ -35,8 +36,8 @@ export function ProjectDetailView({ project, preview = false }: { project: Publi
           <p className={styles.description} data-project-lead>{project.description}</p>
           <dl className={styles.heroMeta} data-project-meta>
             <div><dt>Collection</dt><dd>{project.managementMode === "ADMIN_MANAGED" ? "Staff-curated" : "Student-managed"}</dd></div>
-            <div><dt>Contributors</dt><dd>{project.contributors.length}</dd></div>
-            <div><dt>Technologies</dt><dd>{project.technologies.length}</dd></div>
+            {project.contributors.length ? <div><dt>Contributors</dt><dd>{project.contributors.length}</dd></div> : null}
+            {project.technologies.length ? <div><dt>Technologies</dt><dd>{project.technologies.length}</dd></div> : null}
             {project.projectStatus ? <div><dt>Status</dt><dd>{({ in_progress: "In progress", completed: "Completed", on_hold: "On hold" } as Record<string, string>)[project.projectStatus] ?? project.projectStatus}</dd></div> : null}
             {project.projectDate ? <div><dt>Project date</dt><dd>{project.projectDate}</dd></div> : null}
           </dl>
@@ -45,8 +46,14 @@ export function ProjectDetailView({ project, preview = false }: { project: Publi
 
       <div id="project-evidence">
         {project.adminPresentation ? <AdminExperience key={`${project.id}-${JSON.stringify(project.adminPresentation)}-${JSON.stringify(project.demo)}`} content={project.adminPresentation} screenshots={project.screenshots} trusted={project.demo?.trusted} availability={project.demo?.availability} replacementUrl={project.demo?.replacementUrl} /> : <><ProjectDemo key={`${project.id}-${JSON.stringify(project.assets)}-${JSON.stringify(project.demo)}`} title={project.title} assets={project.assets} demo={project.demo} /><ProjectGallery images={project.screenshots ?? []} /></>}
-        {project.adminPresentation && <section className={styles.technologySection}><h2>Project context</h2><p>{project.adminPresentation.institution}</p><p>Tools / frameworks: {project.adminPresentation.tools.join(", ") || "Not supplied"}</p><p>Project dates: {project.adminPresentation.startDate || "Not supplied"} — {project.adminPresentation.endDate || "Ongoing"}</p><p>Admin-managed presentation. Contributor credits are descriptive attribution and do not verify identities, confer ownership or create personal skills.</p></section>}
-        <section className={styles.technologySection} aria-labelledby="technologies-title" data-project-section>
+        {project.adminPresentation ? <ProjectStory story={{ problem: project.adminPresentation.storyProblem, audience: project.adminPresentation.storyAudience, demo: project.adminPresentation.storyDemo, whyXr: project.adminPresentation.storyWhyXr, outcome: project.adminPresentation.storyOutcome, note: project.adminPresentation.storyNote }} /> : null}
+        {/* Only what was supplied: empty context lines and sections stay hidden. */}
+        {project.adminPresentation && (project.adminPresentation.institution || project.adminPresentation.tools.length || project.adminPresentation.startDate) ? <section className={styles.technologySection}><h2>Project context</h2>
+          {project.adminPresentation.institution ? <p>{project.adminPresentation.institution}</p> : null}
+          {project.adminPresentation.tools.length ? <p>Tools / frameworks: {project.adminPresentation.tools.join(", ")}</p> : null}
+          {project.adminPresentation.startDate ? <p>Project dates: {project.adminPresentation.startDate} — {project.adminPresentation.endDate || "Ongoing"}</p> : null}
+        </section> : null}
+        {project.technologies.length ? <section className={styles.technologySection} aria-labelledby="technologies-title" data-project-section>
           <SectionHeading index="02" label="Technology system" id="technologies-title">
             Built with a<br /><em>project stack.</em>
           </SectionHeading>
@@ -63,9 +70,9 @@ export function ProjectDetailView({ project, preview = false }: { project: Publi
               ))}
             </ol>
           </div>
-        </section>
+        </section> : null}
 
-        <section className={styles.contributorSection} aria-labelledby="contributors-title" data-project-section>
+        {project.contributors.length ? <section className={styles.contributorSection} aria-labelledby="contributors-title" data-project-section>
           <SectionHeading index="03" label="Contributors" id="contributors-title">
             Roles make the<br /><em>work legible.</em>
           </SectionHeading>
@@ -98,15 +105,15 @@ export function ProjectDetailView({ project, preview = false }: { project: Publi
               </li>
             ))}
           </ol>
-        </section>
+        </section> : null}
 
-        <section className={styles.assetsSection} aria-labelledby="assets-title" data-project-section>
+        {project.assets.length ? <section className={styles.assetsSection} aria-labelledby="assets-title" data-project-section>
           <SectionHeading index="04" label="Project evidence" id="assets-title">
             Follow the<br /><em>supplied links.</em>
           </SectionHeading>
           <div className={styles.sectionBody} data-project-reveal>
             <p>External evidence is provided as supplied and is not fetched or validated during page rendering.</p>
-            {project.assets.length > 0 ? (
+            {(
               <ul className={styles.assetList} aria-label={`${project.title} public assets`}>
                 {project.assets.map((asset, index) => (
                   <li key={`${asset.type}-${asset.url}-${index}`}>
@@ -118,9 +125,9 @@ export function ProjectDetailView({ project, preview = false }: { project: Publi
                   </li>
                 ))}
               </ul>
-            ) : <p className={styles.emptyState}>No public project assets supplied.</p>}
+            )}
           </div>
-        </section>
+        </section> : null}
       </div>
 
       {!preview ? <section className={styles.inquirySection} aria-labelledby="inquiry-title" data-project-section>
