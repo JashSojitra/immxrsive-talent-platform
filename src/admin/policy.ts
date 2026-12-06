@@ -33,16 +33,19 @@ export const adminContentSchema = z.object({
   // Why the demo matters, as five questions for visitors and partners (plus an optional caveat). Older drafts have none.
   storyProblem: text(1500).default(""), storyAudience: text(800).default(""), storyDemo: text(1500).default(""),
   storyWhyXr: text(1500).default(""), storyOutcome: text(1500).default(""), storyNote: text(800).default(""),
+  // Showcase card: short looping footage of the running demo and, for phone-capable demos, a QR code.
+  previewVideoUrl: url.default(""), qrImageUrl: url.default(""), qrCaption: text(200).default(""),
 }).strict().superRefine((v, ctx) => {
   const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
   if (v.startDate && v.endDate && v.startDate > v.endDate) issue("endDate", "End date must follow start date.");
   if (v.thumbnail && !v.thumbnailAlt) issue("thumbnailAlt", "Describe the thumbnail.");
   if (v.videoUrl && !v.videoDescription) issue("videoDescription", "Provide an accessible video description or transcript.");
   if (v.gallery.some(g => !g.url)) issue("gallery", "Gallery images need a URL.");
+  if (v.previewVideoUrl && !/\.(mp4|webm)$/i.test(new URL(v.previewVideoUrl).pathname)) issue("previewVideoUrl", "Use a direct MP4 or WebM file for the showcase footage.");
   if (new Set(v.technologies).size !== v.technologies.length) issue("technologies", "Remove duplicate technologies.");
 });
 export type AdminContent = z.infer<typeof adminContentSchema>;
-export const emptyContent: AdminContent = { title: "", summary: "", description: "", domain: "XR", projectStatus: "in_progress", startDate: "", endDate: "", technologies: [], tools: [], thumbnail: "", thumbnailAlt: "", gallery: [], originalRepository: "", adaptedRepository: "", demoMode: "static", liveUrl: "", videoUrl: "", videoDescription: "", fallbackUrl: "", fallbackText: "", deviceInfo: "", instructions: "", credits: [], institution: "", featured: false, displayOrder: 0, storyProblem: "", storyAudience: "", storyDemo: "", storyWhyXr: "", storyOutcome: "", storyNote: "" };
+export const emptyContent: AdminContent = { title: "", summary: "", description: "", domain: "XR", projectStatus: "in_progress", startDate: "", endDate: "", technologies: [], tools: [], thumbnail: "", thumbnailAlt: "", gallery: [], originalRepository: "", adaptedRepository: "", demoMode: "static", liveUrl: "", videoUrl: "", videoDescription: "", fallbackUrl: "", fallbackText: "", deviceInfo: "", instructions: "", credits: [], institution: "", featured: false, displayOrder: 0, storyProblem: "", storyAudience: "", storyDemo: "", storyWhyXr: "", storyOutcome: "", storyNote: "", previewVideoUrl: "", qrImageUrl: "", qrCaption: "" };
 export const adminCommandSchema = z.object({ action: z.enum(["save", "publish", "unpublish", "archive", "restore"]), version: z.number().int().positive(), content: adminContentSchema.optional(), note: text(2000).default("") }).strict().superRefine((c, ctx) => {
   if (c.content && !["save", "publish"].includes(c.action)) ctx.addIssue({ code: "custom", path: ["content"], message: "This lifecycle action operates on the saved revision. Save edits separately." });
 });

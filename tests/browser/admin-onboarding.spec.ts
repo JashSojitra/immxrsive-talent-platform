@@ -100,6 +100,7 @@ test("staff import, configure, credit, preview and publish without student accou
     const reviewRow = page.getByRole("article", { name: title, exact: true });
     await pressControl(page, reviewRow.getByRole("link", { name: "Preview", exact: true }));
     await expect(page.getByText("Private preview — saved project")).toBeVisible(); await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await page.goto(`${page.url()}?autoplay=0`); await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     expect(await page.locator("iframe").count()).toBe(0);
     await page.route("https://demo.example.com/**", route => route.fulfill({ status: 200, contentType: "text/html", body: "<p>Synthetic experience loaded</p><button type=button>Fixture control</button>" }));
     const launch = page.getByRole("button", { name: "Launch embedded experience" });
@@ -130,7 +131,7 @@ test("staff import, configure, credit, preview and publish without student accou
     await expect(state).toHaveValue("replaced");
     await pressControl(page, page.getByRole("button", { name: "Save demo availability" }));
     await expect(page.getByText("Demo availability saved.", { exact: true })).toBeVisible();
-    await page.goto(`/projects/${id}`);
+    await page.goto(`/projects/${id}?autoplay=0`);
     await expect(page.getByText("This build has been replaced.", { exact: false })).toBeVisible();
     await expect(launch).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Launch externally/ })).toHaveCount(0);
@@ -175,9 +176,9 @@ test("staff import, configure, credit, preview and publish without student accou
     try {
       await curate(studentProject, true, "10");
       await page.goto("/showcase");
-      await expect(page.locator(".swiper-slide a")).toHaveCount(2);
-      await expect(page.locator(".swiper-slide a").nth(0)).toHaveAttribute("href", "/projects/P02");
-      await expect(page.locator(".swiper-slide a").nth(1)).toHaveAttribute("href", `/projects/${id}`);
+      await expect(page.getByRole("list", { name: "Showcase projects" }).locator(":scope > li h2 a")).toHaveCount(2);
+      await expect(page.getByRole("list", { name: "Showcase projects" }).locator(":scope > li h2 a").nth(0)).toHaveAttribute("href", "/projects/P02");
+      await expect(page.getByRole("list", { name: "Showcase projects" }).locator(":scope > li h2 a").nth(1)).toHaveAttribute("href", `/projects/${id}`);
       await page.goto("/");
       const curatedLinks = page.getByRole("region", { name: "From possibility to proof." }).locator("ol > li > a");
       await expect(curatedLinks).toHaveCount(2);
@@ -186,7 +187,7 @@ test("staff import, configure, credit, preview and publish without student accou
       await page.goto("/admin/projects");
       await curate(studentProject, true, "30");
       await page.goto("/showcase");
-      await expect(page.locator(".swiper-slide a").first()).toHaveAttribute("href", `/projects/${id}`);
+      await expect(page.getByRole("list", { name: "Showcase projects" }).locator(":scope > li h2 a").first()).toHaveAttribute("href", `/projects/${id}`);
     } finally {
       await db.update(s.projects).set({ showcaseFeatured: false, showcaseDisplayOrder: 0 }).where(eq(s.projects.id, "P02"));
     }

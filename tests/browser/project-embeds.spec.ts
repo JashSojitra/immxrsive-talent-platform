@@ -83,6 +83,7 @@ test("a verified student adds a repository and live demo, tests the embed, publi
     await expect(page.getByLabel("Live demo URL (optional)")).toHaveValue(canon);
     await expect(page.getByLabel("How visitors see your demo")).toHaveValue("embed");
     await page.getByRole("link", { name: "Preview saved project" }).click();
+    await expect(page).toHaveURL(/\/preview$/); await page.goto(`${page.url()}?autoplay=0`);
     await page.getByRole("button", { name: "Play Demo / Launch Experience" }).click();
     await expect(page.getByTitle("Canon DNA (embed QA) playable demo")).toHaveAttribute("sandbox", "allow-scripts");
     await page.goto(`/student/projects/${projectId}/edit`);
@@ -95,7 +96,7 @@ test("a verified student adds a repository and live demo, tests the embed, publi
     const publicPage = await visitor.request.get(`/projects/${projectId}`);
     expect(publicPage.headers()["permissions-policy"]).toContain("xr-spatial-tracking=*");
     expect(publicPage.headers()["permissions-policy"]).toContain("camera=()");
-    await visitor.goto(`/projects/${projectId}`);
+    await visitor.goto(`/projects/${projectId}?autoplay=0`);
     await expect(visitor.getByRole("link", { name: /Open Externally/ })).toHaveAttribute("href", canon);
     await visitor.getByRole("button", { name: "Play Demo / Launch Experience" }).click();
     const frame = visitor.getByTitle("Canon DNA (embed QA) playable demo");
@@ -123,7 +124,7 @@ test("a verified student adds a repository and live demo, tests the embed, publi
     await expect(admin.getByRole("article", { name: "Canon DNA (embed QA)" })).toContainText("Full player");
     await shot(admin.getByRole("article", { name: "Canon DNA (embed QA)" }), "05-admin-demo-player-access");
 
-    await visitor.goto(`/projects/${projectId}`);
+    await visitor.goto(`/projects/${projectId}?autoplay=0`);
     await visitor.getByRole("button", { name: "Play Demo / Launch Experience" }).click();
     const trusted = visitor.getByTitle("Canon DNA (embed QA) playable demo");
     expect((await trusted.getAttribute("sandbox"))?.split(" ").sort()).toEqual(["allow-downloads", "allow-forms", "allow-popups", "allow-popups-to-escape-sandbox", "allow-same-origin", "allow-scripts"]);
@@ -140,7 +141,7 @@ test("a verified student adds a repository and live demo, tests the embed, publi
     await visitor.getByRole("button", { name: "Save project" }).click();
     await expect(visitor.getByRole("status", { name: "Project feedback" })).toHaveText("Project saved.");
     await expect(visitor.getByText("Staff have turned on the full player for this link.")).toHaveCount(0);
-    await visitor.goto(`/projects/${projectId}`);
+    await visitor.goto(`/projects/${projectId}?autoplay=0`);
     await visitor.getByRole("button", { name: "Play Demo / Launch Experience" }).click();
     await expect(visitor.getByTitle("Canon DNA (embed QA) playable demo")).toHaveAttribute("sandbox", "allow-scripts");
     await admin.reload();
@@ -153,7 +154,7 @@ test("a verified student adds a repository and live demo, tests the embed, publi
 
     // Phones get external launch first.
     phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-    const mobile = await phone.newPage(); await mobile.goto(`/projects/${projectId}`);
+    const mobile = await phone.newPage(); await mobile.goto(`/projects/${projectId}?autoplay=0`);
     // Server render assumes a large screen; the phone order applies once the page hydrates.
     const actions = mobile.locator("#project-demo-title ~ div").first().locator("a, button");
     await expect.poll(async () => (await actions.allInnerTexts()).slice(0, 2).join(" | ")).toMatch(/^Open Externally.* | Play Demo/);

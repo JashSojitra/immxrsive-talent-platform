@@ -25,28 +25,31 @@ export function ProjectDetailView({ project, preview = false }: { project: Publi
         </nav>
       </header>
 
-      <section className={styles.hero} aria-labelledby="project-title">
-        <div className={styles.heroIndex} data-project-index>
-          <span>Project collection</span>
-          <strong>{project.managementMode === "ADMIN_MANAGED" ? "Staff-curated" : "Student project"}</strong>
-        </div>
-        <div className={styles.heroBody}>
-          <p className={`ui-eyebrow ${styles.domain}`} data-project-lead>{project.domain}</p>
-          <h1 id="project-title" data-project-title className="ui-display">{project.title}</h1>
-          <p className={styles.description} data-project-lead>{project.description}</p>
-          <dl className={styles.heroMeta} data-project-meta>
-            <div><dt>Collection</dt><dd>{project.managementMode === "ADMIN_MANAGED" ? "Staff-curated" : "Student-managed"}</dd></div>
-            {project.contributors.length ? <div><dt>Contributors</dt><dd>{project.contributors.length}</dd></div> : null}
-            {project.technologies.length ? <div><dt>Technologies</dt><dd>{project.technologies.length}</dd></div> : null}
-            {project.projectStatus ? <div><dt>Status</dt><dd>{({ in_progress: "In progress", completed: "Completed", on_hold: "On hold" } as Record<string, string>)[project.projectStatus] ?? project.projectStatus}</dd></div> : null}
-            {project.projectDate ? <div><dt>Project date</dt><dd>{project.projectDate}</dd></div> : null}
-          </dl>
-        </div>
+      {/* Demo first: the title, then the demo playing, then the story and details below it. */}
+      <section className={styles.titleBar} aria-labelledby="project-title">
+        <p className={`ui-eyebrow ${styles.domain}`} data-project-lead>{project.domain}</p>
+        <h1 id="project-title" data-project-title className="ui-display">{project.title}</h1>
+        <p className={styles.description} data-project-lead>{project.description}</p>
       </section>
 
       <div id="project-evidence">
         {project.adminPresentation ? <AdminExperience key={`${project.id}-${JSON.stringify(project.adminPresentation)}-${JSON.stringify(project.demo)}`} content={project.adminPresentation} screenshots={project.screenshots} trusted={project.demo?.trusted} availability={project.demo?.availability} replacementUrl={project.demo?.replacementUrl} /> : <><ProjectDemo key={`${project.id}-${JSON.stringify(project.assets)}-${JSON.stringify(project.demo)}`} title={project.title} assets={project.assets} demo={project.demo} /><ProjectGallery images={project.screenshots ?? []} /></>}
         {project.adminPresentation ? <ProjectStory story={{ problem: project.adminPresentation.storyProblem, audience: project.adminPresentation.storyAudience, demo: project.adminPresentation.storyDemo, whyXr: project.adminPresentation.storyWhyXr, outcome: project.adminPresentation.storyOutcome, note: project.adminPresentation.storyNote }} /> : null}
+        <section className={styles.hero} aria-label="Project details">
+          <div className={styles.heroIndex} data-project-index>
+            <span>Project collection</span>
+            <strong>{project.managementMode === "ADMIN_MANAGED" ? "Staff-curated" : "Student project"}</strong>
+          </div>
+          <div className={styles.heroBody}>
+            <dl className={styles.heroMeta} data-project-meta>
+              <div><dt>Collection</dt><dd>{project.managementMode === "ADMIN_MANAGED" ? "Staff-curated" : "Student-managed"}</dd></div>
+              {project.contributors.length ? <div><dt>Contributors</dt><dd>{project.contributors.length}</dd></div> : null}
+              {project.technologies.length ? <div><dt>Technologies</dt><dd>{project.technologies.length}</dd></div> : null}
+              {project.projectStatus ? <div><dt>Status</dt><dd>{({ in_progress: "In progress", completed: "Completed", on_hold: "On hold" } as Record<string, string>)[project.projectStatus] ?? project.projectStatus}</dd></div> : null}
+              {project.projectDate ? <div><dt>Project date</dt><dd>{project.projectDate}</dd></div> : null}
+            </dl>
+          </div>
+        </section>
         {/* Only what was supplied: empty context lines and sections stay hidden. */}
         {project.adminPresentation && (project.adminPresentation.institution || project.adminPresentation.tools.length || project.adminPresentation.startDate) ? <section className={styles.technologySection}><h2>Project context</h2>
           {project.adminPresentation.institution ? <p>{project.adminPresentation.institution}</p> : null}

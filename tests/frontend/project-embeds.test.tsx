@@ -20,23 +20,23 @@ afterEach(() => { window.matchMedia = originalMatchMedia; });
 
 describe("demo player tiers and modes", () => {
   test("a staff-trusted demo gets the trusted sandbox; untrusted stays scripts-only", () => {
-    const { unmount } = render(<ProjectDemo title="SYNC" assets={playable} demo={{ displayMode: "embed", trusted: true }} />);
+    const { unmount } = render(<ProjectDemo autoStart={false} title="SYNC" assets={playable} demo={{ displayMode: "embed", trusted: true }} />);
     fireEvent.click(screen.getByRole("button", { name: /Play Demo/ }));
     const frame = screen.getByTitle("SYNC playable demo");
     expect(frame.getAttribute("sandbox")?.split(" ").sort()).toEqual(["allow-downloads", "allow-forms", "allow-popups", "allow-popups-to-escape-sandbox", "allow-same-origin", "allow-scripts"]);
     expect(frame.getAttribute("allow")).toMatch(/^fullscreen; xr-spatial-tracking; camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'$/);
     unmount();
-    render(<ProjectDemo title="SYNC" assets={playable} demo={{ displayMode: "embed", trusted: false }} />);
+    render(<ProjectDemo autoStart={false} title="SYNC" assets={playable} demo={{ displayMode: "embed", trusted: false }} />);
     fireEvent.click(screen.getByRole("button", { name: /Play Demo/ }));
     expect(screen.getByTitle("SYNC playable demo")).toHaveAttribute("sandbox", "allow-scripts");
   });
   test("the reviewed course fixture on this origin is never given its own origin, even if marked trusted", () => {
-    render(<ProjectDemo title="Fixture" assets={[{ type: "playable", label: "Fixture", url: "/fixtures/r3/working_demo.html" }]} demo={{ displayMode: "embed", trusted: true }} />);
+    render(<ProjectDemo autoStart={false} title="Fixture" assets={[{ type: "playable", label: "Fixture", url: "/fixtures/r3/working_demo.html" }]} demo={{ displayMode: "embed", trusted: true }} />);
     fireEvent.click(screen.getByRole("button", { name: /Play Demo/ }));
     expect(screen.getByTitle("Fixture playable demo")).toHaveAttribute("sandbox", "allow-scripts");
   });
   test("fullscreen is requested on the frame element by the page, with a plain fallback message", async () => {
-    render(<ProjectDemo title="SYNC" assets={playable} />);
+    render(<ProjectDemo autoStart={false} title="SYNC" assets={playable} />);
     fireEvent.click(screen.getByRole("button", { name: /Play Demo/ }));
     const frame = screen.getByTitle("SYNC playable demo") as HTMLIFrameElement & { requestFullscreen: () => Promise<void> };
     frame.requestFullscreen = vi.fn().mockResolvedValue(undefined);
@@ -48,23 +48,23 @@ describe("demo player tiers and modes", () => {
     expect(screen.getByRole("link", { name: /Open Externally/ })).toBeVisible();
   });
   test("external mode never loads a frame and keeps a working external button", () => {
-    const { container } = render(<ProjectDemo title="SYNC" assets={playable} demo={{ displayMode: "external", trusted: false }} />);
+    const { container } = render(<ProjectDemo autoStart={false} title="SYNC" assets={playable} demo={{ displayMode: "external", trusted: false }} />);
     expect(screen.queryByRole("button", { name: /Play Demo/ })).not.toBeInTheDocument(); expect(container.querySelector("iframe")).toBeNull();
     expect(screen.getByRole("link", { name: /Open Externally/ })).toHaveAttribute("href", demo);
     expect(screen.getByRole("status")).toHaveTextContent("external launch");
   });
   test("video mode opens the walkthrough first; static mode shows no player", () => {
-    const { container, unmount } = render(<ProjectDemo title="SYNC" assets={playable} demo={{ displayMode: "video", trusted: false }} />);
+    const { container, unmount } = render(<ProjectDemo autoStart={false} title="SYNC" assets={playable} demo={{ displayMode: "video", trusted: false }} />);
     expect(container.querySelector("video")).toHaveAttribute("preload", "none");
     expect(screen.queryByRole("button", { name: /Play Demo/ })).not.toBeInTheDocument();
     unmount();
-    const fixed = render(<ProjectDemo title="SYNC" assets={playable} demo={{ displayMode: "static", trusted: false }} />);
+    const fixed = render(<ProjectDemo autoStart={false} title="SYNC" assets={playable} demo={{ displayMode: "static", trusted: false }} />);
     expect(fixed.container.querySelector("iframe")).toBeNull(); expect(screen.queryByRole("button", { name: /Play Demo/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Open Externally/ })).toBeVisible();
   });
   test("small screens offer external launch first", () => {
     mobile(true);
-    render(<ProjectDemo title="SYNC" assets={playable} />);
+    render(<ProjectDemo autoStart={false} title="SYNC" assets={playable} />);
     const actions = screen.getAllByRole("link").concat(screen.getAllByRole("button"));
     const external = screen.getByRole("link", { name: /Open Externally/ }); const play = screen.getByRole("button", { name: /Play Demo/ });
     expect(actions.length).toBeGreaterThan(1);
@@ -72,7 +72,7 @@ describe("demo player tiers and modes", () => {
     expect(screen.getByRole("status")).toHaveTextContent("On a phone, Open Externally usually works best");
   });
   test("admin experiences use the same tiers", () => {
-    render(<AdminExperience content={{ ...emptyContent, title: "Admin demo", demoMode: "embed", liveUrl: demo }} trusted />);
+    render(<AdminExperience autoStart={false} content={{ ...emptyContent, title: "Admin demo", demoMode: "embed", liveUrl: demo }} trusted />);
     fireEvent.click(screen.getByRole("button", { name: "Launch embedded experience" }));
     expect(document.querySelector("iframe")?.getAttribute("sandbox")).toContain("allow-same-origin");
   });

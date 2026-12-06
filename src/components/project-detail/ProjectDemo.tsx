@@ -13,7 +13,7 @@ import { youtubeEmbedUrl } from "@/projects/youtube";
 import styles from "./project-demo.module.css";
 
 const WAIT_MS = 10_000;
-export function ProjectDemo({ title, assets, demo }: { title: string; assets: PublicProjectAsset[]; demo?: DemoPresentation }) {
+export function ProjectDemo({ title, assets, demo, autoStart = true }: { title: string; assets: PublicProjectAsset[]; demo?: DemoPresentation; autoStart?: boolean }) {
   const safe = assets.flatMap(a => { const url = safeEvidenceUrl(a.url); return url ? [{ ...a, url }] : []; });
   const unavailable = demo?.availability && demo.availability !== "available" ? demo.availability : null;
   const playable = unavailable ? undefined : safe.find(a => a.type === "playable");
@@ -27,6 +27,7 @@ export function ProjectDemo({ title, assets, demo }: { title: string; assets: Pu
   const [showVideos, setShowVideos] = useState(mode === "video" || Boolean(unavailable));
   const [notice, setNotice] = useState("");
   const [tier, setTier] = useState<"standard" | "trusted">("standard");
+  const [quiet, setQuiet] = useState(false);
   const small = useSmallScreen();
   const player = useRef<HTMLIFrameElement>(null); const launch = useRef<HTMLButtonElement>(null); const fallback = useRef<HTMLDivElement>(null);
   const active = ["loading", "loaded", "waiting"].includes(state);
@@ -36,18 +37,25 @@ export function ProjectDemo({ title, assets, demo }: { title: string; assets: Pu
     const timer = window.setTimeout(() => setState(current => current === "loading" ? "waiting" : current), WAIT_MS);
     return () => window.clearTimeout(timer);
   }, [active, session]);
-  function start() {
+  function start(automatic = false) {
     if (!playable) return;
     if (!mayEmbedDemo(playable.url, window.location.origin)) { setState("external"); return; }
     // The tier is resolved in the browser too, so this origin can never be framed with its own origin.
     setTier(demoTier(playable.url, Boolean(demo?.trusted), window.location.origin));
-    setNotice(""); setSession(n => n + 1); setState("loading");
+    setQuiet(automatic); setNotice(""); setSession(n => n + 1); setState("loading");
   }
   function stop() { setState("stopped"); setNotice(""); requestAnimationFrame(() => launch.current?.focus()); }
+  // The demo starts by itself when the page opens (not on data saver); Stop / Close still unloads it.
+  useEffect(() => {
+    // ?autoplay=0 opens the page without starting the demo (also used by tests of the manual launch flow).
+    const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+    if (autoStart && embeddable && !unavailable && !saveData && new URLSearchParams(window.location.search).get("autoplay") !== "0") { const raf = requestAnimationFrame(() => start(true)); return () => cancelAnimationFrame(raf); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, []);
   async function fullscreen() { if (!(await requestFrameFullscreen(player.current))) setNotice("Full screen is not available on this device. Use Open Externally for the largest view."); }
   const failed = (url: string) => setFailedMedia(previous => previous.includes(url) ? previous : [...previous,url]);
   if (!unavailable && !playable && !videos.length && !sources.length && !fallbacks.length) return null;
-  const play = embeddable ? <button className={small ? undefined : styles.primary} onClick={start} ref={launch} disabled={active}>Play Demo / Launch Experience</button> : null;
+  const play = embeddable ? <button className={small ? undefined : styles.primary} onClick={() => start()} ref={launch} disabled={active}>Play Demo / Launch Experience</button> : null;
   const external = playable ? <a className={small || !embeddable ? styles.primaryLink : undefined} href={playable.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open Externally <span className={styles.srOnly}>(new tab)</span></a> : null;
   return <section className={styles.section} aria-labelledby="project-demo-title">
     <p className={`ui-eyebrow ${styles.eyebrow}`}>01 / Experience the work</p><h2 id="project-demo-title">A window into<br /><em>the experience.</em></h2>
@@ -64,10 +72,10 @@ export function ProjectDemo({ title, assets, demo }: { title: string; assets: Pu
     {!unavailable && (embeddable || state === "external") ? <div className={styles.playerShell}>
       <p role="status" aria-live="polite" className={styles.state}>{notice || (state === "idle" ? `Ready when you are. No interactive demo has been loaded.${small ? " On a phone, Open Externally usually works best." : ""}` : state === "loading" ? "Loading the demo…" : state === "loaded" ? "Demo is live" : state === "waiting" ? "The demo may be slow, blocked or unsupported. Its availability cannot be confirmed here. Retry, open externally, or use fallback evidence." : state === "external" ? "This experience is available through external launch. Use Open Externally or alternate evidence." : "Demo stopped. Project details and fallback evidence are still available.")}</p>
       {active && playable ? <>
-        <div className={styles.actions}><button onClick={stop}>Stop / Close demo</button><button onClick={() => void fullscreen()}>Fullscreen</button><button onClick={start}>Retry demo</button></div>
-        <EmbeddedDemo key={session} frame={player} title={`${title} playable demo`} url={playable.url} tier={tier}
+        <div className={styles.actions}><button onClick={stop}>Stop / Close demo</button><button onClick={() => void fullscreen()}>Fullscreen</button><button onClick={() => start()}>Retry demo</button></div>
+        <EmbeddedDemo key={session} quiet={quiet} frame={player} title={`${title} playable demo`} url={playable.url} tier={tier}
           onLoad={() => setState("loaded")} onError={() => setState("waiting")} />
-      </> : embeddable && state !== "idle" ? <div className={styles.actions}><button onClick={start}>Retry demo</button></div> : null}
+      </> : embeddable && state !== "idle" ? <div className={styles.actions}><button onClick={() => start()}>Retry demo</button></div> : null}
       <small>Some sites refuse to be shown inside other pages or need features this player does not provide. If the demo is blank or does not respond, use Open Externally. No camera, microphone, location or account access is granted here.</small>
     </div> : null}
     {showVideos ? <div className={styles.mediaGroup}>{videos.map((a,i) => <article className={styles.evidence} key={`${a.url}-${i}`}><h3>{a.label}</h3><p>{a.altText || "Project video evidence. Use the external link if this host does not provide a direct video file."}</p>{youtubeEmbedUrl(a.url) ? <YouTubeEmbed src={youtubeEmbedUrl(a.url)!} title={a.altText || a.label} /> : !failedMedia.includes(a.url) ? <video controls preload="none" playsInline aria-label={a.altText || a.label} onError={() => failed(a.url)} src={a.url} /> : <p role="status">This video could not be played here. The project remains available.</p>}<a href={a.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open video evidence {i + 1} (new tab)</a></article>)}</div> : null}
