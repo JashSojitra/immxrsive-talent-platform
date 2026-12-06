@@ -1,6 +1,6 @@
 import { recordApiFailure } from "@/lib/diagnostics";
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { requireAuthenticatedRequestUser } from "@/auth/server";
 import type { Database } from "@/db/client";
@@ -39,7 +39,7 @@ export function createEmbedHandlers(deps: Deps) {
       // Only someone who can edit the project learns whether it has the full player.
       let trusted = false;
       if (body.projectId) {
-        const [p] = await db.select({ origin: projects.origin, maintainer: projects.maintainerUserId }).from(projects).where(eq(projects.id, body.projectId)).limit(1);
+        const [p] = await db.select({ origin: projects.origin, maintainer: projects.maintainerUserId }).from(projects).where(and(eq(projects.id, body.projectId), isNull(projects.deletedAt))).limit(1);
         if (p && (staff || p.origin === "student" && p.maintainer === actor)) trusted = await isDemoTrusted(db, body.projectId, body.url);
       }
       const appOrigin = origin(request);

@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { adminEvents, mediaAssets, projectMemberships, projectScreenshots, projects, studentAffiliations, studentProfiles } from "@/db/schema";
 import { fail, lockStaff } from "@/admin/service";
@@ -8,7 +8,7 @@ import { screenshotUpdateSchema, type ScreenshotState } from "./screenshots-poli
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export async function authorizeScreenshots(tx: Tx, projectId: string, actor: string, write = true) {
-  const [project] = await tx.select().from(projects).where(eq(projects.id, projectId)).for(write ? "update" : "share");
+  const [project] = await tx.select().from(projects).where(and(eq(projects.id, projectId), isNull(projects.deletedAt))).for(write ? "update" : "share");
   if (!project) fail("NOT_FOUND", 404);
   if (project.managementMode === "ADMIN_MANAGED") await lockStaff(tx, actor, write);
   else {

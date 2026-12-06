@@ -1,0 +1,4 @@
+ALTER TABLE "projects" ADD COLUMN "deleted_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "projects" ADD COLUMN "deleted_by" text;--> statement-breakpoint
+ALTER TABLE "projects" ADD CONSTRAINT "projects_deleted_by_auth_users_id_fk" FOREIGN KEY ("deleted_by") REFERENCES "public"."auth_users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "projects" ADD CONSTRAINT "projects_deletion_check" CHECK (("projects"."deleted_at" IS NULL AND "projects"."deleted_by" IS NULL) OR ("projects"."deleted_at" IS NOT NULL AND "projects"."deleted_by" IS NOT NULL AND "projects"."origin" = 'student'));

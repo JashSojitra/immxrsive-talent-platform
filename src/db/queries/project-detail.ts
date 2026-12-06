@@ -3,7 +3,7 @@ import { queryAdminPublicProject } from "@/admin/public";
 import { queryProjectScreenshots } from "@/projects/screenshot-queries";
 import { withoutPublicContacts } from "@/lib/public-contact";
 import { queryDemoPresentation, type DemoPresentation } from "@/projects/demo-presentation";
-import { and, asc, eq, or } from "drizzle-orm";
+import { and, asc, eq, or, isNull } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import { queryAccountContributors, queryStructuredProjectAssets, publicAssets } from "@/projects/public-evidence";
@@ -88,7 +88,7 @@ export async function queryProjectPresentation(db: Database, projectId: string, 
       projectStatus: projects.projectStatus,
     })
     .from(projects)
-    .where(and(eq(projects.id, projectId), requirePublished ? eq(projects.publicationStatus, "published") : undefined))
+    .where(and(eq(projects.id, projectId), isNull(projects.deletedAt), requirePublished ? eq(projects.publicationStatus, "published") : undefined))
     .limit(1);
 
   if (!project) return null;

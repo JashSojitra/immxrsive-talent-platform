@@ -1,7 +1,7 @@
 import type { BackgroundEntry } from "@/profile/background";
 import { publicAvailabilityState } from "@/profile/availability";
 import { withoutPublicContacts, publicContactSafeUrl } from "@/lib/public-contact";
-import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql, isNull } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import {
@@ -127,7 +127,7 @@ export async function queryPublicStudentProfile(
       })
       .from(projectContributors)
       .innerJoin(projects, eq(projects.id, projectContributors.projectId))
-      .where(and(eq(projectContributors.studentId, studentId), eq(projects.publicationStatus, "published")))
+      .where(and(eq(projectContributors.studentId, studentId), isNull(projects.deletedAt), eq(projects.publicationStatus, "published")))
       .orderBy(asc(sql`lower(${projects.title})`), asc(projects.id)),
   ]);
 

@@ -183,6 +183,13 @@
       "when": 1796074917192,
       "tag": "20261130214157_merge_duplicates",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796090784529,
+      "tag": "20261201020624_project_soft_delete",
+      "breakpoints": true
     }
   ]
 }

@@ -1,13 +1,13 @@
 import { safeEvidenceUrl } from "./evidence-url";
 import { withoutPublicContacts } from "@/lib/public-contact";
-import { and, asc, count, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, ne, or, sql, isNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { adminProjectDetails, projects, projectTechnologies } from "@/db/schema";
 import { DIRECTORY_PAGE_SIZE, directoryPageCount } from "@/lib/directory-pagination";
 import { escapeLikeLiteral } from "@/validation/talent-query";
 import { queryProjectScreenshots } from "./screenshot-queries";
 
-const publicProjectVisibility = and(eq(projects.publicationStatus, "published"),
+const publicProjectVisibility = and(isNull(projects.deletedAt), eq(projects.publicationStatus, "published"),
   or(ne(projects.managementMode, "ADMIN_MANAGED"), eq(adminProjectDetails.lifecycle, "published")));
 
 function directoryThumbnails(screenshots: Awaited<ReturnType<typeof queryProjectScreenshots>>, projectId: string) {

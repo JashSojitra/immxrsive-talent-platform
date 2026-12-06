@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { requireAuthenticatedRequestUser } from "@/auth/server";
 import { canManage } from "@/admin/policy";
@@ -30,7 +30,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ pr
     const origin = process.env.BETTER_AUTH_URL ? new URL(process.env.BETTER_AUTH_URL).origin : undefined;
     const command = commandSchema.parse(await readBody(request, origin));
     const result = await getRuntimeDatabase().transaction(async tx => {
-      const [project] = await tx.select().from(projects).where(eq(projects.id, projectId)).for("update");
+      const [project] = await tx.select().from(projects).where(and(eq(projects.id, projectId), isNull(projects.deletedAt))).for("update");
       const [staff] = await tx.select({ role: studioRoles.role }).from(studioRoles)
         .where(eq(studioRoles.userId, actor.id)).for("share");
       if (!(staff && canManage(staff.role as Parameters<typeof canManage>[0]))) {

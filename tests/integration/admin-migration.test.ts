@@ -62,7 +62,7 @@ test.each([12, 13, 20])("upgrade from journal prefix %i preserves populated hist
           snapshots.skills = existing.rows; continue;
         }
         const added = ["management_mode", "avatar_media_id", "showcase_featured", "showcase_display_order", "featured_person_id",
-          "publication_managed_locally", "availability_state", "availability_last_confirmed", "retired_at", "retired_with_public_credit"];
+          "publication_managed_locally", "availability_state", "availability_last_confirmed", "retired_at", "retired_with_public_credit", "deleted_at", "deleted_by"];
         if (tablename === "student_profile_education" || tablename === "student_profile_experience") added.push("title", "organisation", "location", "start_month", "end_month");
         const [row] = await db.execute(sql`SELECT coalesce(jsonb_agg(to_jsonb(t) - ARRAY[${sql.join(added.map(v => sql`${v}`), sql`, `)}]::text[] ORDER BY (to_jsonb(t) - ARRAY[${sql.join(added.map(v => sql`${v}`), sql`, `)}]::text[])::text),'[]'::jsonb) AS rows FROM public.${sql.identifier(String(tablename))} t`);
         snapshots[String(tablename)] = row.rows;

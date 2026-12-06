@@ -8,6 +8,7 @@ import {
   eq,
   inArray,
   isNotNull,
+  isNull,
   or,
   type SQL,
   sql,
@@ -244,7 +245,7 @@ async function queryLegacyTalentDirectory(db: Database, ids: string[], now: Date
       })
       .from(projectContributors)
       .innerJoin(projects, eq(projects.id, projectContributors.projectId))
-      .where(and(inArray(projectContributors.studentId, studentIds), eq(projects.publicationStatus, "published")))
+      .where(and(inArray(projectContributors.studentId, studentIds), isNull(projects.deletedAt), eq(projects.publicationStatus, "published")))
       .groupBy(projectContributors.studentId),
   ]);
 

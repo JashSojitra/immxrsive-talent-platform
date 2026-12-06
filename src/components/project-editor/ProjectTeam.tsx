@@ -123,7 +123,7 @@ export function ProjectTeam({ initialData }: { initialData: ProjectTeamData }) {
           <label htmlFor="proposed-role">Proposed standardized role</label><select id="proposed-role" value={roleId} onChange={e => setRoleId(e.target.value)}>{data.roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
           <div className={styles.actions}><button disabled={busy || dirty || !profileId}>Send invitation</button></div></form> : null}
       </section>
-      <section className={styles.section}><p className={`ui-eyebrow ${styles.eyebrow}`}>Relationships that last</p><h2>Project team.</h2><p>Removing a contributor is reversible. Their statement, role, original acceptance and preferences are retained; you cannot rewrite their words.</p>
+      <section id="project-team" className={styles.section}><p className={`ui-eyebrow ${styles.eyebrow}`}>Relationships that last</p><h2>Project team.</h2><p>Removing a contributor is reversible. Their statement, role, original acceptance and preferences are retained; you cannot rewrite their words.</p>
         <label htmlFor="removal-reason">Removal reason (optional, visible to that contributor)</label><input id="removal-reason" maxLength={500} value={reason} onChange={e => setReason(e.target.value)} />
         {data.members.map(m => <article key={m.id} className={styles.card}><h3>{m.name}</h3><p>{m.state} · {data.roles.find(r => r.id === (m.contribution?.roleId ?? m.proposedRoleId))?.name}</p><code>{m.profileId}</code>
           {m.contribution?.statement ? <p className={styles.statement}>{m.contribution.statement}</p> : null}

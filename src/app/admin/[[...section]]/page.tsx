@@ -9,7 +9,7 @@ import { searchLifecycleProfiles } from "@/profile/lifecycle";
 import { ClaimForm } from "@/claims/Forms";
 import { listStaffClaims } from "@/claims/service";
 import { LegacyImportPanel } from "@/admin/LegacyImportPanel";
-import { eq } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import { projects } from "@/db/schema";
 import { DemoAvailabilityEditor } from "@/components/project-editor/DemoAvailabilityEditor";
 import { queryDemoAvailability, queryDemoPresentation } from "@/projects/demo-presentation";
@@ -119,7 +119,7 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
     </>);
   }
   if (section[0] === "demo-availability" && section.length === 2 && canManage(identity.role)) {
-    const [project] = await db.select({ id: projects.id, title: projects.title }).from(projects).where(eq(projects.id, section[1]));
+    const [project] = await db.select({ id: projects.id, title: projects.title }).from(projects).where(and(eq(projects.id, section[1]), isNull(projects.deletedAt)));
     if (!project) notFound();
     return shell(project.title, <DemoAvailabilityEditor projectId={project.id} initial={await queryDemoAvailability(db, project.id)} />);
   }
@@ -182,7 +182,7 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
     </>);
   }
   if (section[0] === "projects") {
-    if (section.length === 1) { const data = await adminList(db, user.id, true); const { status: filter, sort } = await searchParams; return shell("Project library", <><p>Choose featured projects and their display order. Students continue to manage their own project content.</p>{canManage(identity.role) && <Link href="/admin/projects/new">Create / import project</Link>}<AdminProjectList rows={data.projects} canCurate={canManage(data.role)} initialSort={sort === "showcase" ? "showcase" : "updated"} initialStatus={["draft", "published", "unpublished", "archived"].includes(filter ?? "") ? filter : "all"} /></>); }
+    if (section.length === 1) { const data = await adminList(db, user.id, true, true); const { status: filter, sort } = await searchParams; return shell("Project library", <><p>Choose featured projects and their display order. Students continue to manage their own project content.</p>{canManage(identity.role) && <Link href="/admin/projects/new">Create / import project</Link>}<AdminProjectList rows={data.projects} canCurate={canManage(data.role)} initialSort={sort === "showcase" ? "showcase" : "updated"} initialStatus={["draft", "published", "unpublished", "archived", "deleted"].includes(filter ?? "") ? filter : "all"} /></>); }
     if (section[1] === "new" && section.length === 2) return shell("Create a project", canManage(identity.role) ? <AdminEditor vocabulary={await getTechnologyVocabulary(db)} approvedDomains={[...approvedInstitutionalDomains()]} role={identity.role} /> : <p>Your curator role can review existing projects. Creation requires XR admin or platform super admin access.</p>);
     if (section.length > 3 || section[2] && !["edit", "preview", "demo"].includes(section[2])) notFound();
     let detail;
@@ -207,5 +207,5 @@ export default async function AdminPage({ params, searchParams }: { params: Prom
   notFound();
 }
 function EventList({ events }: { events: Awaited<ReturnType<typeof adminActivity>> }) {
-  return <>{events.map(e => <article className={styles.card} key={e.id}><h3>{e.action.replaceAll("_", " ")}</h3><p>{e.note || "No additional note"}</p><small>{new Date(e.createdAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Toronto" })}</small>{e.projectId && <p><Link href={`/admin/projects/${e.projectId}`}>Open project</Link></p>}<details><summary>Audit details & saved revision</summary><p>Staff account: <code>{e.actorUserId}</code></p><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(e.snapshot, null, 2)}</pre></details></article>)}{!events.length && <p>No administrator activity yet.</p>}</>;
+  return <>{events.map(e => <article className={styles.card} key={e.id}><h3>{e.action.replaceAll("_", " ")}</h3><p>{e.note || "No additional note"}</p><small>{new Date(e.createdAt).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Toronto" })}</small>{e.projectId && <p><Link href={`/admin/projects/${e.projectId}`}>Open project</Link></p>}<details><summary>Audit details & saved revision</summary><p>Actor account: <code>{e.actorUserId}</code></p><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(e.snapshot, null, 2)}</pre></details></article>)}{!events.length && <p>No administrator activity yet.</p>}</>;
 }

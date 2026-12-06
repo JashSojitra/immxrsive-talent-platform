@@ -1,6 +1,6 @@
 import "server-only";
 import { withoutPublicContacts } from "@/lib/public-contact";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { projects, studioEvents, studioRoles, studioSubmissions } from "@/db/schema";
 import { ProjectError } from "@/projects/service";
@@ -18,7 +18,7 @@ export async function studioList(db: Database, actor: string, staff: boolean) {
     if (staff && !grant) fail("FORBIDDEN", 403);
     const rows = await tx.select({ submission: studioSubmissions, project: projects }).from(studioSubmissions)
       .innerJoin(projects, eq(projects.id, studioSubmissions.projectId))
-      .where(staff ? undefined : eq(projects.maintainerUserId, actor)).orderBy(desc(studioSubmissions.updatedAt));
+      .where(and(isNull(projects.deletedAt), staff ? undefined : eq(projects.maintainerUserId, actor))).orderBy(desc(studioSubmissions.updatedAt));
     return rows.map(({ submission, project }) => ({ submission: { ...submission, ...showcaseVisibility(submission, project) }, projectTitle: project.title }));
   });
 }
@@ -26,7 +26,7 @@ export async function studioDetail(db: Database, actor: string, projectId: strin
   return db.transaction(async tx => {
     // Match command lock order. Holding the project and grant through history
     // retrieval prevents a former owner/revoked reviewer reading later events.
-    const [project] = await tx.select().from(projects).where(eq(projects.id, projectId)).for("share");
+    const [project] = await tx.select().from(projects).where(and(eq(projects.id, projectId), isNull(projects.deletedAt))).for("share");
     const [grant] = await tx.select().from(studioRoles).where(eq(studioRoles.userId, actor)).for("share");
     const [submission] = await tx.select().from(studioSubmissions).where(eq(studioSubmissions.projectId, projectId));
     const owner = project?.origin === "student" && project.maintainerUserId === actor;
@@ -41,7 +41,7 @@ export async function studioCommand(db: Database, actor: string, projectId: stri
   const c = commandSchema.parse(raw);
   await db.transaction(async tx => {
     // Use the R3 project lock order so maintenance transfers and owner approvals serialize.
-    const [p] = await tx.select().from(projects).where(eq(projects.id, projectId)).for("update");
+    const [p] = await tx.select().from(projects).where(and(eq(projects.id, projectId), isNull(projects.deletedAt))).for("update");
     if (!p) fail("NOT_FOUND", 404);
     const [grant] = await tx.select().from(studioRoles).where(eq(studioRoles.userId, actor)).for("share");
     const [s] = await tx.select().from(studioSubmissions).where(eq(studioSubmissions.projectId, projectId)).for("update");
@@ -81,5 +81,5 @@ export async function studioCommand(db: Database, actor: string, projectId: stri
 export async function publicShowcases(db: Database) {
   return withoutPublicContacts(await db.select({ projectId: studioSubmissions.projectId, title: studioSubmissions.title, summary: studioSubmissions.summary, mediaUrl: studioSubmissions.mediaUrl, demoUrl: studioSubmissions.demoUrl })
     .from(studioSubmissions).innerJoin(projects, eq(projects.id, studioSubmissions.projectId))
-    .where(and(eq(studioSubmissions.published, true), eq(studioSubmissions.state, "approved"), eq(projects.publicationStatus, "published"), eq(projects.maintainerUserId, studioSubmissions.acceptedBy), eq(projects.version, studioSubmissions.acceptedProjectVersion), eq(studioSubmissions.contentVersion, studioSubmissions.acceptedVersion))));
+    .where(and(eq(studioSubmissions.published, true), eq(studioSubmissions.state, "approved"), isNull(projects.deletedAt), eq(projects.publicationStatus, "published"), eq(projects.maintainerUserId, studioSubmissions.acceptedBy), eq(projects.version, studioSubmissions.acceptedProjectVersion), eq(studioSubmissions.contentVersion, studioSubmissions.acceptedVersion))));
 }

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, or, sql, isNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { authUsers, projects, projectMemberships, projectContributions, projectRoles, studentProfiles, studentAffiliations, projectRepositories, projectLinks, projectMedia, projectDemoSettings } from "@/db/schema";
 import { safeEvidenceUrl } from "./evidence-url";
@@ -49,7 +49,7 @@ export async function queryAccountContributors(db: Database, projectId: string) 
 function featuredProjectConditions(profileIds: string[]) {
   return and(inArray(studentProfiles.id, profileIds), accountEvidenceConditions(),
     eq(studentProfiles.publicationStatus, "published"), eq(projectContributions.featured, true),
-    eq(projects.publicationStatus, "published"));
+    isNull(projects.deletedAt), eq(projects.publicationStatus, "published"));
 }
 
 export async function queryFeaturedProjectCounts(db: Database, profileIds: string[]) {

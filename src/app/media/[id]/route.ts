@@ -17,7 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   let screenshotPublic = false;
   if (m.kind === "project_screenshot") {
     const db = getRuntimeDatabase();
-    const [link] = await db.select({ projectId: projects.id, publication: projects.publicationStatus, mode: projects.managementMode, lifecycle: adminProjectDetails.lifecycle }).from(projectScreenshots).innerJoin(projects, eq(projects.id, projectScreenshots.projectId)).leftJoin(adminProjectDetails, eq(adminProjectDetails.projectId, projects.id)).where(eq(projectScreenshots.mediaId, id));
+    const [link] = await db.select({ projectId: projects.id, publication: projects.publicationStatus, mode: projects.managementMode, lifecycle: adminProjectDetails.lifecycle }).from(projectScreenshots).innerJoin(projects, eq(projects.id, projectScreenshots.projectId)).leftJoin(adminProjectDetails, eq(adminProjectDetails.projectId, projects.id)).where(and(eq(projectScreenshots.mediaId, id), isNull(projects.deletedAt)));
     if (!link) return new Response(null, { status: 404 });
     screenshotPublic = link.publication === "published" && (link.mode !== "ADMIN_MANAGED" || link.lifecycle === "published");
     if (!screenshotPublic) {
