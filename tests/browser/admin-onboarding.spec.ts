@@ -78,7 +78,9 @@ test("staff import, configure, credit, preview and publish without student accou
     }
     await expect(skipAdmin).toBeFocused();
     await page.keyboard.press("Enter"); await expect(page.getByRole("main")).toBeFocused();
-    await page.keyboard.press("Tab"); await expect(page.getByLabel("Public GitHub repository URL")).toBeFocused();
+    // The jump bar comes first in the page, then the first group (repository intake).
+    await page.keyboard.press("Tab"); await expect(page.getByRole("navigation", { name: "Jump to section" }).getByRole("link").first()).toBeFocused();
+    await page.keyboard.press("Enter"); await expect(page.getByLabel("Public GitHub repository URL")).toBeFocused();
     await page.getByLabel("Public GitHub repository URL").fill("https://github.com/qa/xr-studio");
     await page.getByRole("button", { name: "Fetch repository suggestions" }).click();
     await page.getByRole("button", { name: "Apply suggestions to empty fields" }).click();
@@ -88,6 +90,13 @@ test("staff import, configure, credit, preview and publish without student accou
     await expect(page.getByRole("list", { name: "Selected technologies" })).toContainText("CSS");
     await page.getByLabel("Original GitHub repository").fill(`https://github.com/synthetic/admin-${randomUUID()}`);
     const title = `Administrator experience ${randomUUID().slice(0,8)}`;
+    // Jump bar: one tap to any editor group, and to Publish, while it stays on screen.
+    const jumpBar = page.getByRole("navigation", { name: "Jump to section" });
+    await jumpBar.getByRole("link", { name: "Publication and lifecycle", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Publication and lifecycle" })).toBeInViewport();
+    await expect(jumpBar).toBeInViewport();
+    await jumpBar.getByRole("link", { name: "Project narrative", exact: true }).click();
+    await expect(page.getByLabel("Title", { exact: true })).toBeInViewport();
     await page.getByLabel("Title", { exact: true }).fill(title);
     await page.getByLabel("Fallback narrative (required to publish)").fill("Synthetic fallback description of the experience.");
     await page.getByLabel("Experience mode").selectOption("embed"); await page.getByLabel("Live experience URL (HTTPS)").fill("https://demo.example.com/experience");

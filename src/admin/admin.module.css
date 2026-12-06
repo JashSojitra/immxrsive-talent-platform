@@ -107,3 +107,12 @@
   .navGroup a { border-color: transparent; }
   .main td, .main th { padding-inline: .55rem; }
 }
+
+/* Admin jump bar (every admin page): stays under the header while scrolling; one tap to any group or to Publish. */
+.jumpNav { position: sticky; top: 72px; z-index: 20; display: flex; align-items: center; gap: 12px; margin: 0 0 28px; padding: 10px 12px; background: color-mix(in srgb, var(--ink, #0d1010) 92%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 8px; }
+.jumpNav ul { display: flex; flex: 1; gap: 6px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: thin; }
+.jumpNav a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; white-space: nowrap; color: var(--bone); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; font-size: .82rem; }
+.jumpNav a:hover, .jumpNav a:focus-visible { border-color: var(--electric); color: var(--electric); }
+.jumpNav a[href="#admin-section-publish"] { border-color: var(--signal); }
+.jumpSave { flex: none; min-height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--electric); background: var(--electric); color: var(--ink, #0d1010); font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
+.jumpSave:disabled { opacity: .5; cursor: default; }
