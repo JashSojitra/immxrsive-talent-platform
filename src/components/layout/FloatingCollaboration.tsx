@@ -42,14 +42,34 @@ function useHeroButtonHidden(pathname: string) {
   return state?.path === pathname ? state.visible : pathname === "/";
 }
 
+/** Hides the button while a demo player is on screen, so it never covers the demo's own controls. */
+function useDemoOnScreen(pathname: string) {
+  const [state, setState] = useState<{ path: string; visible: boolean } | null>(null);
+  useEffect(() => {
+    const seen = new Set<Element>(); const visible = new Set<Element>();
+    const io = new IntersectionObserver(entries => {
+      for (const entry of entries) entry.isIntersecting ? visible.add(entry.target) : visible.delete(entry.target);
+      setState({ path: pathname, visible: visible.size > 0 });
+    }, { threshold: 0.25 });
+    const scan = () => document.querySelectorAll("[data-demo-player]").forEach(el => { if (!seen.has(el)) { seen.add(el); io.observe(el); } });
+    scan();
+    // Players mount after the page loads (the demo starts on its own), so watch for them.
+    const mo = new MutationObserver(scan); mo.observe(document.body, { childList: true, subtree: true });
+    return () => { io.disconnect(); mo.disconnect(); };
+  }, [pathname]);
+  return state?.path === pathname && state.visible;
+}
+
 export function FloatingCollaboration() {
   const pathname = usePathname();
   const world = pathname === "/world";
   const top = useHeaderClearance(world);
   const heroVisible = useHeroButtonHidden(pathname);
+  const demoOnScreen = useDemoOnScreen(pathname);
+  const hidden = heroVisible || demoOnScreen;
   if (/^\/(admin|studio|student)(\/|$)/.test(pathname) && pathname !== "/student/sign-in") return null;
   return <div className={styles.floatingCollaboration} data-floating-collaboration="" data-world-contact={world ? "" : undefined}
-    data-hidden={heroVisible ? "" : undefined} aria-hidden={heroVisible || undefined} inert={heroVisible || undefined}
+    data-hidden={hidden ? "" : undefined} aria-hidden={hidden || undefined} inert={hidden || undefined}
     style={top === null ? undefined : { top: `calc(${top}px + env(safe-area-inset-top))` }}>
     <CollaborationLink className="ui-button ui-button-primary" compact />
   </div>;
