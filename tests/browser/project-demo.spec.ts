@@ -39,10 +39,11 @@ test("official playable fixture interacts inside an isolated frame while fallbac
     const embedded=page.frameLocator('iframe[title="R3 Demo and Fallback QA playable demo"]');await pressControl(page, embedded.getByRole("button",{name:"Interact",exact:true}));await expect(embedded.locator("#status")).toHaveText("Interactions: 1");await page.keyboard.press("Enter");await expect(embedded.locator("#status")).toHaveText("Interactions: 2");
     expect(await iframe.evaluate((element)=>{try{return (element as HTMLIFrameElement).contentWindow!.document.body.textContent;}catch{return "parent-access-denied";}})).toBe("parent-access-denied");
     await expect(page.getByRole("status").filter({hasText:"Demo is live"})).toBeVisible();
-    // The player keeps a screen shape (16:9 wide, 9:16 on phones) and there is no separate collaboration popup.
+    // The player keeps a screen shape (16:9 wide, portrait on phones) and there is no separate collaboration popup.
     const box = (await iframe.boundingBox())!;
     const ratio = box.width / box.height;
-    if ((page.viewportSize()?.width ?? 1280) <= 650) expect(ratio).toBeCloseTo(9 / 16, 1);
+    // Phones: the player uses the full width and is portrait, never taller than 9:16.
+    if ((page.viewportSize()?.width ?? 1280) <= 650) { expect(box.width).toBeGreaterThan(page.viewportSize()!.width - 70); expect(ratio).toBeLessThan(1); expect(ratio).toBeGreaterThanOrEqual(9 / 16 - 0.02); }
     else expect(ratio).toBeCloseTo(16 / 9, 1);
     await page.clock.fastForward(15_000);
     await expect(page.getByRole("complementary", { name: "Industry collaboration" })).toHaveCount(0);

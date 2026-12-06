@@ -41,7 +41,7 @@ export function EmbeddedDemo({ title, url, tier, frame, onLoad, onError, quiet =
       <span>Cursor inside the demo scrolls the demo · Outside scrolls the page</span>
       <span>Drag inside the demo to use it · Swipe outside to scroll the page</span>
     </p>
-    <div className={styles.frameGroup} aria-busy={!ready}>
+    <div className={styles.frameGroup} aria-busy={!ready} data-demo-player="">
       <span className={styles.scrollingLabel}>Scrolling the demo</span>
       <iframe
         ref={frame} title={title} src={url} className={styles.frame}
