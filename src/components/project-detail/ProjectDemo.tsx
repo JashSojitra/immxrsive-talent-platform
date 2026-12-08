@@ -57,24 +57,27 @@ export function ProjectDemo({ title, assets, demo, autoStart = true }: { title: 
   if (!unavailable && !playable && !videos.length && !sources.length && !fallbacks.length) return null;
   const play = embeddable ? <button className={small ? undefined : styles.primary} onClick={() => start()} ref={launch} disabled={active}>Play Demo / Launch Experience</button> : null;
   const external = playable ? <a className={small || !embeddable ? styles.primaryLink : undefined} href={playable.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open Externally <span className={styles.srOnly}>(new tab)</span></a> : null;
+  const actionRow = <div className={styles.actions}>
+        {/* On small screens a full browser tab is the better first choice. */}
+        {small ? <>{external}{!active && play}</> : <>{!active && play}{external}</>}
+        {videos.length ? <button className={mode === "video" && !embeddable ? styles.primary : undefined} onClick={() => setShowVideos(v => !v)}>{showVideos ? "Close video evidence" : "Watch Demo"}</button> : null}
+        {sources.map((a,i) => <a key={`${a.url}-${i}`} href={a.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">View Source{sources.length > 1 ? `: ${a.label}` : ""}<span className={styles.srOnly}> (new tab)</span></a>)}
+        {fallbacks.length ? <button onClick={() => { fallback.current?.scrollIntoView({ behavior: "auto", block: "start" }); fallback.current?.focus(); }}>View Fallback</button> : null}
+      </div>;
   return <section className={styles.section} aria-labelledby="project-demo-title">
-    <p className={`ui-eyebrow ${styles.eyebrow}`}>01 / Experience the work</p><h2 id="project-demo-title">A window into<br /><em>the experience.</em></h2>
-    <p className={styles.intro}>Choose how to explore {title}. Interactive content starts only when you launch it. Project details and alternate evidence remain available throughout.</p>
+    {/* While the demo plays it comes first; the heading stays for screen readers and the links move under the player. */}
+    {active ? <h2 id="project-demo-title" className={styles.srOnly}>Play {title}</h2> : <><p className={`ui-eyebrow ${styles.eyebrow}`}>01 / Experience the work</p><h2 id="project-demo-title">A window into<br /><em>the experience.</em></h2>
+    <p className={styles.intro}>Choose how to explore {title}. Interactive content starts only when you launch it. Project details and alternate evidence remain available throughout.</p></>}
     {unavailable && <p>{demoAvailabilityMessages[unavailable]} Explore the project details and alternate evidence below.</p>}
     {unavailable === "replaced" && demo?.replacementUrl && <p><a href={demo.replacementUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open replacement build (new tab)</a></p>}
-    <div className={styles.actions}>
-      {/* On small screens a full browser tab is the better first choice. */}
-      {small ? <>{external}{play}</> : <>{play}{external}</>}
-      {videos.length ? <button className={mode === "video" && !embeddable ? styles.primary : undefined} onClick={() => setShowVideos(v => !v)}>{showVideos ? "Close video evidence" : "Watch Demo"}</button> : null}
-      {sources.map((a,i) => <a key={`${a.url}-${i}`} href={a.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">View Source{sources.length > 1 ? `: ${a.label}` : ""}<span className={styles.srOnly}> (new tab)</span></a>)}
-      {fallbacks.length ? <button onClick={() => { fallback.current?.scrollIntoView({ behavior: "auto", block: "start" }); fallback.current?.focus(); }}>View Fallback</button> : null}
-    </div>
+    {!active && actionRow}
     {!unavailable && (embeddable || state === "external") ? <div className={styles.playerShell}>
-      <p role="status" aria-live="polite" className={styles.state}>{notice || (state === "idle" ? `Ready when you are. No interactive demo has been loaded.${small ? " On a phone, Open Externally usually works best." : ""}` : state === "loading" ? "Loading the demo…" : state === "loaded" ? "Demo is live" : state === "waiting" ? "The demo may be slow, blocked or unsupported. Its availability cannot be confirmed here. Retry, open externally, or use fallback evidence." : state === "external" ? "This experience is available through external launch. Use Open Externally or alternate evidence." : "Demo stopped. Project details and fallback evidence are still available.")}</p>
+      <p role="status" aria-live="polite" className={active ? styles.srOnly : styles.state}>{notice || (state === "idle" ? `Ready when you are. No interactive demo has been loaded.${small ? " On a phone, Open Externally usually works best." : ""}` : state === "loading" ? "Loading the demo…" : state === "loaded" ? "Demo is live" : state === "waiting" ? "The demo may be slow, blocked or unsupported. Its availability cannot be confirmed here. Retry, open externally, or use fallback evidence." : state === "external" ? "This experience is available through external launch. Use Open Externally or alternate evidence." : "Demo stopped. Project details and fallback evidence are still available.")}</p>
       {active && playable ? <>
-        <div className={styles.actions}><button onClick={stop}>Stop / Close demo</button><button onClick={() => void fullscreen()}>Fullscreen</button><button onClick={() => start()}>Retry demo</button></div>
         <EmbeddedDemo key={session} quiet={quiet} frame={player} title={`${title} playable demo`} url={playable.url} tier={tier}
           onLoad={() => setState("loaded")} onError={() => setState("waiting")} />
+        <div className={styles.actions}><button onClick={stop}>Stop / Close demo</button><button onClick={() => void fullscreen()}>Fullscreen</button><button onClick={() => start()}>Retry demo</button></div>
+        {actionRow}
       </> : embeddable && state !== "idle" ? <div className={styles.actions}><button onClick={() => start()}>Retry demo</button></div> : null}
       <small>Some sites refuse to be shown inside other pages or need features this player does not provide. If the demo is blank or does not respond, use Open Externally. No camera, microphone, location or account access is granted here.</small>
     </div> : null}
