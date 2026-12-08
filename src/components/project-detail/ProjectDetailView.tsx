@@ -1,5 +1,5 @@
 import { launch } from "@/config/launch";
-import { AdminExperience } from "@/admin/Experience";
+import { AdminExperience, AdminExperienceExtras } from "@/admin/Experience";
 import { ProjectStory } from "./ProjectStory";
 import Link from "next/link";
 
@@ -25,16 +25,16 @@ export function ProjectDetailView({ project, preview = false }: { project: Publi
         </nav>
       </header>
 
-      {/* Demo first: the title, then the demo playing, then the story and details below it. */}
-      <section className={styles.titleBar} aria-labelledby="project-title">
-        <p className={`ui-eyebrow ${styles.domain}`} data-project-lead>{project.domain}</p>
-        <h1 id="project-title" data-project-title className="ui-display">{project.title}</h1>
-        <p className={styles.description} data-project-lead>{project.description}</p>
-      </section>
-
       <div id="project-evidence">
         {project.adminPresentation ? <AdminExperience key={`${project.id}-${JSON.stringify(project.adminPresentation)}-${JSON.stringify(project.demo)}`} content={project.adminPresentation} screenshots={project.screenshots} trusted={project.demo?.trusted} availability={project.demo?.availability} replacementUrl={project.demo?.replacementUrl} /> : <><ProjectDemo key={`${project.id}-${JSON.stringify(project.assets)}-${JSON.stringify(project.demo)}`} title={project.title} assets={project.assets} demo={project.demo} /><ProjectGallery images={project.screenshots ?? []} /></>}
+        {/* The demo comes first on the page; title, description and story follow it. */}
+        <section className={styles.titleBar} aria-labelledby="project-title">
+          <p className={`ui-eyebrow ${styles.domain}`} data-project-lead>{project.domain}</p>
+          <h1 id="project-title" data-project-title className="ui-display">{project.title}</h1>
+          <p className={styles.description} data-project-lead>{project.description}</p>
+        </section>
         {project.adminPresentation ? <ProjectStory story={{ problem: project.adminPresentation.storyProblem, audience: project.adminPresentation.storyAudience, demo: project.adminPresentation.storyDemo, whyXr: project.adminPresentation.storyWhyXr, outcome: project.adminPresentation.storyOutcome, note: project.adminPresentation.storyNote }} /> : null}
+        {project.adminPresentation ? <AdminExperienceExtras content={project.adminPresentation} screenshots={project.screenshots} availability={project.demo?.availability} /> : null}
         <section className={styles.hero} aria-label="Project details">
           <div className={styles.heroIndex} data-project-index>
             <span>Project collection</span>
