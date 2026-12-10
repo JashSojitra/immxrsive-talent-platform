@@ -2,14 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getRuntimeDatabase } from "@/db/runtime";
 import { publicArticles } from "@/updates/service";
-import { categories as allCategories, categoryLabel, siteUrl } from "@/updates/policy";
+import { categories as allCategories, categoryLabel } from "@/updates/policy";
+import { siteUrl } from "@/lib/site-url";
 import { launch } from "@/config/launch";
 
 const categories = allCategories.filter(c => launch.showStudentStories || c !== "student_success");
 import { ArticleCard } from "@/updates/Cards";
 import styles from "@/updates/updates.module.css";
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Updates & Stories", description: "Student stories, events and news from ImmXrsive.", alternates: { canonical: `${siteUrl}/updates`, types: { "application/rss+xml": `${siteUrl}/updates/rss.xml` } } };
+export function generateMetadata(): Metadata {
+  const site = siteUrl();
+  return { title: "Updates & Stories", description: "Student stories, events and news from ImmXrsive.", alternates: { canonical: `${site}/updates`, types: { "application/rss+xml": `${site}/updates/rss.xml` } } };
+}
 export default async function Updates({ searchParams }: { searchParams: Promise<{ category?: string; page?: string }> }) {
   const query = await searchParams; const category = categories.find(c => c === query.category);
   const posts = await publicArticles(getRuntimeDatabase(), category);

@@ -1,14 +1,14 @@
-/** The production Vercel address that served the platform before it moved to its own domain. */
-export const LEGACY_HOST = "immxrsive-talent-platform.vercel.app";
-
 /**
- * Where a request to the old production address should go once SITE_URL names the platform's real home.
- * Requests forwarded by the xr.dilab.ca hub carry `x-ncoe-hub` and are served normally; previews keep working.
+ * Optional redirect from an old address to the platform's home.
+ * LEGACY_HOST names the old host (for example the previous Vercel address); without it nothing redirects.
+ * Requests forwarded by the xr.dilab.ca hub carry `x-ncoe-hub` and are served normally; other hosts (previews,
+ * the site itself, a test address) are never redirected.
  */
-export function canonicalRedirect(input: { method: string; host: string; pathname: string; search: string; fromHub: boolean; siteUrl: string | undefined }) {
-  if (!input.siteUrl || input.fromHub || input.host !== LEGACY_HOST) return null;
+export function canonicalRedirect(input: { method: string; host: string; pathname: string; search: string; fromHub: boolean; siteUrl: string | undefined; legacyHost: string | undefined }) {
+  const legacy = input.legacyHost?.trim().toLowerCase();
+  if (!legacy || !input.siteUrl || input.fromHub || input.host.toLowerCase() !== legacy) return null;
   if (!["GET", "HEAD"].includes(input.method)) return null;
   const site = new URL(input.siteUrl);
-  if (site.host === LEGACY_HOST) return null;
+  if (site.host === legacy) return null;
   return `${site.origin}${input.pathname}${input.search}`;
 }

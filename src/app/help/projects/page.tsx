@@ -92,7 +92,7 @@ export default function ProjectHelpPage() {
       "source": "/(.*)",
       "headers": [
         { "key": "Content-Security-Policy",
-          "value": "frame-ancestors 'self' https://immxrsive-talent-platform.vercel.app" }
+          "value": "frame-ancestors 'self' https://xr.dilab.ca" }
       ]
     }
   ]

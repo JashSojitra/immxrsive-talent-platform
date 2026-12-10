@@ -47,6 +47,7 @@ jobs:
       DATABASE_URL: postgres://postgres:ci-disposable-test-password@127.0.0.1:5432/immxrsive_test_ci
       DEVELOPMENT_DATABASE_URL: postgres://postgres:ci-disposable-test-password@127.0.0.1:5432/immxrsive_ci_development
       BETTER_AUTH_URL: http://127.0.0.1:3100
+      SITE_URL: http://127.0.0.1:3100
       BETTER_AUTH_SECRET: ci-disposable-auth-secret-at-least-32-characters
       GITHUB_CLIENT_ID: browser-test-client-id
       GITHUB_CLIENT_SECRET: browser-test-client-secret
@@ -118,3 +119,44 @@ jobs:
           path: ci-output/
           retention-days: 14
           if-no-files-found: warn
+
+  # The platform also ships as a container (docs/hosting.md). This proves the image builds and serves
+  # the home page, /talent and sign-in against a disposable PostgreSQL, with settings given only at run time.
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t immxrsive-platform:ci .
+
+      - name: Start a disposable PostgreSQL and migrate it
+        run: |
+          docker network create ci
+          docker run -d --name db --network ci -e POSTGRES_PASSWORD=ci-disposable-test-password -e POSTGRES_DB=immxrsive postgres:17
+          for i in $(seq 1 30); do docker exec db pg_isready -U postgres && break; sleep 2; done
+          docker exec db psql -U postgres -d immxrsive -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;"
+          docker run --rm --network ci -e DATABASE_MIGRATION_URL=postgres://postgres:ci-disposable-test-password@db:5432/immxrsive -e DATABASE_URL=postgres://postgres:ci-disposable-test-password@db:5432/immxrsive immxrsive-platform:ci migrate
+
+      - name: Run the container and check pages
+        run: |
+          docker run -d --name app --network ci -p 3000:3000 \
+            -e DATABASE_URL=postgres://postgres:ci-disposable-test-password@db:5432/immxrsive \
+            -e SITE_URL=http://localhost:3000 -e BETTER_AUTH_URL=http://localhost:3000 \
+            -e BETTER_AUTH_SECRET=ci-disposable-auth-secret-at-least-32-characters \
+            -e GITHUB_CLIENT_ID=ci-client-id -e GITHUB_CLIENT_SECRET=ci-client-secret -e EMAIL_PROVIDER=console \
+            immxrsive-platform:ci
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/api/health >/dev/null && break; sleep 2; done
+          for path in / /talent /student/sign-in /api/health; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3000$path")
+            echo "$path -> $code"
+            # /talent answers 404 while the launch switch keeps it hidden; anything 5xx is a failure.
+            [ "$code" -lt 500 ] || { docker logs app; exit 1; }
+          done
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/)" = 200 ]
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/student/sign-in)" = 200 ]
+
