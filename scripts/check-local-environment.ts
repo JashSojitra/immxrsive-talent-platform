@@ -2,9 +2,11 @@ import {
   assertSafeMigrationTarget,
   assertSafeTestDatabaseTarget,
 } from "../src/db/safety";
+import { siteUrl } from "../src/lib/site-url";
 
 const runtimeDatabaseUrl = requireEnvironment("DATABASE_URL");
 const migrationDatabaseUrl = requireEnvironment("DATABASE_MIGRATION_URL");
+const publicAddress = siteUrl(); // SITE_URL is required on every host; for local work use http://localhost:3000
 
 const development = assertSafeMigrationTarget({
   migrationDatabaseUrl,
@@ -34,6 +36,7 @@ if (!emailReady) {
   throw new Error(`${emailProvider} verification-email configuration is incomplete.`);
 }
 
+console.log(`Public address (SITE_URL): ${publicAddress}`);
 console.log(`Development database: ${describe(development)}`);
 console.log(`Automated-test database: ${test ? describe(test) : "not configured"}`);
 console.log(`Verification email: ${emailProvider} configuration present`);

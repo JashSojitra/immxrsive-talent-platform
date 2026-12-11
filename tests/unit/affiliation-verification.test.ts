@@ -83,6 +83,22 @@ describe("affiliation verification primitives", () => {
     expect(html).not.toContain('next="bad"');
   });
 
+  test("GMAIL_SMTP_HOST and GMAIL_SMTP_PORT point the Gmail sender at another SMTP server", () => {
+    const createGmailTransport = vi.fn(() => ({ sendMail: vi.fn() }));
+    const createResendClient = vi.fn();
+    getConfiguredVerificationMailer({
+      EMAIL_PROVIDER: "gmail", GMAIL_SMTP_USER: "sender@lab.example", GMAIL_SMTP_APP_PASSWORD: "test-app-password",
+      GMAIL_SMTP_HOST: "smtp.lab.example", GMAIL_SMTP_PORT: "587",
+    }, { createGmailTransport, createResendClient: createResendClient as never });
+    expect(createGmailTransport).toHaveBeenCalledWith(expect.objectContaining({
+      host: "smtp.lab.example", port: 587, secure: false, tls: { minVersion: "TLSv1.2", servername: "smtp.lab.example" },
+    }));
+    getConfiguredVerificationMailer({
+      EMAIL_PROVIDER: "gmail", GMAIL_SMTP_USER: "sender@lab.example", GMAIL_SMTP_APP_PASSWORD: "test-app-password", GMAIL_SMTP_PORT: "not-a-port",
+    }, { createGmailTransport, createResendClient: createResendClient as never });
+    expect(createGmailTransport).toHaveBeenLastCalledWith(expect.objectContaining({ host: "smtp.gmail.com", port: 465, secure: true }));
+  });
+
   test("selects Gmail without falling through and sends from the configured account", async () => {
     const sendMail = vi.fn(async () => ({ accepted: ["student@algomau.ca"], rejected: [] }));
     const createGmailTransport = vi.fn(() => ({ sendMail }));

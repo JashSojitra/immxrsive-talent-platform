@@ -9,9 +9,13 @@ customization.
 
 ## Requirements
 
-- Node.js 22.12 or newer (Node.js 24 is recommended)
+- Node.js 22.13 or newer (Node.js 24 is recommended)
 - npm 11 or newer
 - PostgreSQL for migrations, fixture import, and integration tests
+
+## Hosting
+
+The platform runs on any host: as a container (`docker build .`), as a plain Node.js server, or on Vercel. Every setting is an environment variable read at run time. See [docs/hosting.md](docs/hosting.md) for the full list of settings, database setup, GitHub sign-in on a new address, a worked Cloudflare-tunnel example and the host-neutral deployment checklist.
 
 ## Setup
 
@@ -47,10 +51,11 @@ targets the protected production Supabase project, if runtime and migration
 identify different logical databases, or if the configured test target overlaps
 development.
 
-Do not run `vercel env pull .env.local`: that command replaces the whole file
-and can silently substitute Production-scoped values. Pull into a separate,
-explicitly named review file when needed, then copy only reviewed variables and
-rerun `npm run env:check`.
+Never copy a host's production settings straight into `.env.local`. Whichever
+host you use, export its settings into a separate, explicitly named review file
+(on Vercel, `vercel env pull .env.review` rather than `.env.local`), copy only
+the reviewed variables, and rerun `npm run env:check`. `SITE_URL` is required;
+for local work set it to `http://localhost:3000`.
 
 1. Set `DATABASE_MIGRATION_URL` to the reviewed migration-capable PostgreSQL
    connection for the same logical database as `DATABASE_URL` and run

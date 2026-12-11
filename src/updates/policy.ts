@@ -57,5 +57,4 @@ export function youtubeId(value: string) {
     return id && /^[\w-]{11}$/.test(id) ? id : null;
   } catch { return null; }
 }
-export const siteUrl = (process.env.SITE_URL || "https://immxrsive-talent-platform.vercel.app").replace(/\/$/, "");
 export const readingMinutes = (body: string) => Math.max(1, Math.ceil(body.split(/\s+/).length / 200));

@@ -8,11 +8,11 @@ import { getRuntimeDatabase } from "@/db/runtime";
 import { canonicalRedirect } from "@/lib/canonical-host";
 
 export async function proxy(request: NextRequest) {
-  // The old vercel.app address forwards visitors to the platform's home (xr.dilab.ca) once SITE_URL says so.
+  // An old address (LEGACY_HOST) forwards visitors to the platform's home (SITE_URL), when both are set.
   const canonical = canonicalRedirect({
     method: request.method, host: request.headers.get("host") ?? request.nextUrl.host,
     pathname: request.nextUrl.pathname, search: request.nextUrl.search,
-    fromHub: request.headers.has("x-ncoe-hub"), siteUrl: process.env.SITE_URL,
+    fromHub: request.headers.has("x-ncoe-hub"), siteUrl: process.env.SITE_URL, legacyHost: process.env.LEGACY_HOST,
   });
   if (canonical) return NextResponse.redirect(canonical, 308);
   // Gate before the admin loading boundary can stream a successful status.

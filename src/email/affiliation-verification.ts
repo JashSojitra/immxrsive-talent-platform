@@ -84,15 +84,20 @@ function createGmailMailer(
   const password = environment.GMAIL_SMTP_APP_PASSWORD?.trim();
   if (!isEmailAddress(user) || !isConfiguredSecret(password)) return null;
 
+  // Gmail by default. GMAIL_SMTP_HOST / GMAIL_SMTP_PORT can point the same sign-in at another SMTP server
+  // (a lab or university relay, or a local test catcher); port 465 uses TLS from the start, others upgrade if offered.
+  const host = environment.GMAIL_SMTP_HOST?.trim() || GMAIL_SMTP_HOST;
+  const requestedPort = Number(environment.GMAIL_SMTP_PORT?.trim() || GMAIL_SMTP_PORT);
+  const port = Number.isInteger(requestedPort) && requestedPort > 0 && requestedPort < 65536 ? requestedPort : GMAIL_SMTP_PORT;
   const transport = factories.createGmailTransport({
-    host: GMAIL_SMTP_HOST,
-    port: GMAIL_SMTP_PORT,
-    secure: true,
+    host,
+    port,
+    secure: port === 465,
     auth: { user, pass: password },
     connectionTimeout: GMAIL_CONNECTION_TIMEOUT_MS,
     greetingTimeout: GMAIL_GREETING_TIMEOUT_MS,
     socketTimeout: GMAIL_SOCKET_TIMEOUT_MS,
-    tls: { minVersion: "TLSv1.2", servername: GMAIL_SMTP_HOST },
+    tls: { minVersion: "TLSv1.2", servername: host },
   });
 
   return {

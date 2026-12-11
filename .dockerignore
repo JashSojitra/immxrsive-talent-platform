@@ -1,0 +1,23 @@
+# Keep the build context small and secret-free: settings arrive at run time, never in the image.
+.git
+.github
+node_modules
+.next
+out
+coverage
+test-results
+playwright-report
+ci-output
+.worktrees
+.claude
+.codex
+.vercel
+.env
+.env.*
+!.env.example
+*.log
+docs
+tests
+archive
+Dockerfile
+docker-compose*.yml

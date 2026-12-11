@@ -28,3 +28,6 @@ next-env.d.ts
 # Local design validation
 /.capture-*.mjs
 /.prepare-*
+
+# Container build output (migration runner bundle)
+/dist

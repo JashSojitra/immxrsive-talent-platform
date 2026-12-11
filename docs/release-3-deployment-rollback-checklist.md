@@ -1,5 +1,7 @@
 # Release 3 controlled deployment and rollback checklist
 
+> For current releases on any host (Vercel, a container, a plain Node server), use the host-neutral checklist in [hosting.md](hosting.md#8-deployment-checklist-any-host). This file is kept as the Release 3 course record.
+
 **NOT EXECUTED. No deployment, commit, push, production migration or tag is authorized by this document.** Date: 2026-11-01. Stop for review after Phase 7.
 
 ## Before requesting a release action
