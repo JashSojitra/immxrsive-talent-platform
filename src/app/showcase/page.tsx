@@ -29,7 +29,7 @@ export default async function Showcase() {
       {featured.length > 0 ? <ShowcaseGrid items={featured.map(project => ({ id: project.id, title: project.title, domain: project.domain, description: project.description, poster: project.media[0], preview: project.preview }))} /> : (
         <section className="ui-empty" aria-labelledby="showcase-empty">
           <h2 id="showcase-empty">The next showcase is taking shape.</h2>
-          <p>Staff picks will appear here. In the meantime, explore the full project directory.</p>
+          <p>Staff picks will appear here.{launch.showProjectsDirectory ? " In the meantime, explore the full project directory." : " Check back soon, or propose a collaboration in the meantime."}</p>
           {launch.showProjectsDirectory && <Link className="ui-button" href="/projects">Browse all projects</Link>}
         </section>
       )}
