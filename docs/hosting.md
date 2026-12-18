@@ -38,12 +38,13 @@ Put these in an `.env` file (never commit it) or in your host's settings screen.
 | `GITHUB_CLIENT_ID` | Yes | Client ID of the GitHub OAuth app for this address. |
 | `GITHUB_CLIENT_SECRET` | Yes | Client secret of that GitHub OAuth app. |
 | `EMAIL_PROVIDER` | Yes | `gmail` (SMTP) or `resend`. It picks how verification emails are sent. |
-| `GMAIL_SMTP_USER` | With `gmail` | The sending account, e.g. `immxrsive.platform@gmail.com`. |
-| `GMAIL_SMTP_APP_PASSWORD` | With `gmail` | A Google [app password](https://myaccount.google.com/apppasswords) for that account (not its normal password). |
+| `GMAIL_SMTP_USER` | With `gmail` | The SMTP login, e.g. a Gmail address, or the login a relay such as Brevo gives you. It is also the sender unless `AFFILIATION_EMAIL_FROM` is set. |
+| `GMAIL_SMTP_APP_PASSWORD` | With `gmail` | The SMTP password: a Google [app password](https://myaccount.google.com/apppasswords) for Gmail (not its normal password), or the relay's SMTP key. |
 | `GMAIL_SMTP_HOST` | No | Sends through another SMTP server instead of Gmail, e.g. a university relay. Default `smtp.gmail.com`. |
 | `GMAIL_SMTP_PORT` | No | Port for that server. Default `465` (TLS from the start). Other ports use STARTTLS when offered. |
 | `RESEND_API_KEY` | With `resend` | Resend API key. |
-| `AFFILIATION_EMAIL_FROM` | With `resend` | Sender, e.g. `NOT ImmXrsive <verify@your-verified-domain>`. The domain must be verified in Resend. |
+| `AFFILIATION_EMAIL_FROM` | With `resend`; optional with `gmail` | Sender, e.g. `NCoE ImmXrsive <ncoe@dilab.ca>` or just `ncoe@dilab.ca`. With `resend` the domain must be verified in Resend. With `gmail` (SMTP) it becomes the From address and envelope sender, separate from the SMTP login, which relays such as Brevo require. Leave it unset with a plain Gmail account: the sender is then the login itself. |
+| `AFFILIATION_EMAIL_REPLY_TO` | No | Where replies to the verification email go, e.g. `ncoe@dilab.ca`. Works with both providers. |
 | `ALGOMA_APPROVED_EMAIL_DOMAINS` | No | Comma-separated university email domains that can verify. Default `algomau.ca`. |
 | `AFFILIATION_VERIFICATION_TTL_MINUTES` | No | How long a verification link works, 1–30 minutes. Default `30`. |
 | `LEGACY_HOST` | No | An old host name that should redirect to `SITE_URL`, e.g. `immxrsive-talent-platform.vercel.app` after a move. Leave it unset on a new host. Requests forwarded by the xr.dilab.ca hub are never redirected. |
@@ -75,7 +76,12 @@ npm run db:migrate          # reads DATABASE_MIGRATION_URL, else DATABASE_URL, f
 
 Running it again is safe: it applies only migrations the database does not have yet.
 
-**A copy of the production data.** Restore a dump into the new database (`pg_dump` / `pg_restore`), then run the migrations as above. For a trial, always work on a copy. The migration runner refuses to touch the protected production Supabase project.
+**A copy of the production data.** Restore a dump into the new database, then run the migrations as above. From a full dump of the Supabase database, restore only the app's schemas, and create the `drizzle` schema first so the migration history loads:
+
+```bash
+psql -d immxrsive -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE SCHEMA drizzle;"
+pg_restore -d immxrsive --no-owner --no-privileges -n public -n drizzle platform-prod.dump
+``` For a trial, always work on a copy. The migration runner refuses to touch the protected production Supabase project.
 
 **The first administrator** (only on an empty database). Sign in once with GitHub, then grant that account the top role:
 
@@ -179,8 +185,13 @@ Goal: the platform runs on a lab computer and is reachable at `https://platform-
    GITHUB_CLIENT_ID=<from the OAuth app>
    GITHUB_CLIENT_SECRET=<from the OAuth app>
    EMAIL_PROVIDER=gmail
-   GMAIL_SMTP_USER=<sending account>
-   GMAIL_SMTP_APP_PASSWORD=<app password>
+   GMAIL_SMTP_USER=<SMTP login>
+   GMAIL_SMTP_APP_PASSWORD=<app password or relay SMTP key>
+   # With a relay such as Brevo, also:
+   # GMAIL_SMTP_HOST=smtp-relay.brevo.com
+   # GMAIL_SMTP_PORT=587
+   # AFFILIATION_EMAIL_FROM=NCoE ImmXrsive <ncoe@dilab.ca>
+   # AFFILIATION_EMAIL_REPLY_TO=ncoe@dilab.ca
    ```
 
 4. Migrate and start:

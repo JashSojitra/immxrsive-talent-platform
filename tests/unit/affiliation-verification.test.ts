@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 
 import {
   getConfiguredVerificationMailer,
+  parseSender,
   verificationEmailHtml,
   verificationEmailText,
 } from "@/email/affiliation-verification";
@@ -110,7 +111,6 @@ describe("affiliation verification primitives", () => {
       GMAIL_SMTP_USER: "sender@gmail.com",
       GMAIL_SMTP_APP_PASSWORD: "test-app-password",
       RESEND_API_KEY: "unused-resend-key",
-      AFFILIATION_EMAIL_FROM: "Unused <unused@example.test>",
     }, { createGmailTransport, createResendClient });
 
     expect(mailer).not.toBeNull();
@@ -141,6 +141,49 @@ describe("affiliation verification primitives", () => {
       disableFileAccess: true,
       disableUrlAccess: true,
     }));
+  });
+
+  test("SMTP sends from AFFILIATION_EMAIL_FROM (From and envelope) with an optional Reply-To, separate from the login", async () => {
+    const sendMail = vi.fn(async () => ({ accepted: ["student@algomau.ca"] }));
+    const createGmailTransport = vi.fn(() => ({ sendMail }));
+    const mailer = getConfiguredVerificationMailer({
+      EMAIL_PROVIDER: "gmail",
+      GMAIL_SMTP_HOST: "smtp-relay.brevo.com",
+      GMAIL_SMTP_PORT: "587",
+      GMAIL_SMTP_USER: "9a1b2c001@smtp-brevo.com",
+      GMAIL_SMTP_APP_PASSWORD: "relay-key",
+      AFFILIATION_EMAIL_FROM: "NCoE ImmXrsive <ncoe@dilab.ca>",
+      AFFILIATION_EMAIL_REPLY_TO: "ncoe@dilab.ca",
+    }, { createGmailTransport, createResendClient: vi.fn() as never });
+    expect(createGmailTransport).toHaveBeenCalledWith(expect.objectContaining({ auth: { user: "9a1b2c001@smtp-brevo.com", pass: "relay-key" } }));
+    await mailer?.sendVerificationEmail({ to: "student@algomau.ca", verifyUrl: "https://talent.example.test/v?token=t", expiresMinutes: 30, idempotencyKey: "challenge-id" });
+    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({
+      from: { name: "NCoE ImmXrsive", address: "ncoe@dilab.ca" },
+      replyTo: "ncoe@dilab.ca",
+      envelope: { from: "ncoe@dilab.ca", to: "student@algomau.ca" },
+      messageId: "<challenge-id@dilab.ca>",
+    }));
+  });
+
+  test("SMTP keeps From = login when AFFILIATION_EMAIL_FROM is unset, and refuses an unusable sender or Reply-To", async () => {
+    const sendMail = vi.fn(async () => ({ accepted: ["student@algomau.ca"] }));
+    const factories = { createGmailTransport: vi.fn(() => ({ sendMail })), createResendClient: vi.fn() as never };
+    const base = { EMAIL_PROVIDER: "gmail", GMAIL_SMTP_USER: "sender@gmail.com", GMAIL_SMTP_APP_PASSWORD: "test-app-password" };
+    const mailer = getConfiguredVerificationMailer(base, factories);
+    await mailer?.sendVerificationEmail({ to: "student@algomau.ca", verifyUrl: "https://talent.example.test/v?token=t", expiresMinutes: 30, idempotencyKey: "challenge-id" });
+    const sent = (sendMail.mock.calls[0] as unknown as [Record<string, unknown>])[0];
+    expect(sent).toMatchObject({ from: { name: "NOT ImmXrsive", address: "sender@gmail.com" }, envelope: { from: "sender@gmail.com", to: "student@algomau.ca" }, messageId: "<challenge-id@not-immxrsive.local>" });
+    expect(sent).not.toHaveProperty("replyTo");
+    expect(getConfiguredVerificationMailer({ ...base, AFFILIATION_EMAIL_FROM: "not an address" }, factories)).toBeNull();
+    expect(getConfiguredVerificationMailer({ ...base, AFFILIATION_EMAIL_REPLY_TO: "nobody" }, factories)).toBeNull();
+    expect(getConfiguredVerificationMailer({ ...base, AFFILIATION_EMAIL_FROM: "verify@lab.example" }, factories)).not.toBeNull();
+  });
+
+  test("parseSender reads both sender formats", () => {
+    expect(parseSender("NCoE ImmXrsive <ncoe@dilab.ca>")).toEqual({ name: "NCoE ImmXrsive", address: "ncoe@dilab.ca" });
+    expect(parseSender("\"NCoE, Algoma\" <ncoe@dilab.ca>")).toEqual({ name: "NCoE, Algoma", address: "ncoe@dilab.ca" });
+    expect(parseSender("ncoe@dilab.ca")).toEqual({ name: "NOT ImmXrsive", address: "ncoe@dilab.ca" });
+    expect(parseSender("NCoE <not-an-address>")).toBeNull();
   });
 
   test("fails closed for missing or unknown provider configuration", () => {

@@ -58,6 +58,8 @@ export function getConfiguredVerificationMailer(
   const from = environment.AFFILIATION_EMAIL_FROM?.trim();
   if (!isConfiguredSecret(apiKey) || !from) return null;
 
+  const replyTo = optionalReplyTo(environment);
+  if (replyTo === false) return null;
   const resend = factories.createResendClient(apiKey);
   return {
     async sendVerificationEmail(message) {
@@ -65,6 +67,7 @@ export function getConfiguredVerificationMailer(
         {
           from,
           to: message.to,
+          ...(replyTo ? { replyTo } : {}),
           subject: "Verify your Algoma University affiliation",
           text: verificationEmailText(message),
           html: verificationEmailHtml(message),
@@ -83,6 +86,14 @@ function createGmailMailer(
   const user = environment.GMAIL_SMTP_USER?.trim();
   const password = environment.GMAIL_SMTP_APP_PASSWORD?.trim();
   if (!isEmailAddress(user) || !isConfiguredSecret(password)) return null;
+
+  // The From address and envelope sender: AFFILIATION_EMAIL_FROM when set (a relay such as Brevo needs a real
+  // sender address that differs from its SMTP login), otherwise the SMTP login itself, as Gmail expects.
+  const configuredFrom = environment.AFFILIATION_EMAIL_FROM?.trim();
+  const sender = configuredFrom ? parseSender(configuredFrom) : { name: "NOT ImmXrsive", address: user };
+  if (!sender) return null;
+  const replyTo = optionalReplyTo(environment);
+  if (replyTo === false) return null;
 
   // Gmail by default. GMAIL_SMTP_HOST / GMAIL_SMTP_PORT can point the same sign-in at another SMTP server
   // (a lab or university relay, or a local test catcher); port 465 uses TLS from the start, others upgrade if offered.
@@ -103,13 +114,14 @@ function createGmailMailer(
   return {
     async sendVerificationEmail(message) {
       const mail: SendMailOptions = {
-        from: { name: "NOT ImmXrsive", address: user },
+        from: sender,
         to: message.to,
-        envelope: { from: user, to: message.to },
+        ...(replyTo ? { replyTo } : {}),
+        envelope: { from: sender.address, to: message.to },
         subject: "Verify your Algoma University affiliation",
         text: verificationEmailText(message),
         html: verificationEmailHtml(message),
-        messageId: `<${safeMessageId(message.idempotencyKey)}@not-immxrsive.local>`,
+        messageId: `<${safeMessageId(message.idempotencyKey)}@${configuredFrom ? sender.address.split("@")[1] : "not-immxrsive.local"}>`,
         disableFileAccess: true,
         disableUrlAccess: true,
       };
@@ -162,6 +174,22 @@ function escapeHtml(value: string) {
     '"': "&quot;",
     "'": "&#39;",
   })[character] ?? character);
+}
+
+/** "Name <address@example.org>" or "address@example.org" → { name, address }; null when it is not a usable address. */
+export function parseSender(value: string): { name: string; address: string } | null {
+  const match = /^\s*(?:"?([^"<>]*?)"?\s*<([^<>\s]+)>|([^<>\s]+))\s*$/.exec(value);
+  if (!match) return null;
+  const address = (match[2] ?? match[3]).trim();
+  if (!isEmailAddress(address)) return null;
+  return { name: match[1]?.trim() || "NOT ImmXrsive", address };
+}
+
+/** AFFILIATION_EMAIL_REPLY_TO: the address replies go to. undefined when unset; false when set but not an address. */
+function optionalReplyTo(environment: Record<string, string | undefined>): string | undefined | false {
+  const value = environment.AFFILIATION_EMAIL_REPLY_TO?.trim();
+  if (!value) return undefined;
+  return isEmailAddress(value) ? value : false;
 }
 
 function isConfiguredSecret(value: string | undefined): value is string {

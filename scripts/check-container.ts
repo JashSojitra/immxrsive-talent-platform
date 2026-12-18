@@ -8,7 +8,8 @@
  * Set PUBLIC_ORIGIN to the app's BETTER_AUTH_URL when it differs from PLATFORM_URL (e.g. an HTTPS address).
  * It creates one throwaway user (removed again at the end). Use a test database, never production.
  * Optional: MAIL_CHECK_URL = a URL that returns the captured mail as text (a local SMTP catcher's API
- * or a stand-in Resend endpoint), to confirm the verification email left the app.
+ * or a stand-in Resend endpoint), to confirm the verification email left the app. EXPECT_FROM additionally
+ * checks the captured message's sender address.
  */
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
@@ -65,6 +66,9 @@ try {
     const captured = await (await fetch(process.env.MAIL_CHECK_URL)).text();
     const arrived = captured.includes(`container-check-${suffix}@algomau.ca`);
     mailOk &&= arrived; mailDetail += arrived ? ", message captured by the receiving server" : ", but no message was captured";
+    // EXPECT_FROM: the sender address the captured message must carry (e.g. AFFILIATION_EMAIL_FROM's address).
+    const expectFrom = process.env.EXPECT_FROM;
+    if (expectFrom && arrived) { const fromOk = captured.includes(expectFrom); mailOk &&= fromOk; mailDetail += fromOk ? `, sent from ${expectFrom}` : `, but not from ${expectFrom}`; }
   }
   check("Verification email", mailOk, mailDetail);
 
